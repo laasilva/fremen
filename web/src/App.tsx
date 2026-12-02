@@ -1,46 +1,39 @@
 import type { HubState } from '../../server/events.ts'
 import { ago } from './ago.ts'
+import { Canvas } from './Canvas.tsx'
 import { useHub, useNow } from './useHub.ts'
 
 export function App() {
-  const { hub, connected } = useHub()
-  return <HubPage hub={hub} connected={connected} now={useNow()} />
+  const { hub, tree, connected } = useHub()
+  return (
+    <main>
+      <TopBar hub={hub} connected={connected} now={useNow()} />
+      <div className="canvas">{tree && <Canvas tree={tree} />}</div>
+    </main>
+  )
 }
 
 type Props = { hub: HubState | null; connected: boolean; now: number }
 
-export function HubPage({ hub, connected, now }: Props) {
+/** The hub's own state: whether it answers, and how fresh each source is. */
+export function TopBar({ hub, connected, now }: Props) {
   return (
-    <main>
+    <header>
       <h1>Fremen</h1>
       <p role="status">
         {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
-        {hub && ` Last update ${ago(hub.sentAt, now)}.`}
       </p>
       {hub && (
-        <>
-          <p>Started {ago(hub.startedAt, now)}.</p>
-          <table>
-            <caption>Sources</caption>
-            <thead>
-              <tr>
-                <th scope="col">Source</th>
-                <th scope="col">Configured</th>
-                <th scope="col">Last read</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hub.sources.map((s) => (
-                <tr key={s.id}>
-                  <th scope="row">{s.name}</th>
-                  <td>{s.covers}</td>
-                  <td>{s.lastReadAt ? ago(s.lastReadAt, now) : 'Not read yet'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+        <ul>
+          <li>Last update {ago(hub.sentAt, now)}</li>
+          {hub.sources.map((s) => (
+            <li key={s.id}>
+              {s.name}, {s.covers}: {s.lastReadAt ? `read ${ago(s.lastReadAt, now)}` : 'not read yet'}
+              {s.problem && <strong> {s.problem}</strong>}
+            </li>
+          ))}
+        </ul>
       )}
-    </main>
+    </header>
   )
 }

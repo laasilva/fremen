@@ -1,23 +1,71 @@
 /* Readable only. The look comes with the design issue. */
 :root {
   color-scheme: light dark;
-  font: 16px/1.5 system-ui, sans-serif;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+body {
+  margin: 0;
 }
 main {
-  max-width: 48rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-caption,
-th,
-td {
-  text-align: left;
-  padding: 0.5rem 1rem 0.5rem 0;
-}
-tr {
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  padding: 0.75rem 1rem;
   border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+h1 {
+  font-size: 1.25rem;
+}
+h1,
+header p,
+header ul {
+  margin: 0;
+}
+header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.canvas {
+  flex: 1;
+  min-height: 0;
+}
+.node {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  font-size: 0.875rem;
+}
+.node strong,
+.node .folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-project {
+  border-style: dashed;
+}
+.node:has(.status-busy) {
+  border-width: 2px;
+  border-color: CanvasText;
+}
+.node:has(.status-closed) {
+  color: GrayText;
 }

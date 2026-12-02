@@ -1,9 +1,12 @@
-/** How long ago a time was, in words. Both clocks are this machine's. */
-export function ago(iso: string, now: number): string {
+/** How long it has been since a time, in words. Both clocks are this machine's. */
+export function duration(iso: string, now: number): string {
   const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000))
-  if (seconds < 60) return `${seconds} s ago`
+  if (seconds < 60) return `${seconds} s`
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
-  return `${hours} h ${minutes % 60} min ago`
+  if (hours < 48) return `${hours} h ${minutes % 60} min`
+  return `${Math.floor(hours / 24)} days`
 }
+
+export const ago = (iso: string, now: number) => `${duration(iso, now)} ago`

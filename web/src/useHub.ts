@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { HubState } from '../../server/events.ts'
+import type { HubState, TreeNode } from '../../server/events.ts'
 
-/** The hub's state as the server last sent it, and whether the stream is open now. */
-export function useHub(): { hub: HubState | null; connected: boolean } {
+/** What the server last sent, and whether the stream is open now. */
+export function useHub(): { hub: HubState | null; tree: TreeNode | null; connected: boolean } {
   const [hub, setHub] = useState<HubState | null>(null)
+  const [tree, setTree] = useState<TreeNode | null>(null)
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
@@ -12,10 +13,11 @@ export function useHub(): { hub: HubState | null; connected: boolean } {
     stream.onopen = () => setConnected(true)
     stream.onerror = () => setConnected(false)
     stream.addEventListener('hub', (e) => setHub(JSON.parse(e.data) as HubState))
+    stream.addEventListener('tree', (e) => setTree(JSON.parse(e.data) as TreeNode))
     return () => stream.close()
   }, [])
 
-  return { hub, connected }
+  return { hub, tree, connected }
 }
 
 export function useNow(everyMs = 1000): number {

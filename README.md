@@ -7,9 +7,9 @@ what each is on, the pull requests they opened, and what is waiting for you.
 It reads what Claude Code and GitHub already record. It runs on your machine, listens only on your
 machine, and sends nothing anywhere.
 
-**Status:** the skeleton. It starts, and its page shows the hub's own state: when it started, which
-sources are configured and how fresh each is. It doesn't read sessions or GitHub yet. See the issues
-for the first version.
+**Status:** it shows the open sessions as a tree on a canvas you can pan and zoom: the planner, the
+projects and their agents, each busy, idle or closed, and for how long. It doesn't read GitHub yet.
+See the issues for the first version.
 
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
@@ -33,15 +33,20 @@ On Windows, run it in a WSL terminal, with a Node installed in WSL. `which node`
 `/mnt/`: that one is the Windows Node, which can't run the hub from a WSL folder. The script looks in
 the usual places of nvm, fnm, Volta, asdf and `~/.local/node*`, and says which Node it used.
 
+The hub reads the sessions through the `claude` command, so that has to be on your `PATH`.
+
 By hand, the same is: `npm ci`, copy `fremen.config.example.json` to `fremen.config.json`, then
 `npm start`.
+
+The hub refuses other web pages. It can't refuse other programs on the same computer: any of them
+can read what the page shows.
 
 | In `fremen.config.json` | What it is |
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches, as `owner/name` |
-| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for the one who plans |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name |
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
 
