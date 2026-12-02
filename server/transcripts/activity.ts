@@ -66,6 +66,18 @@ function between(all: Recorded[], a: string, b: string): (Recorded & { from: str
     .toSorted((x, y) => x.m.at.localeCompare(y.m.at))
 }
 
+/** Who an agent last wrote to. Both its own record and the receiver's can hold the message. */
+function lastWrote(all: Recorded[], name: string): Activity['lastWrote'] {
+  const sent = all
+    .filter((r) => r.m.ok && (r.m.call !== null ? r.owner === name : r.other === name))
+    .map((r) => ({ to: r.m.call !== null ? r.other : r.owner, at: r.m.at }))
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .at(-1)
+  if (!sent?.to) return null
+  const { to, at } = sent
+  return { to, at, back: between(all, name, to).some((r) => r.m.ok && r.from === to && r.m.at > at) }
+}
+
 /** What the page may see of each agent of the roster. */
 export async function activities(
   names: Set<string>,
@@ -114,6 +126,7 @@ export async function activities(
         ...new Set(mine.filter((d) => d.day === dayOf(now)).flatMap((d) => d.strip)),
       ].toSorted((a, b) => a - b),
       exchanges: exchanges.toSorted((a, b) => b.at.localeCompare(a.at)),
+      lastWrote: lastWrote(all, name),
       others: all.filter((r) => r.owner === name && r.other === null).length,
     } satisfies Activity
   }

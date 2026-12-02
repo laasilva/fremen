@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
-import { ActivitySection, Conversation } from './Activity.tsx'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, Status, TreeNode } from '../../server/events.ts'
+import { ActivitySection, Conversation, doing, quietSince, wrote } from './Activity.tsx'
 import { ago, duration } from './ago.ts'
 import { WORD, Words } from './Canvas.tsx'
 import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
 import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
+import type { View } from './steps.ts'
 
 const Link = ({ url }: { url: string }) => (
   <a href={url} target="_blank" rel="noreferrer">
@@ -82,6 +83,15 @@ function SessionText({ session, now }: { session: SessionInfo; now: number }) {
   )
 }
 
+/** Its state and since when, then what it is doing or who it last wrote to. */
+function stateWords(node: TreeNode, status: Status, activity: Activity | undefined, now: number): string {
+  const quiet = quietSince(status, activity, now)
+  const since = quiet ?? node.since
+  const line = wrote(status, activity, now) ?? doing(activity, now)?.join('').concat('.')
+  const state = `${quiet ? 'Quiet' : WORD[status]}${since ? ` for ${duration(since, now)}` : ''}.`
+  return [state, line].filter(Boolean).join(' ')
+}
+
 type Props = {
   node: TreeNode
   needs: Need[]
@@ -90,26 +100,30 @@ type Props = {
   /** The item to show, when "Needs you" opened the panel. */
   item: string | null
   now: number
-  close: () => void
+  /** What it shows in place of its lists. */
+  inside: View['inside']
+  open: (inside: View['inside']) => void
+  /** One step out, as Escape and the browser's back button do. */
+  back: () => void
   next: (() => void) | null
 }
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
-export function Panel({ node, needs, activity, spending, item, now, close, next }: Props) {
+export function Panel({ node, needs, activity, spending, item, now, inside, open, back, next }: Props) {
   const { sessions, pulls, merged, issues } = node.holds
-  const [facts, setFacts] = useState<string | null>(null)
-  const [talk, setTalk] = useState<string | null>(null)
+  const facts = inside?.what === 'facts' ? inside.id : null
+  const talk = inside?.what === 'talk' ? inside.id : null
   const heading = useRef<HTMLHeadingElement>(null)
   const shown = useRef<HTMLLIElement>(null)
   const panel = useRef<HTMLElement>(null)
   /** Where the panel was, and which button opened what it shows now. */
-  const left = useRef<{ scroll: number; opens: string } | null>(null)
+  const left = useRef<{ node: string; scroll: number; opens: string } | null>(null)
   const leave = (opens: string) => {
-    left.current = { scroll: panel.current?.scrollTop ?? 0, opens }
+    left.current = { node: node.id, scroll: panel.current?.scrollTop ?? 0, opens }
   }
   // Back from a conversation or a pull request's facts, to the same place and the same button.
   useLayoutEffect(() => {
-    if (!panel.current || !left.current) return
+    if (!panel.current || left.current?.node !== node.id) return
     if (facts || talk) {
       panel.current.scrollTop = 0
       panel.current.querySelector('button')?.focus()
@@ -124,8 +138,6 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
   }, [facts, talk])
   useEffect(() => {
     left.current = null
-    setFacts(null)
-    setTalk(null)
     heading.current?.focus()
   }, [node.id, item])
   const pull = pulls.find((p) => itemOf('pull', p) === facts)
@@ -135,18 +147,15 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
   }, [item])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (facts) setFacts(null)
-      else if (talk) setTalk(null)
-      else close()
+      if (e.key === 'Escape') back()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [close, facts, talk])
+  }, [back])
   if (pull)
     return (
       <aside ref={panel} className="panel" aria-label={pull.title}>
-        <button type="button" onClick={() => setFacts(null)}>
+        <button type="button" onClick={back}>
           Back to {node.name}
         </button>
         <PullFacts pull={pull} now={now} />
@@ -155,7 +164,7 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
   if (talk)
     return (
       <aside ref={panel} className="panel" aria-label={`${node.name} and ${talk}`}>
-        <button type="button" onClick={() => setTalk(null)}>
+        <button type="button" onClick={back}>
           Back to {node.name}
         </button>
         <h2>
@@ -177,13 +186,14 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
   })
   return (
     <aside ref={panel} className="panel" aria-label={node.name}>
-      <button type="button" onClick={close}>
+      <button type="button" onClick={back}>
         Close
       </button>
       <h2 ref={heading} tabIndex={-1}>
         {node.name}
       </h2>
       <p>{node.role ?? ''}</p>
+      {node.type === 'agent' && node.status && <p>{stateWords(node, node.status, activity, now)}</p>}
       <p>
         {node.summary?.state === 'none' ? (
           'No pull requests open or merged today'
@@ -220,7 +230,7 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
                   data-opens={itemOf('pull', p)}
                   onClick={() => {
                     leave(itemOf('pull', p))
-                    setFacts(itemOf('pull', p))
+                    open({ what: 'facts', id: itemOf('pull', p) })
                   }}
                 >
                   {p.title}
@@ -250,6 +260,17 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
           </ul>
         </section>
       )}
+      {activity && (
+        <ActivitySection
+          activity={activity}
+          now={now}
+          talk={(other) => {
+            leave(other)
+            open({ what: 'talk', id: other })
+          }}
+        />
+      )}
+      {spending && <SpendingSection node={node} spending={spending} now={now} />}
       {(node.type === 'session' || sessions.length > 1) && (
         <section>
           <h3>Sessions</h3>
@@ -262,17 +283,6 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
           </ul>
         </section>
       )}
-      {activity && (
-        <ActivitySection
-          activity={activity}
-          now={now}
-          talk={(other) => {
-            leave(other)
-            setTalk(other)
-          }}
-        />
-      )}
-      {spending && <SpendingSection node={node} spending={spending} now={now} />}
     </aside>
   )
 }

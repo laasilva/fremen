@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+
+/** What the page shows beside the canvas. */
+export type View = {
+  /** The node whose panel is open, or null for the canvas alone. */
+  node: string | null
+  /** The item to point at, when "Needs you" opened the panel. */
+  item: string | null
+  /** What the panel shows in place of its lists: a pull request's facts, or a conversation. */
+  inside: { what: 'facts' | 'talk'; id: string } | null
+}
+
+export const CANVAS: View = { node: null, item: null, inside: null }
+
+/** The canvas, then a panel on it, then something inside the panel. */
+const depth = (v: View) => (v.node === null ? 0 : v.inside === null ? 1 : 2)
+
+const text = (v: unknown) => (typeof v === 'string' ? v : null)
+
+/** The browser keeps the state of an entry over a reload, so it can be another version's. */
+export function viewOf(state: unknown): View {
+  const kept = (state as { view?: Partial<View> } | null)?.view
+  const node = text(kept?.node)
+  if (node === null) return CANVAS
+  const { what, id } = kept?.inside ?? {}
+  const inside = (what === 'facts' || what === 'talk') && text(id) !== null ? { what, id: id! } : null
+  return { node, item: text(kept?.item), inside }
+}
+
+type BrowserHistory = Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>
+
+/**
+ * One entry of the browser's history for each depth. Escape, "Close" and "Back to" all ask the browser
+ * to go back, so they and its own button can't differ.
+ */
+export class Steps {
+  readonly #history: BrowserHistory
+  readonly #show: (view: View) => void
+  #view: View
+  /** The browser goes back a moment after it is asked. What to open then waits here. */
+  #going: { then: View | null } | null = null
+
+  constructor(history: BrowserHistory, show: (view: View) => void) {
+    this.#history = history
+    this.#show = show
+    this.#view = viewOf(history.state)
+  }
+
+  go(view: View): void {
+    if (this.#going) this.#going.then = view
+    else if (depth(view) < depth(this.#view)) {
+      this.#going = { then: view }
+      this.#history.back()
+    } else {
+      if (depth(view) > depth(this.#view)) this.#history.pushState({ view }, '')
+      else this.#history.replaceState({ view }, '')
+      this.#view = view
+      this.#show(view)
+    }
+  }
+
+  /** One step out. A second press while the browser is on its way must not leave the page. */
+  back = (): void => {
+    if (this.#going || depth(this.#view) === 0) return
+    this.#going = { then: null }
+    this.#history.back()
+  }
+
+  /** The browser went back or forward, by its own button or because it was asked here. */
+  moved(state: unknown): void {
+    const then = this.#going?.then
+    this.#going = null
+    this.#view = viewOf(state)
+    this.#show(this.#view)
+    if (then) this.go(then)
+  }
+}
+
+export function useSteps(): [View, Steps] {
+  const [view, setView] = useState(() => viewOf(history.state))
+  const [steps] = useState(() => new Steps(history, setView))
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => steps.moved(e.state)
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [steps])
+  return [view, steps]
+}

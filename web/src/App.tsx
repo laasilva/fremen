@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, TreeNode } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
@@ -7,23 +7,23 @@ import { NeedsList, SinceLine } from './Needs.tsx'
 import { Panel } from './Panel.tsx'
 import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
+import { useSteps } from './steps.ts'
 import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
   const { hub, tree, merged, needs, activity, spending, connected } = useHub()
   const now = useNow()
-  const [shown, setShown] = useState<{ node: string; item: string | null } | null>(null)
+  const [view, steps] = useSteps()
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
-  const close = useCallback(() => setShown(null), [])
   const open = (item: string) => {
     const holder = tree && holderOf(tree, item)
     if (!holder) return
-    setShown({ node: holder.id, item })
+    steps.go({ node: holder.id, item, inside: null })
     setMoveTo({ node: holder.id })
   }
-  const node = (tree && shown && allNodes(tree).find((n) => n.id === shown.node)) ?? null
-  const place = needs.findIndex((n) => n.item === shown?.item)
+  const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
+  const place = needs.findIndex((n) => n.item === view.item)
   const following = place >= 0 ? needs[place + 1] : undefined
   return (
     <main>
@@ -40,9 +40,9 @@ export function App() {
               needs={needs}
               activity={activity}
               spending={spending}
-              selected={shown?.node ?? null}
+              selected={view.node}
               moveTo={moveTo}
-              select={(id) => setShown({ node: id, item: null })}
+              select={(id) => steps.go({ node: id, item: null, inside: null })}
             />
           )}
         </div>
@@ -52,9 +52,11 @@ export function App() {
             needs={needs}
             activity={node.type === 'agent' ? activity[node.name] : undefined}
             spending={spending}
-            item={shown?.item ?? null}
+            item={view.item}
+            inside={view.inside}
             now={now}
-            close={close}
+            open={(inside) => steps.go({ ...view, inside })}
+            back={steps.back}
             next={following ? () => open(following.item) : null}
           />
         )}

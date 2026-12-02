@@ -181,6 +181,42 @@ it('keeps the strip of today when an older line comes after it', async () => {
   expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
 })
 
+describe('who an agent last wrote to', () => {
+  const lastOf = async (lines: string) => {
+    writeFileSync(path('a'), lines)
+    return (await see([session('a', 'Ada', { status: 'idle' })])).shown.Ada!.lastWrote
+  }
+  const toGrace = sendsTo('m1', 'Grace', 5, 'One') + sent('m1', 5, uuid(1))
+
+  it('says when nothing came back since, and when something did', async () => {
+    expect(await lastOf(toGrace)).toEqual({ to: 'Grace', at: at(5), back: false })
+    expect(await lastOf(got('Grace', 4, uuid(2), 'Before') + toGrace)).toMatchObject({ back: false })
+    expect(await lastOf(toGrace + got('Alan', 6, uuid(2), 'Another'))).toMatchObject({ back: false })
+    expect(await lastOf(toGrace + got('Grace', 6, uuid(2), 'After'))).toEqual({ to: 'Grace', at: at(5), back: true })
+  })
+
+  it('takes what came back from the other agent\'s own record too', async () => {
+    writeFileSync(path('a'), toGrace)
+    writeFileSync(path('g'), sendsTo('n1', 'Ada', 7, 'Back') + sent('n1', 7, uuid(3)))
+    const { shown } = await see([session('a', 'Ada', { status: 'idle' }), session('g', 'Grace')])
+    expect(shown.Ada!.lastWrote).toEqual({ to: 'Grace', at: at(5), back: true })
+    expect(shown.Grace!.lastWrote).toEqual({ to: 'Ada', at: at(7), back: false })
+  })
+
+  it('claims nothing when the last one went to a session the roster does not know', async () => {
+    expect(await lastOf(toGrace + sendsTo('m2', 'Stranger', 6, 'Two') + sent('m2', 6, uuid(4)))).toBeNull()
+    expect(await lastOf(call('t1', 'Read', 1))).toBeNull()
+  })
+
+  it('does not count one that could not be delivered, sent or received', async () => {
+    expect(await lastOf(toGrace + sendsTo('m2', 'Alan', 6, 'Two') + sent('m2', 6, uuid(4), false))).toMatchObject({ to: 'Grace' })
+    writeFileSync(path('a'), toGrace)
+    writeFileSync(path('g'), sendsTo('n1', 'Ada', 7, 'Back') + sent('n1', 7, uuid(3), false))
+    const { shown } = await see([session('a', 'Ada'), session('g', 'Grace')])
+    expect(shown.Ada!.lastWrote).toMatchObject({ back: false })
+  })
+})
+
 describe('what a line can get wrong', () => {
   const arrives = (minute: number, origin: object) =>
     line({

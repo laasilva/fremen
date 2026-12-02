@@ -19,7 +19,7 @@ import type {
   Summary,
   TreeNode,
 } from '../../server/events.ts'
-import { doing, quietSince, Strip } from './Activity.tsx'
+import { doing, quietSince, Strip, wrote } from './Activity.tsx'
 import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
@@ -57,6 +57,7 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
   const quiet = quietSince(node.status, activity, now)
   const since = quiet ?? node.since
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
+  const last = wrote(node.status, activity, now)
   const [before, tool, after] = doing(activity, now) ?? ['', '', '']
   return (
     <>
@@ -71,7 +72,8 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
         )}
       </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
-      {node.type === 'agent' && node.status !== 'closed' && (
+      {last && <span className="wrote">{[sessions, last].filter(Boolean).join(' · ')}</span>}
+      {!last && node.type === 'agent' && node.status !== 'closed' && (
         <span className="doing">
           <span>{[sessions, before].filter(Boolean).join(' · ')}</span>
           <span className="tool">{tool}</span>
@@ -86,7 +88,7 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
           <Words parts={partsOf(node, needs)} />
         )}
       </span>
-      {activity && <Strip parts={activity.strip} />}
+      {activity && <Strip parts={activity.strip} now={now} />}
       {spent && <span className="spent">Today {figure(spent)}</span>}
     </>
   )

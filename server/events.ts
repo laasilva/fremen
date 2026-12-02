@@ -172,6 +172,11 @@ export type Activity = {
   /** The five-minute parts of today something happened in, counted from midnight. */
   strip: number[]
   exchanges: Exchange[]
+  /**
+   * The last message it sent that went, and whether the other agent sent it one after that. Null when
+   * there is none, or when it went to a session the roster doesn't know.
+   */
+  lastWrote: { to: string; at: string; back: boolean } | null
   /** Messages to or from a session the roster doesn't know now. Only counted. */
   others: number
 }
