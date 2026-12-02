@@ -270,6 +270,34 @@ function transcripts(start: number): Record<string, string> {
       timestamp: at(minutes),
       message: { content: [{ type: 'tool_use', id, name, input }] },
     })
+  /** Something to answer, in a folder and on a branch. The page never shows what it was. */
+  const asked = (minutes: number, folder: string, gitBranch: string) =>
+    line({
+      type: 'user',
+      timestamp: at(minutes),
+      cwd: `${FOLDER}/${folder}`,
+      gitBranch,
+      message: { content: 'Invented.' },
+    })
+  const answered = (minutes: number, text: string, effort = 'high') =>
+    line({
+      type: 'assistant',
+      timestamp: at(minutes),
+      requestedModel: 'claude-opus-5-5',
+      effort,
+      message: { stop_reason: 'end_turn', content: [{ type: 'text', text }] },
+    })
+  /** Calls one after another between two times, each over before the next. */
+  const works = (id: string, count: number, from: number, to: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const when = from - ((from - to) * i) / (count - 1)
+      const name = ['Bash', 'Edit', 'Bash', 'Read', 'Bash', 'Edit'][i % 6]!
+      const description = i % 12 === 0 ? 'Run the tests for share links' : 'Format the changed files'
+      return (
+        call(`${id}${i}`, name, when, name === 'Bash' ? { command: 'invented', description } : {}) +
+        end(`${id}${i}`, when - 0.2)
+      )
+    }).join('')
   const end = (id: string, minutes: number, content: unknown = 'Invented.') =>
     line({
       type: 'user',
@@ -301,31 +329,44 @@ function transcripts(start: number): Record<string, string> {
         }),
       )
       .join('')
-  return {
-    'demo-mara': used('mara', 1) + says(1, 'Tomas', 50, 'Next for you: scaling a recipe.\nIt comes before the printing.'),
+  const work: Record<string, string> = {
+    'demo-mara':
+      asked(51, 'orchard-app', 'main') +
+      says(1, 'Tomas', 50, 'Next for you: scaling a recipe.\nIt comes before the printing.') +
+      answered(4, 'The order of work is up to date.'),
     'demo-tomas':
-      used('tomas', 4) +
-      call('t1', 'Read', 70) +
-      end('t1', 69) +
+      says(9, 'Bram', 5 * 60 + 10, 'Can the reading list use the same link?') +
+      asked(121, 'orchard-app', '61-share-links') +
+      works('t', 52, 120, 70) +
+      says(7, 'Odile', 60, 'The label colours wait on a decision, orchard-app#63. The rest is drawn.') +
       says(2, 'Mara', 45, 'Scaling is up for a read.') +
-      says(7, 'Odile', 60, 'Thank you. I start with the print view.') +
       says(3, 'Ines', 30, 'Two are ready for you.\nThe first is the one that matters.') +
-      call('t2', 'Bash', 2),
+      answered(29, 'The expiry is stored with the link. Next: the page that says a link has run out.\n\nInvented.') +
+      asked(22, 'orchard-app', '61-share-links') +
+      works('u', 30, 21, 4) +
+      call('t2', 'Bash', 2, { command: 'invented', description: 'Run the tests for share links' }),
+    'demo-tomas-2': asked(95, 'orchard-app', 'main') + answered(90, 'Nothing is left open here.', 'medium'),
     'demo-ines':
-      used('ines', 2) +
-      says(4, 'Tomas', 20, 'Both can leave draft.') +
+      asked(25, 'orchard-app/server', '65-search') +
+      says(4, 'Tomas', 20, "The print view waits for the owner's yes. Both can leave draft.") +
       says(5, 'Kei', 18, 'Is the share menu yours?', false) +
       call('i1', 'Edit', 15) +
       end('i1', 14),
     // One message from another day, which Tomas answers today, and one with nothing back.
     'demo-odile':
-      used('odile', 1) +
       says(6, 'Tomas', 26 * 60, 'The recipe page is drawn.\nThe print view is the last picture.') +
-      says(8, 'Mara', 12, 'Both drawings are up.') +
+      asked(20, 'orchard-design', 'main') +
+      says(10, 'Kei', 14, 'Can you look at the colours on a phone?', false) +
+      says(8, 'Mara', 12, 'Ask the owner which print view comes first. Both drawings are up.') +
       call('o1', 'Read', 8) +
-      end('o1', 8),
-    'demo-bram': used('bram', 2) + call('b1', 'mcp__example-browser__read_console_messages', 4) + end('b1', 4),
+      end('o1', 8) +
+      answered(8, "Both drawings are up. I wait for Mara's word on the print view."),
+    'demo-bram': call('b1', 'mcp__example-browser__read_console_messages', 4) + end('b1', 4),
   }
+  // Their time is now, and a transcript is in order, so they come last.
+  const scales = { mara: 1, tomas: 4, ines: 2, odile: 1, bram: 2 }
+  for (const [who, scale] of Object.entries(scales)) work[`demo-${who}`] += used(who, scale)
+  return work
 }
 
 type Open = [pid: number, id: string, name: string, status: string, minutes: number, folder?: string]

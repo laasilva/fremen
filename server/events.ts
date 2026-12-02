@@ -246,9 +246,21 @@ export type Turn = {
   calls: { id: string; name: string; at: string; end: string | null; words: string | null }[]
 }
 
-/** Why a message is worth knowing, by a rule the page says. */
-export type Reason = 'names the owner' | 'a decision waits' | 'not delivered' | 'nothing back'
-export type Known = { with: string; out: boolean; at: string; firstLine: string; reasons: Reason[] }
+/** Why a message was picked, by a rule the page says. The last two are what the message itself says. */
+export type Reason = 'not delivered' | 'nothing back' | 'a decision waits' | 'waits for the owner'
+/**
+ * A conversation worth knowing of: the newest message a rule picked, every reason in the conversation,
+ * and how many more messages were picked.
+ */
+export type Known = {
+  with: string
+  at: string
+  firstLine: string
+  reasons: Reason[]
+  /** When the message was sent that nothing came back on. */
+  silentSince: string | null
+  more: number
+}
 
 /** What an agent's panel asks for when it opens. None of it goes to the canvas. */
 export type AgentDetail = {

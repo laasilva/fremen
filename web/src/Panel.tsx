@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Activity, Need, OpenPull, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
-import { ActivitySection, Conversation, doing, wrote } from './Activity.tsx'
+import type { Activity, AgentDetail, Need, OpenIssue, OpenPull, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
+import { ActivitySection, Conversation } from './Activity.tsx'
+import { About, NowSection, SessionRows, Turns, WorthKnowing, type Talk } from './AgentDetail.tsx'
 import { ago } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { groupParts, itemOf, shortFolder } from './holding.ts'
@@ -92,6 +93,10 @@ type Props = {
   /** When the issues were read, if that is longer ago than the pull requests. */
   issuesReadAt: string | null
   activity: Activity | undefined
+  /** An agent's own panel only, once the hub has answered. */
+  detail: AgentDetail | null
+  /** Every open issue the hub knows, for the one a branch names. */
+  issues: OpenIssue[]
   spending: Spendings | null
   /** The item to show, when "Needs you" opened the panel. */
   item: string | null
@@ -106,7 +111,7 @@ type Props = {
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
 export function Panel(props: Props) {
-  const { node, held, needs, roster, issuesReadAt, activity, spending, item, now, inside, open, back, next } = props
+  const { node, held, needs, roster, issuesReadAt, activity, detail, spending, item, now, inside, open, back, next } = props
   const { sessions } = node.holds
   const { pulls, merged, issues } = held
   /** The states opened in place, by node, so that each panel keeps its own. */
@@ -202,8 +207,10 @@ export function Panel(props: Props) {
     opened: openedOn(node.id, opened),
     toggle: (key) => setOpened((before) => toggled(before, node.id, key)),
   }
-  const line =
-    wrote(node.status, activity, now) ?? (node.status === 'closed' ? null : doing(activity, now)?.join('').concat('.'))
+  const talkTo: Talk = (other, opens = other) => {
+    leave(opens)
+    open({ what: 'talk', id: other })
+  }
   return (
     <aside ref={panel} className="fr-panel" aria-label={node.name}>
       <div className="fr-between">
@@ -220,7 +227,11 @@ export function Panel(props: Props) {
           {node.role && <span className="fr-dim"> · {node.role}</span>}
         </p>
       )}
-      {node.type === 'agent' && line && <p>{line}</p>}
+      {detail && <About detail={detail} issues={props.issues} now={now} />}
+      {node.type === 'agent' && node.status && (
+        <NowSection status={node.status} detail={detail} activity={activity} now={now} />
+      )}
+      {detail && <WorthKnowing known={detail.known} rows={rows} talk={talkTo} />}
       {node.type === 'agent' && pulls.length + merged.length === 0 && (
         <p className="fr-dim">No pull requests open or merged today</p>
       )}
@@ -255,14 +266,13 @@ export function Panel(props: Props) {
         <ActivitySection
           activity={activity}
           now={now}
-          talk={(other) => {
-            leave(other)
-            open({ what: 'talk', id: other })
-          }}
+          talk={talkTo}
+          turns={detail && detail.turns.length > 0 ? <Turns turns={detail.turns} rows={rows} /> : undefined}
         />
       )}
       {spending && <SpendingSection node={node} spending={spending} now={now} />}
-      {(node.type === 'session' || sessions.length > 1) && (
+      {detail && <SessionRows detail={detail} now={now} />}
+      {!detail && (node.type === 'session' || sessions.length > 1) && (
         <section>
           <Heading count={sessions.length}>Sessions</Heading>
           <ul className="fr-rows">

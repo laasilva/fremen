@@ -12,6 +12,7 @@
       "claude-haiku-5-5": { "input": 0.1, "write5m": 0.125, "write1h": 0.2, "read": 0.01, "output": 0.5 }
     }
   },
+  "owner": ["the owner"],
   "roster": [
     { "name": "Ada", "role": "Planner", "plans": true },
     { "name": "Grace", "role": "Coder", "project": "Example" },

@@ -272,6 +272,17 @@ section {
 }
 
 /* The panel. */
+.own-words {
+  margin-left: var(--space-1);
+  color: var(--ink-2);
+  quotes: '\201C' '\201D';
+}
+.calls {
+  padding-left: var(--space-3);
+}
+.fr-tag {
+  margin-right: var(--space-1);
+}
 .fr-panel {
   overflow: auto;
 }

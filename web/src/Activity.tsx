@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
 import { ago, clock, dateOf, duration, timeOf } from './ago.ts'
 import { Heading } from './Heading.tsx'
@@ -92,14 +92,20 @@ export function Strip({ parts, now, said = false }: { parts: number[]; now: numb
   )
 }
 
-type Props = { activity: Activity; now: number; talk: (other: string) => void }
+type Props = {
+  activity: Activity
+  now: number
+  talk: (other: string) => void
+  /** The calls by turn, once the panel has asked for them. Until then they are the last few. */
+  turns?: ReactNode
+}
 
-export function ActivitySection({ activity, now, talk }: Props) {
+export function ActivitySection({ activity, now, talk, turns }: Props) {
   const { calls, lastHour, strip, exchanges, others } = activity
   return (
     <>
       <section>
-        <Heading>Activity</Heading>
+        <Heading count={`${lastHour} ${lastHour === 1 ? 'tool call' : 'tool calls'} in the last hour`}>Activity</Heading>
         <div>
           <Strip parts={strip} now={now} said />
           <div className="fr-hours" aria-hidden="true">
@@ -108,22 +114,21 @@ export function ActivitySection({ activity, now, talk }: Props) {
             ))}
           </div>
         </div>
-        <p>{dayWords(strip, now)}</p>
-        <p>
-          {lastHour} {lastHour === 1 ? 'tool call' : 'tool calls'} in the last hour
-        </p>
-        <ul className="fr-rows">
-          {calls.map((c) => (
-            <li key={c.at + c.name} className="fr-between fr-mono">
-              <span className="whole">{c.name}</span>{' '}
-              <span className="fr-dim">{c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="quiet">{dayWords(strip, now)}</p>
+        {turns ?? (
+          <ul className="fr-rows">
+            {calls.map((c) => (
+              <li key={c.at + c.name} className="fr-between fr-mono">
+                <span className="whole">{c.name}</span>{' '}
+                <span className="fr-dim">{c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       {(exchanges.length > 0 || others > 0) && (
         <section>
-          <Heading>Messages with other agents</Heading>
+          <Heading count={`${exchanges.length} ${exchanges.length === 1 ? 'agent' : 'agents'}`}>Messages</Heading>
           <ul className="fr-rows">
             {exchanges.map((e) => (
               <li key={e.with} className="fr-row">

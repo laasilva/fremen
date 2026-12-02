@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenSession } from '../sessions/read.ts'
 import { activities, conversation } from './activity.ts'
-import { agentDetail, namesOwner, saysDecisionWaits, shownFolder } from './detail.ts'
+import { agentDetail, firstSentence, saysDecisionWaits, shownFolder, waitsForOwner } from './detail.ts'
 import { Transcripts } from './follow.ts'
 
 // Every line, path and name here is invented. No line of a real transcript belongs in this repository.
@@ -153,19 +153,19 @@ describe('worth knowing', () => {
   const known = async (time = now) => (await see(undefined, time)).detail.known
   const hours = (n: number) => new Date(Date.parse(at(0)) + n * 3_600_000)
 
-  it('is what the rules pick, each with why, the newest first, and nothing else', async () => {
+  it('is a row for each conversation, with the newest message a rule picked, why, and how many more', async () => {
     write(
       'a',
-      message(1, 'Grace', 'The owner should look first.\nMore.'),
+      message(1, 'Grace', 'This needs the owner.\nMore.'),
       message(2, 'Grace', 'Nothing in particular.'),
-      sends(3, 'm1', 'Grace', 'The label colours wait on a decision.'), sent(3, 'm1'),
-      sends(4, 'm2', 'Alan', 'Can you look?'), sent(4, 'm2', false),
-      message(5, 'Stranger', 'The owner said so.'),
+      sends(3, 'm1', 'Grace', 'The label colours wait on a decision. The rest is done.'), sent(3, 'm1'),
+      message(4, 'Grace', 'Seen, and the owner liked it.'),
+      sends(5, 'm2', 'Alan', 'It waits for the owner. Can you look?'), sent(5, 'm2', false),
+      message(6, 'Stranger', 'This needs the owner.'),
     )
     expect(await known()).toEqual([
-      { with: 'Alan', out: true, at: at(4), firstLine: 'Can you look?', reasons: ['not delivered'] },
-      { with: 'Grace', out: true, at: at(3), firstLine: 'The label colours wait on a decision.', reasons: ['a decision waits'] },
-      { with: 'Grace', out: false, at: at(1), firstLine: 'The owner should look first.', reasons: ['names the owner'] },
+      { with: 'Alan', at: at(5), firstLine: 'It waits for the owner. Can you look?', reasons: ['not delivered', 'waits for the owner'], silentSince: null, more: 0 },
+      { with: 'Grace', at: at(3), firstLine: 'The label colours wait on a decision. The rest is done.', reasons: ['a decision waits', 'waits for the owner'], silentSince: null, more: 1 },
     ])
   })
 
@@ -173,34 +173,51 @@ describe('worth knowing', () => {
     const two = [sends(1, 'm1', 'Grace', 'First.'), sent(1, 'm1'), sends(2, 'm2', 'Grace', 'Second.'), sent(2, 'm2')]
     write('a', ...two)
     expect(await known(hours(3))).toEqual([])
-    expect((await known(hours(5))).map((k) => [k.firstLine, k.reasons])).toEqual([['Second.', ['nothing back']]])
+    expect((await known(hours(5))).map((k) => [k.firstLine, k.reasons, k.more])).toEqual([['Second.', ['nothing back'], 0]])
     write('a', ...two, message(30, 'Grace', 'Back.'))
     rmSync(record, { force: true })
     expect(await known(hours(5))).toEqual([])
   })
 
+  it('has the reasons of the whole conversation, and the time of the silent message', async () => {
+    write('a', sends(1, 'm1', 'Grace', 'First.'), sent(1, 'm1'), sends(2, 'm2', 'Grace', 'Second.'), sent(2, 'm2', false), sends(3, 'm3', 'Grace', 'It needs the owner.'), sent(3, 'm3', false))
+    expect(await known(hours(5))).toMatchObject([
+      { at: at(3), reasons: ['not delivered', 'waits for the owner', 'nothing back'], silentSince: at(1), more: 2 },
+    ])
+  })
+
   it('forgets after two days', async () => {
-    write('a', message(1, 'Grace', 'The owner should look.'))
+    write('a', message(1, 'Grace', 'This needs the owner.'))
     expect(await known(hours(47))).toHaveLength(1)
     expect(await known(hours(49))).toEqual([])
   })
 
   it('is of a closed agent too, from the other end\'s record', async () => {
-    write('a', message(1, 'Grace', 'The owner should look.'))
-    expect((await (await see()).of('Grace'))!.known).toMatchObject([{ with: 'Ada', out: true, reasons: ['names the owner'] }])
+    write('a', message(1, 'Grace', 'This needs the owner.'))
+    expect((await (await see()).of('Grace'))!.known).toMatchObject([{ with: 'Ada', reasons: ['waits for the owner'] }])
   })
 
   it.each([
-    ['The owner asked.', true], ['Ask THE OWNER, please', true], ['Edsger wants it', true], ["Edsger's word", true],
-    ['The ownership of it', false], ['Edsgers', false], ['Nobody.', false], ['C++ (the owner)', true],
-  ])('%j names the owner: %s', (text, names) => expect(namesOwner(text, ['the owner', 'Edsger'])).toBe(names))
-  it('takes a name as it is written, whatever signs are in it', () => {
-    expect(namesOwner('Ask E. (D.) now', ['E. (D.)'])).toBe(true)
-    expect(namesOwner('anything', ['.*'])).toBe(false)
-  })
+    ['One. Two.', 'One.'], ['\n  fremen#1 at 3f2a91c.5 is up! More', 'fremen#1 at 3f2a91c.5 is up!'], ['No end', 'No end'], ['One\nTwo.', 'One'], ['', ''],
+  ])('reads the first sentence of %j: %j', (text, first) => expect(firstSentence(text)).toBe(first))
+
   it.each([
-    ['The colours wait on a decision.', true], ['It needs a decision', true], ['Decisions are pending', true], ['The owner must decide; I am waiting', true],
-    ['A decision was made. I wait for the tests.', false], ['I wait.', false], ['The decision is in the guide', false], ['Indecision needs time', false],
+    ['It waits for the owner.', true], ['This needs Edsger to look', true], ['Please ask THE OWNER', true], ['Only the owner can do it', true],
+    ['This is for the owner to decide', true], ["I have the owner's word", true], ['Edsger’s answer is in', true], ['I am waiting on the owner', true],
+    ['The owner merged it.', false], ['The owner asked for a change', false], ["It is in the owner's clone", false], ['It needs the ownership', false],
+    ['All is done. It waits for the owner.', false], ['Good for the owner', false], ['', false],
+  ])('%j says it waits for the owner: %s', (text, waits) => expect(waitsForOwner(text, ['the owner', 'Edsger'])).toBe(waits))
+
+  it('takes a name as it is written, whatever signs are in it, and none from an empty list', () => {
+    expect(waitsForOwner('Ask E. (D.) now', ['E. (D.)'])).toBe(false)
+    expect(waitsForOwner('It needs D+ now', ['D+'])).toBe(true)
+    expect(waitsForOwner('It needs anything', ['.*'])).toBe(false)
+    expect(waitsForOwner('It needs ', [])).toBe(false)
+  })
+
+  it.each([
+    ['The colours wait on a decision.', true], ['It needs a decision', true], ['Decisions are pending', true],
+    ['All done. It needs a decision.', false], ['I wait.', false], ['The decision is in the guide', false], ['Indecision needs time', false],
   ])('%j says a decision waits: %s', (text, waits) => expect(saysDecisionWaits(text)).toBe(waits))
 })
 

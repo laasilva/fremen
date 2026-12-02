@@ -48,7 +48,7 @@ export function pendingOn(node: TreeNode, tree: TreeNode, pending: Pending, merg
 }
 
 /** The name of a state or a milestone that opens in place, and nowhere else is it made up. */
-export const keyOf = (kind: 'pulls' | 'issues' | 'milestone', name: string) => `${kind}:${name}`
+export const keyOf = (kind: 'pulls' | 'issues' | 'milestone' | 'known' | 'turn', name: string) => `${kind}:${name}`
 const ON = '\n'
 /** What is opened on one node, of what was opened on any. */
 export const openedOn = (node: string, opened: Set<string>): Set<string> =>

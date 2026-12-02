@@ -3,6 +3,7 @@ import type { AgentDetail, Known, Reason, Status, Turn } from '../events.ts'
 import { isInside, type OpenSession } from '../sessions/read.ts'
 import { between, cameBack, firstLineOf, recorded, type TextOf } from './activity.ts'
 import type { Digest, LineAt, TurnAt } from './digest.ts'
+import { oneLine } from './line.ts'
 
 export type DetailSources = {
   names: Set<string>
@@ -30,22 +31,37 @@ export function shownFolder(path: string, folders: string[]): string | null {
 }
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** A message names the owner when it has one of the configuration's names as whole words. */
-export const namesOwner = (text: string, owner: string[]): boolean =>
-  owner.some((name) =>
-    new RegExp(`(?<![\\p{L}\\p{N}])${escaped(name)}(?![\\p{L}\\p{N}])`, 'iu').test(text),
-  )
-/** One sentence has "decision" or "decide", and a word for waiting: wait, need or pending. */
-export const saysDecisionWaits = (text: string): boolean =>
-  text
-    .split(/[.!?\n]+/)
-    .some((s) => /\b(decisions?|decide)\b/i.test(s) && /\b(wait(s|ing)?|need(s|ed)?|pending)\b/i.test(s))
+/** The rules read a message's first sentence only: what it opens with is what it is about. */
+export const firstSentence = (text: string): string =>
+  /^.*?[.!?](?=\s|$)/.exec(oneLine(text, Infinity))?.[0] ?? oneLine(text, Infinity)
 
+/** It waits on the owner or asks something of them. A mere mention isn't that. */
+export function waitsForOwner(text: string, owner: string[]): boolean {
+  const name = `(?:${owner.map(escaped).join('|')})(?![\\p{L}\\p{N}])`
+  const before = '(?<![\\p{L}\\p{N}])'
+  const forms = [
+    `${before}(?:wait(?:s|ing)? (?:for|on)|needs?|asks?|only) ${name}`,
+    `${before}for ${name} to `,
+    `${before}${name}['’]s (?:yes|word|answer|decision)(?![\\p{L}])`,
+  ]
+  return owner.length > 0 && new RegExp(forms.join('|'), 'iu').test(firstSentence(text))
+}
+/** It has "decision" or "decide", and a word for waiting: wait, need or pending. */
+export function saysDecisionWaits(text: string): boolean {
+  const s = firstSentence(text)
+  return /\b(decisions?|decide)\b/i.test(s) && /\b(wait(s|ing)?|need(s|ed)?|pending)\b/i.test(s)
+}
+
+/** In the order of the tags. */
+const REASONS: Reason[] = ['not delivered', 'a decision waits', 'waits for the owner', 'nothing back']
 const HOUR = 3_600_000
 const SILENT_AFTER = 4 * HOUR
 const KEPT = 48 * HOUR
 
-/** The messages the rules pick, of the last two days, newest first. No model reads them. */
+/**
+ * The conversations in which the rules picked a message of the last two days: the newest picked one, with
+ * the reasons of all of them. The newest first. No model reads them.
+ */
 async function knownOf(name: string, from: DetailSources): Promise<Known[]> {
   const { names, sessions, digests, textOf, owner, now } = from
   const all = recorded(names, sessions, digests)
@@ -54,6 +70,7 @@ async function knownOf(name: string, from: DetailSources): Promise<Known[]> {
     if (other === name) continue
     const said = between(all, name, other)
     const lastSent = said.findLast((r) => r.from === name && r.m.ok)
+    const picked: { r: (typeof said)[number]; text: string; reasons: Reason[] }[] = []
     for (const r of said) {
       const age = now.getTime() - Date.parse(r.m.at)
       if (age > KEPT) continue
@@ -61,13 +78,23 @@ async function knownOf(name: string, from: DetailSources): Promise<Known[]> {
       const silent = r === lastSent && age > SILENT_AFTER && !cameBack(all, name, other, r.m.at)
       const reasons = [
         !r.m.ok && 'not delivered',
-        namesOwner(text, owner) && 'names the owner',
-        saysDecisionWaits(text) && 'a decision waits',
         silent && 'nothing back',
+        saysDecisionWaits(text) && 'a decision waits',
+        waitsForOwner(text, owner) && 'waits for the owner',
       ].filter((w): w is Reason => w !== false)
-      if (reasons.length > 0)
-        known.push({ with: other, out: r.from === name, at: r.m.at, firstLine: firstLineOf(text), reasons })
+      if (reasons.length > 0) picked.push({ r, text, reasons })
     }
+    const newest = picked.at(-1)
+    if (!newest) continue
+    const { r, text } = newest
+    known.push({
+      with: other,
+      at: r.m.at,
+      firstLine: firstLineOf(text),
+      reasons: REASONS.filter((reason) => picked.some((p) => p.reasons.includes(reason))),
+      silentSince: picked.find((p) => p.reasons.includes('nothing back'))?.r.m.at ?? null,
+      more: picked.length - 1,
+    })
   }
   return known.toSorted((a, b) => b.at.localeCompare(a.at))
 }
