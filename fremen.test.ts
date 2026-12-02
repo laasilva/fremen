@@ -173,6 +173,35 @@ describe('a hub it started', () => {
     expect(await answers()).toBe(true)
   })
 
+  it('is still known after the port in the configuration changes', async () => {
+    await begin()
+    configure(await freePort())
+    const { status, stderr } = run()
+    expect(status).toBe(1)
+    expect(stderr).toContain(`Fremen is already running at http://127.0.0.1:${port}`)
+    const gone = ended()
+    expect(run('stop').stdout).toContain('The hub is stopped.')
+    await gone
+    expect(await answers()).toBe(false)
+  })
+
+  it('is stopped where ps pads the start time', async () => {
+    const ps = spawnSync('/bin/sh', ['-c', 'command -v ps'], { encoding: 'utf8' }).stdout.trim()
+    rmSync(join(bin, 'ps'))
+    program('ps', `"${ps}" "$@" | "${join(bin, 'sed')}" 's/^/  /; s/$/    /'`)
+    await begin()
+    const gone = ended()
+    expect(run('stop').stdout).toContain('The hub is stopped.')
+    await gone
+  })
+
+  it('keeps its record when another start ends', async () => {
+    await begin()
+    const before = readFileSync(record(), 'utf8')
+    expect(run('--no-open').status).toBe(1)
+    expect(readFileSync(record(), 'utf8')).toBe(before)
+  })
+
   it('is not mistaken for another process that got its id', () => {
     const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
     child = bystander

@@ -36,7 +36,8 @@ cd "$(dirname "$0")" || exit 1
 record=local/hub.pid # ignored by git
 
 # When a process started. A process id is reused, so the id alone doesn't say which process it is.
-started_at() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null; }
+# Some versions of ps pad it with spaces.
+started_at() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'; }
 
 # The process id of the hub this script started, if it is still that process.
 own_hub() {
@@ -44,7 +45,7 @@ own_hub() {
   [ -f "$record" ] || return 1
   { read -r pid && read -r start; } <"$record" || return 1
   case $pid in '' | *[!0-9]*) return 1 ;; esac
-  [ -n "$start" ] && [ "$(started_at "$pid" | tr -s ' ')" = "$start" ] && echo "$pid"
+  [ -n "$start" ] && [ "$(started_at "$pid")" = "$start" ] && echo "$pid"
 }
 
 if [ "$action" = stop ]; then
@@ -63,6 +64,12 @@ if [ "$action" = stop ]; then
   echo "The hub is stopped."
   exit 0
 fi
+
+# A hub this script started is known by its record, whatever port the configuration names now.
+if pid=$(own_hub); then
+  die "Fremen is already running at http://127.0.0.1:$(sed -n 3p "$record"), and ./fremen.sh stop stops it."
+fi
+rm -f "$record"
 
 # 1. A Node for this system, new enough to run TypeScript by itself.
 case $(uname -s) in
@@ -141,9 +148,6 @@ case $port in
       server.once("error", () => process.exit(1))
       server.listen(Number(process.argv[1]), "127.0.0.1", () => server.close())
     ' "$port"; then
-      if pid=$(own_hub); then
-        die "Fremen is already running at http://127.0.0.1:$port, and ./fremen.sh stop stops it."
-      fi
       holder="a program this shell can't name"
       found=""
       if command -v lsof >/dev/null; then
@@ -172,15 +176,26 @@ npm run --silent build || die "The page could not be built: the reason is above.
 "$node" server/main.ts &
 hub=$!
 mkdir -p local
-{
-  echo "$hub"
-  started_at "$hub" | tr -s ' '
-} >"$record"
+# Another start can have recorded its hub since this one looked, so the file is made only if new.
+if ! (
+  set -C
+  {
+    echo "$hub"
+    started_at "$hub"
+    echo "$port"
+  } >"$record"
+) 2>/dev/null; then
+  kill "$hub" 2>/dev/null
+  wait "$hub" 2>/dev/null
+  die "Another start of Fremen got there first, so this one stopped its own hub."
+fi
+# The record is this start's only while it still names this start's hub.
+forget() { [ "$(sed -n 1p "$record" 2>/dev/null)" = "$hub" ] && rm -f "$record"; }
 finish() {
   trap - INT TERM HUP
   kill "$hub" 2>/dev/null
   wait "$hub" 2>/dev/null
-  rm -f "$record"
+  forget
 }
 trap 'finish; exit 0' INT TERM HUP
 
@@ -218,5 +233,5 @@ fi
 
 wait "$hub"
 result=$?
-rm -f "$record"
+forget
 exit "$result"
