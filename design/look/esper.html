@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fremen: the Esper look</title>
+<!--
+  The look the owner chose on 2026-12-02, drawn with invented data.
+  One file, several pictures. Add to the address:
+    ?light=night | day            the two lights
+    &direction=down | right       the tree's direction (a view option, proposed)
+    &density=full | compact       how much a node shows (a view option, proposed)
+    &texture=on | off             the scan lines
+    &show=screen | parts          the whole screen, or each kind of node by itself
+  The tokens come from ../system/project/tokens.json through tokens.css (run ../system/build.py),
+  the parts from ../system/project/components/bundle.css and bundle.js.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Michroma&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="../system/project/components/bundle.css">
+<style>
+  html, body { margin: 0; background: var(--glass); }
+  .parts { display: flex; flex-wrap: wrap; gap: 26px 30px; padding: 30px; width: 1240px; box-sizing: border-box; }
+  .parts figure { margin: 0; display: flex; flex-direction: column; gap: 14px; width: 244px; }
+  .parts figcaption { font: 400 11px/16px var(--font-mono); color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="../system/project/components/bundle.js"></script>
+<script>
+  var q = new URLSearchParams(location.search);
+  document.documentElement.dataset.theme = q.get('light') === 'day' ? 'day' : 'night';
+  if (q.get('texture') === 'off') document.documentElement.dataset.texture = 'off';
+  var root = document.getElementById('root'), F = window.Fremen, A = F.demo.agents;
+  if (q.get('show') === 'parts') {
+    var compact = q.get('density') === 'compact';
+    var kinds = [
+      [A.tomas, 'In trouble. Red frame, a hazard band, a triangle. Solid amber marks what is the owner\'s.'],
+      [A.bram, 'Pending on someone else. Amber frame, a clock. A long tool name is cut, its time is not.'],
+      [A.ines, 'Merged, nothing open. Teal frame, a check. A ring for "quiet".'],
+      [A.odile, 'Nothing to show. No colour, no wash.'],
+      [A.kei, 'Closed, with something still open. Dashed, no brackets, no strip.']
+    ];
+    root.className = 'fr parts';
+    root.innerHTML = kinds.map(function (k) {
+      var n = Object.assign({}, k[0], { compact: compact });
+      return '<figure>' + F.Node(n) + '<figcaption>' + k[1] + '</figcaption></figure>';
+    }).join('') + '<figure>' + F.Fold('Noor · Designer · closed 3 days') + '<figcaption>Closed, with nothing open or merged today. One line.</figcaption></figure>';
+  } else {
+    root.innerHTML = F.Screen({ direction: q.get('direction') || 'down', density: q.get('density') || 'full', panel: q.get('panel') !== 'off' });
+  }
+</script>
+</body>
+</html>

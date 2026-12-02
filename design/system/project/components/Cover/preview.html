@@ -1,0 +1,36 @@
+<!-- @dsCard height=288 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&family=Chakra+Petch:wght@400&display=swap">
+<style>
+  .cover { position: relative; width: 960px; height: 288px; background: var(--glass); overflow: hidden; }
+  .cover svg { position: absolute; inset: 0; }
+  .cover .cross { stroke: var(--edge); fill: none; }
+  .cover .amber { fill: var(--pend-fill); } .cover .teal { fill: var(--ok); } .cover .blue { fill: var(--work); } .cover .red { fill: var(--bad); }
+  .cover .edge { fill: var(--edge); } .cover .ink { fill: var(--ink); }
+  .cover .text { position: absolute; left: 48px; bottom: 44px; width: 420px; }
+  .cover .name { margin: 0; font: 400 72px/0.95 var(--font-display); color: var(--ink); }
+  .cover .tag { margin: 16px 0 0; font: 400 14px/20px var(--font-text); color: var(--ink-3); }
+</style>
+<div class="cover">
+  <svg viewBox="0 0 960 288" aria-hidden="true">
+    <!-- blocks: pend-fill 144×192, ok 96×96, work 144×48, bad 48×48, edge 144×48, ink 48×96 — all on the 48px `grid` step, square (`square` radius)
+         arrangement: a flush modular grid from x=528, one tall amber slab with satellites, the last block bleeding off the right edge
+         pattern: the plus grid at one spacing step — "a grid of small crosses at the grid pitch, like the registration marks of a measuring screen" (README, The ground)
+         steps and radii: grid 48px for every side and the pitch; radius square (0) -->
+    <g class="cross">
+      <path d="M504 20v8M500 24h8M552 20v8M548 24h8M600 20v8M596 24h8M648 20v8M644 24h8M696 20v8M692 24h8M744 20v8M740 24h8M792 20v8M788 24h8M840 20v8M836 24h8M888 20v8M884 24h8M936 20v8M932 24h8"/>
+      <path d="M504 68v8M500 72h8M504 116v8M500 120h8M504 164v8M500 168h8M504 212v8M500 216h8M504 260v8M500 264h8"/>
+      <path d="M552 260v8M548 264h8M600 260v8M596 264h8M648 260v8M644 264h8M696 260v8M692 264h8M744 260v8M740 264h8M792 260v8M788 264h8M840 260v8M836 264h8M888 260v8M884 264h8M936 260v8M932 264h8"/>
+      <path d="M840 164v8M836 168h8M888 164v8M884 168h8M936 164v8M932 168h8M888 212v8M884 216h8M936 212v8M932 216h8"/>
+    </g>
+    <rect class="amber" x="528" y="48" width="144" height="192"/>
+    <rect class="teal" x="672" y="48" width="96" height="96"/>
+    <rect class="red" x="768" y="96" width="48" height="48"/>
+    <rect class="blue" x="672" y="144" width="144" height="48"/>
+    <rect class="edge" x="672" y="192" width="144" height="48"/>
+    <rect class="ink" x="912" y="48" width="48" height="96"/>
+  </svg>
+  <div class="text">
+    <p class="name">Fremen</p>
+    <p class="tag">A screen from the future, as 1982 imagined it.</p>
+  </div>
+</div>

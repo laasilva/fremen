@@ -29,6 +29,78 @@ The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=ag
 
 It is a drawing, not the product. Moving and zooming work so the owner can try the feel. Every node opens one example panel, not its own. The small map in the corner is a picture, and "Fit" is approximate.
 
+## The look: Esper
+
+On 2026-12-02 the owner said the first build looked too simple and asked for a look of its own: cyberpunk, "a blade runner/old timey idea of technology". From three drawn variants she chose **Esper**, with scan lines on and two lights, night and daylight. It is drawn in `look/`, for issue #29.
+
+**The look changes the surface and nothing else.** The tree, the words on a node, what each colour means and what the page never shows are as the rest of this brief has them. So there are two sets of pictures, and each answers one question:
+
+| To know | Look at |
+| --- | --- |
+| What a part means, and every state the page can be in | `screens/fremen.html` and `renders/`, drawn before the look |
+| How the page looks | `look/esper.html` and `look/renders/` |
+
+Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
+
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen` or `parts`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+
+| Picture | What it shows |
+| --- | --- |
+| `look/renders/screen-night.png` | The whole page at night, with an agent's panel open |
+| `look/renders/screen-daylight.png` | The same in daylight |
+| `look/renders/parts-night.png`, `parts-daylight.png` | Each kind of node by itself: in trouble, pending on someone else, merged, none, closed with something open, closed and folded |
+| `look/renders/tree-right.png` | A view option, proposed: the tree reading to the right |
+| `look/renders/tree-compact.png` | A view option, proposed: compact nodes |
+
+### What it is made of
+
+- **The ground.** The canvas is blue-black glass with a grid of small crosses, 48 apart. The bar, the panel and a node with no status are one step lighter.
+- **Texture.** Still scan lines and, at night, a dark edge, over the canvas only. Never over the panel, and never moving. One switch turns them off.
+- **Frames.** Everything is square. A node has a frame of one pixel and four brackets just outside its corners, both in its status colour. A node in trouble also has a hazard band across its top, so trouble is a shape as well as a red. A closed agent is dashed, with no brackets and no wash.
+- **Lines.** The tree's lines are circuit traces with corners cut at 45 degrees. Dashes in the working blue run along the trace of an agent that is in a turn.
+- **The lamp** of a state keeps the shapes "States" gives: a lit dot, a ring, a grey ring, a dash.
+- **The strip of a day** is 48 lamps, one for each half hour. Now is a taller, brighter one, and the hours still to come are left open, so they don't read as idle.
+- **Solid amber** is still the owner's alone, with its diamond. In daylight the block has an amber frame, because the fill alone is too close to the paper.
+- **Keys.** Every button that isn't the owner's is a square key with a thin border and its face in capitals.
+- **The readout** at the foot of the canvas says the real zoom and position, in the form `ZM 100 · NS +0000 · EW +0000`.
+
+### Colour
+
+Esper has no colour of its own. The neutrals are a blue-black and an ice white, and the only other colours on the screen are the four status colours, so trouble is seen first. No brand colour, accent or gradient is added.
+
+The four status colours keep the values "The colours, and how they were chosen" gives. The grounds under them are new, so every pair of a colour and its ground was measured again: 4.5 to 1 for words, 3 to 1 for a frame, a mark or the edge of a control, in both lights. The table is `system/project/contrast.md`, written by `system/build.py`, which stops with an error when a pair falls under its floor. Measuring changed four things from the first study: daylight's grounds are paler, the idle grey and the edge colour are stronger, and the "for you" block got its frame.
+
+### Type
+
+Three faces, each with one job, all under the Open Font License:
+
+- **Michroma** for names: the hub, an agent, a group, the open panel. Capitals, widely spaced.
+- **Chakra Petch** for sentences.
+- **IBM Plex Mono** for every figure, time, commit and tool name, and for the small labels.
+
+A sentence is never set in capitals. Nothing is smaller than 10 points, and the smallest sentence is 12. **The hub serves the three faces from its own files:** it makes no request to the network except to GitHub.
+
+### What moves
+
+Two things, and both mean "in a turn now": a working agent's lamp breathes, and dashes run down its trace. With "reduce motion" set on the computer neither moves, and both keep their colour. There is no flashing, no flicker, no glitching text and no typing effect.
+
+### Where its values live
+
+`system/project/tokens.json` is the one source of every colour, face and size. `system/project/components/bundle.css` is the look as classes, and each part has its guidelines beside it under `system/project/components/`. `system/README.md` says how to rebuild. The owner's design system page is built from these files.
+
+### View options, proposed
+
+The owner said the tree should be more customisable, "like direction for the tree and stuff like that". This set is the designer's proposal from that sentence, and waits for her word in issue #29:
+
+| Option | Positions | What changes |
+| --- | --- | --- |
+| Direction | Down, Right | Down: the groups side by side, each group's agents in a column under it. Right: the groups in a column, each group's agents in a row beside it. The traces turn with it |
+| A node shows | Full, Compact | Compact leaves the name, the state and the line of words. The tool, the strip and the spending are in the panel |
+| Scan lines | On, Off | The texture over the canvas |
+| Light | Night, Daylight, As the computer | The two lights |
+
+They are under one "View" key in the bar and are kept in the browser, with "Reset view". The hub's configuration file isn't touched. What a colour means, the words on a node and what the page never shows are never an option.
+
 ## What the owner decided, and where it is in the drawing
 
 | Decided on 2026-12-02 | In the drawing |
@@ -314,10 +386,9 @@ Started with no folder listed: one sentence on why nothing shows, what to add an
 
 - **Wide screen:** the tree at 100% with the panel beside it.
 - **Laptop:** the tree at 80%, and the panel over the right side of the canvas.
-- **Light and dark** are one design with the ground and the ink exchanged. It follows the system and has a switch.
-- **Type:** the system's own face, because the page loads nothing from the network.
-- **Colour:** ink and paper; blue for working; red, amber and green for where an agent's pull requests stand, always with a mark and words; solid amber for what is the owner's turn.
-- **Movement:** a slow pulse on a working dot, off when the system asks for less motion. Nothing else moves by itself.
+- **Night and daylight** are one design in two lights. It follows the computer and has a switch.
+- **Type, colour and movement** are the look's: see "The look: Esper". Until the look is built, the page uses the system's own face, ink and paper, and a slow pulse on a working dot.
+- **Colour, whatever the look:** blue for working; red, amber and green for where an agent's pull requests stand, always with a mark and words; solid amber for what is the owner's turn.
 
 ## Which screen each issue builds from
 
