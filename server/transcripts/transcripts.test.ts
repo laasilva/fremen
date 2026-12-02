@@ -150,6 +150,11 @@ describe('what leaves a transcript', () => {
   })
 })
 
+it('does not count a send with no text, such as a request to hear when another is idle', async () => {
+  writeFileSync(path('a'), call('m1', 'SendMessage', 1, { to: 'Grace', notify_when_idle: true }))
+  expect((await see([session('a', 'Ada')])).shown.Ada!.exchanges).toEqual([])
+})
+
 describe('what an agent is doing', () => {
   it('says the call in progress, and the day in five-minute parts', async () => {
     writeFileSync(path('a'), call('t1', 'Read', 0) + result('t1', 11) + call('t2', 'Bash', 20))

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
+import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
+import { ActivitySection, Conversation } from './Activity.tsx'
 import { ago, duration } from './ago.ts'
 import { WORD } from './Canvas.tsx'
 import { groupWords, inPanelOrder, itemOf, needsIn, shortFolder, summaryWords } from './holding.ts'
@@ -82,6 +83,7 @@ function SessionText({ session, now }: { session: SessionInfo; now: number }) {
 type Props = {
   node: TreeNode
   needs: Need[]
+  activity: Activity | undefined
   /** The item to show, when "Needs you" opened the panel. */
   item: string | null
   now: number
@@ -90,13 +92,15 @@ type Props = {
 }
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
-export function Panel({ node, needs, item, now, close, next }: Props) {
+export function Panel({ node, needs, activity, item, now, close, next }: Props) {
   const { sessions, pulls, merged, issues } = node.holds
   const [facts, setFacts] = useState<string | null>(null)
+  const [talk, setTalk] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const shown = useRef<HTMLLIElement>(null)
   useEffect(() => {
     setFacts(null)
+    setTalk(null)
     heading.current?.focus()
   }, [node.id, item])
   const pull = pulls.find((p) => itemOf('pull', p) === facts)
@@ -108,11 +112,12 @@ export function Panel({ node, needs, item, now, close, next }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       if (facts) setFacts(null)
+      else if (talk) setTalk(null)
       else close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [close, facts])
+  }, [close, facts, talk])
   if (pull)
     return (
       <aside className="panel" aria-label={pull.title}>
@@ -120,6 +125,23 @@ export function Panel({ node, needs, item, now, close, next }: Props) {
           Back to {node.name}
         </button>
         <PullFacts pull={pull} now={now} />
+      </aside>
+    )
+  if (talk)
+    return (
+      <aside className="panel" aria-label={`${node.name} and ${talk}`}>
+        <button type="button" onClick={() => setTalk(null)}>
+          Back to {node.name}
+        </button>
+        <h2>
+          {node.name} and {talk}
+        </h2>
+        <Conversation
+          a={node.name}
+          b={talk}
+          count={activity?.exchanges.find((e) => e.with === talk)?.count ?? 0}
+          now={now}
+        />
       </aside>
     )
   const waits = new Set(needs.map((n) => n.item))
@@ -206,6 +228,7 @@ export function Panel({ node, needs, item, now, close, next }: Props) {
           </ul>
         </section>
       )}
+      {activity && <ActivitySection activity={activity} now={now} talk={setTalk} />}
     </aside>
   )
 }

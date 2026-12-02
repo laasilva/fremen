@@ -9,7 +9,8 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, useContext, useEffect, useMemo } from 'react'
-import type { Need, Status, TreeNode } from '../../server/events.ts'
+import type { Activities, Activity, Need, Status, TreeNode } from '../../server/events.ts'
+import { doing, isQuiet, Strip } from './Activity.tsx'
 import { duration } from './ago.ts'
 import { groupWords, shortFolder, summaryWords } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
@@ -23,17 +24,20 @@ export const WORD: Record<Status, string> = {
   unknown: 'Not read yet',
 }
 
-export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; now: number }) {
+type TextProps = { node: TreeNode; needs: number; activity?: Activity; now: number }
+
+export function NodeText({ node, needs, activity, now }: TextProps) {
   return (
     <>
       <strong>{node.name}</strong>
       {node.role && <span>{node.role}</span>}
       {node.status && (
         <span className={`status status-${node.status}`}>
-          {WORD[node.status]}
+          {isQuiet(node.status, activity, now) ? 'Quiet' : WORD[node.status]}
           {node.since && ` for ${duration(node.since, now)}`}
         </span>
       )}
+      {activity && node.status !== 'closed' && <span>{doing(activity, now)}</span>}
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
       {node.type === 'agent' && node.holds.sessions.length > 1 && (
         <span>{node.holds.sessions.length} sessions</span>
@@ -42,18 +46,24 @@ export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; 
         {needs > 0 && <span className="for-you">◆ </span>}
         {node.summary ? summaryWords(node.summary, needs) : groupWords(node)}
       </span>
+      {activity && <Strip parts={activity.strip} />}
     </>
   )
 }
 
-const Select = createContext<{ selected: string | null; select: (id: string) => void }>({
+const Select = createContext<{
+  selected: string | null
+  activity: Activities
+  select: (id: string) => void
+}>({
   selected: null,
+  activity: {},
   select: () => {},
 })
 
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
-  const { selected, select } = useContext(Select)
+  const { selected, activity, select } = useContext(Select)
   return (
     <button
       type="button"
@@ -63,7 +73,12 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
     >
       <Handle id="top" type="target" position={Position.Top} isConnectable={false} />
       <Handle id="side" type="target" position={Position.Left} isConnectable={false} />
-      <NodeText node={node} needs={needs} now={now} />
+      <NodeText
+        node={node}
+        needs={needs}
+        activity={node.type === 'agent' ? activity[node.name] : undefined}
+        now={now}
+      />
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       <Handle
         id="column"
@@ -81,6 +96,7 @@ const nodeTypes = { tree: FlowNode }
 type Props = {
   tree: TreeNode
   needs: Need[]
+  activity: Activities
   selected: string | null
   select: (id: string) => void
   /** The node to bring into view. It changes when "Needs you" opens an item. */
@@ -94,7 +110,7 @@ export const Canvas = (props: Props) => (
   </ReactFlowProvider>
 )
 
-function Flow({ tree, needs, selected, select, moveTo }: Props) {
+function Flow({ tree, needs, activity, selected, select, moveTo }: Props) {
   const { nodes, edges } = useMemo(() => layout(tree, needs), [tree, needs])
   const { setCenter, getZoom } = useReactFlow()
   useEffect(() => {
@@ -107,7 +123,7 @@ function Flow({ tree, needs, selected, select, moveTo }: Props) {
     // Only a new target moves the canvas. A later reading of the tree must not.
   }, [moveTo])
   return (
-    <Select value={{ selected, select }}>
+    <Select value={{ selected, activity, select }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

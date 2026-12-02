@@ -10,6 +10,9 @@ import { listSessions } from './sessions/command.ts'
 import { checkProcess } from './sessions/process.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
 import { claudeFolder, readRecorded } from './sessions/registry.ts'
+import { activities, conversation } from './transcripts/activity.ts'
+import type { Digest } from './transcripts/digest.ts'
+import { Transcripts } from './transcripts/follow.ts'
 
 const SESSIONS_EVERY_MS = 3000
 
@@ -17,7 +20,16 @@ try {
   const config = loadConfig(process.cwd())
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
   const hub = new Hub(config)
-  const running = await start({ port: config.port, hub, page })
+  const names = new Set(config.roster.map((a) => a.name))
+  const transcripts = new Transcripts(claudeFolder(), 'local/transcripts.json')
+  const textOf = transcripts.text.bind(transcripts)
+  let digests = new Map<string, Digest>()
+  const running = await start({
+    port: config.port,
+    hub,
+    page,
+    conversation: (a, b) => conversation(names, hub.sessions(), digests, textOf, a, b),
+  })
   console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it)`)
 
   const folders = config.workspaceFolders.flatMap(bothNames)
@@ -28,6 +40,15 @@ try {
   }
   const polls = [
     poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
+    poll(
+      () =>
+        hub.refreshActivity(async () => {
+          const sessions = hub.sessions()
+          digests = await transcripts.read(sessions.map((s) => s.id))
+          return activities(names, sessions, digests, textOf)
+        }),
+      SESSIONS_EVERY_MS,
+    ),
   ]
   const repositories = config.repositories.map((r) => r.name)
   if (repositories.length > 0)

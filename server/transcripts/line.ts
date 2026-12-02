@@ -71,7 +71,8 @@ export function factsOf(raw: Buffer): Fact[] {
     if (line.type === 'assistant' && b.type === 'tool_use' && b.id && b.name) {
       facts.push({ kind: 'call', id: b.id, name: b.name, at })
       const to = text(b.input?.to)
-      if (b.name === 'SendMessage' && to) facts.push({ kind: 'sent', id: b.id, to, at })
+      if (b.name === 'SendMessage' && to && text(b.input?.message))
+        facts.push({ kind: 'sent', id: b.id, to, at })
     }
     if (line.type === 'user' && b.type === 'tool_result' && b.tool_use_id) {
       facts.push({ kind: 'end', id: b.tool_use_id, at })

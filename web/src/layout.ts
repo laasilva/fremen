@@ -5,7 +5,7 @@ import { needsIn } from './holding.ts'
 /** `needs` is how many of the things the node holds wait for the owner. */
 export type TreeFlowNode = Node<{ node: TreeNode; needs: number }, 'tree'>
 
-export const NODE = { width: 260, height: 112 }
+export const NODE = { width: 260, height: 148 }
 const GAP = { x: 64, y: 24 }
 /** An agent stands a little to the right of its group, which leaves room for the line down the left. */
 const INDENT = 28
