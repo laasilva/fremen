@@ -2,6 +2,7 @@
   "port": 4747,
   "workspaceFolders": ["~/work/example"],
   "repositories": ["example-org/example-app"],
+  "githubEverySeconds": 120,
   "roster": [
     { "name": "Ada", "role": "Planner", "project": "Example", "plans": true },
     { "name": "Grace", "role": "Coder", "project": "Example" }

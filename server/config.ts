@@ -10,6 +10,7 @@ export type Config = {
   port: number
   workspaceFolders: string[]
   repositories: string[]
+  githubEverySeconds: number
   roster: Agent[]
 }
 
@@ -60,6 +61,10 @@ export function parseConfig(text: string, home = homedir()): Config {
     return r
   })
 
+  const every = raw.githubEverySeconds ?? 120
+  if (typeof every !== 'number' || !Number.isInteger(every) || every < 60)
+    fail('"githubEverySeconds" must be a whole number, 60 or more')
+
   const roster = list(raw, 'roster').map((a): Agent => {
     if (!isRecord(a) || !isText(a.name) || !isText(a.role) || !isText(a.project))
       fail('every agent in "roster" needs a "name", a "role" and a "project"')
@@ -72,7 +77,13 @@ export function parseConfig(text: string, home = homedir()): Config {
   if (roster.filter((a) => a.plans).length !== 1)
     fail('exactly one agent in "roster" must have "plans": true')
 
-  return { port, workspaceFolders: folders.map((f) => folder(f, home)), repositories, roster }
+  return {
+    port,
+    workspaceFolders: folders.map((f) => folder(f, home)),
+    repositories,
+    githubEverySeconds: every,
+    roster,
+  }
 }
 
 export function loadConfig(directory: string): Config {

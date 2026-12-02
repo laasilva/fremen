@@ -1,5 +1,5 @@
 import type { Agent } from './config.ts'
-import type { Status, TreeNode } from './events.ts'
+import type { OpenPull, Status, TreeNode } from './events.ts'
 import type { OpenSession } from './sessions/read.ts'
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString())
@@ -17,6 +17,20 @@ const sessionNode = (s: OpenSession): TreeNode => ({
   since: iso(s.statusSince),
   startedAt: iso(s.startedAt),
   desktopId: s.desktopId,
+  pull: null,
+  children: [],
+})
+
+const pullNode = (pull: OpenPull): TreeNode => ({
+  id: `pull:${pull.repository}#${pull.number}`,
+  type: 'pull',
+  name: pull.title,
+  role: null,
+  status: null,
+  since: null,
+  startedAt: null,
+  desktopId: null,
+  pull,
   children: [],
 })
 
@@ -24,7 +38,11 @@ const sessionNode = (s: OpenSession): TreeNode => ({
 const RANK: Status[] = ['busy', 'open', 'idle']
 const rank = (s: OpenSession) => RANK.indexOf(statusOf(s))
 
-function agentNode(agent: Agent, sessions: OpenSession[] | null): TreeNode {
+function agentNode(
+  agent: Agent,
+  sessions: OpenSession[] | null,
+  pulls: OpenPull[],
+): TreeNode {
   const own = (sessions ?? [])
     .filter((s) => s.name === agent.name)
     .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
@@ -39,7 +57,8 @@ function agentNode(agent: Agent, sessions: OpenSession[] | null): TreeNode {
     since: speaks?.since ?? null,
     startedAt: speaks?.startedAt ?? null,
     desktopId: speaks?.desktopId ?? null,
-    children: own,
+    pull: null,
+    children: [...own, ...pulls.filter((p) => p.agent === agent.name).map(pullNode)],
   }
 }
 
@@ -52,14 +71,20 @@ const projectNode = (id: string, name: string, children: TreeNode[]): TreeNode =
   since: null,
   startedAt: null,
   desktopId: null,
+  pull: null,
   children,
 })
 
 /**
  * The planner, then the projects, then each project's agents, from the roster. `sessions` is null
- * until they have been read once: until then nobody can be called closed.
+ * until they have been read once: until then nobody can be called closed. A pull request hangs from
+ * the agent its `Agent:` line names, and from a branch of its own when that is nobody in the roster.
  */
-export function buildTree(roster: Agent[], sessions: OpenSession[] | null): TreeNode {
+export function buildTree(
+  roster: Agent[],
+  sessions: OpenSession[] | null,
+  pulls: OpenPull[] = [],
+): TreeNode {
   const planner = roster.find((a) => a.plans)
   if (!planner) throw new Error('The roster has no planner.')
   const others = roster.filter((a) => a !== planner)
@@ -67,7 +92,7 @@ export function buildTree(roster: Agent[], sessions: OpenSession[] | null): Tree
     projectNode(
       `project:${project}`,
       project,
-      others.filter((a) => a.project === project).map((a) => agentNode(a, sessions)),
+      others.filter((a) => a.project === project).map((a) => agentNode(a, sessions, pulls)),
     ),
   )
 
@@ -76,6 +101,10 @@ export function buildTree(roster: Agent[], sessions: OpenSession[] | null): Tree
   if (strangers.length > 0)
     projects.push(projectNode('strangers', 'Not in the roster', strangers.map(sessionNode)))
 
-  const root = agentNode(planner, sessions)
+  const unnamed = pulls.filter((p) => p.agent === null || !known.has(p.agent))
+  if (unnamed.length > 0)
+    projects.push(projectNode('unnamed', 'No agent of the roster named', unnamed.map(pullNode)))
+
+  const root = agentNode(planner, sessions, pulls)
   return { ...root, children: [...root.children, ...projects] }
 }

@@ -34,6 +34,7 @@ can read what the page shows.
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches, as `owner/name` |
+| `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name |
 
 `npm test` runs the tests and `npm run typecheck` checks the types.

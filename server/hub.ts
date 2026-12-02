@@ -1,5 +1,6 @@
 import type { Config } from './config.ts'
-import type { HubState, ServerEvents, Source, TreeNode } from './events.ts'
+import type { HubState, MergedPull, ServerEvents, Source, TreeNode } from './events.ts'
+import type { Pulls } from './github/pulls.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { buildTree } from './tree.ts'
 
@@ -15,6 +16,8 @@ export class Hub {
   readonly #now: () => Date
   readonly #config: Config
   #tree: TreeNode
+  #sessions: OpenSession[] | null = null
+  #pulls: Pulls = { open: [], merged: [], openCount: 0 }
 
   constructor(config: Config, now: () => Date = () => new Date()) {
     this.#now = now
@@ -58,20 +61,43 @@ export class Hub {
     return this.#tree
   }
 
-  /** Reads the sessions once. A failure keeps the last tree, and the source says what went wrong. */
+  merged(): MergedPull[] {
+    return this.#pulls.merged
+  }
+
   async refreshSessions(read: () => Promise<OpenSession[]>): Promise<void> {
-    const source = this.#sources.find((s) => s.id === 'sessions')!
+    await this.#refresh('sessions', async () => {
+      this.#sessions = await read()
+      return null
+    })
+  }
+
+  async refreshPulls(read: () => Promise<Pulls>): Promise<void> {
+    await this.#refresh('github', async () => {
+      const before = JSON.stringify(this.#pulls.merged)
+      this.#pulls = await read()
+      if (JSON.stringify(this.#pulls.merged) !== before) this.#send('merged', this.#pulls.merged)
+      const { open, openCount } = this.#pulls
+      return openCount > open.length
+        ? `GitHub has ${openCount} open pull requests, and the page shows the oldest ${open.length}.`
+        : null
+    })
+  }
+
+  /** A failure keeps what was last read, and the source says what went wrong. */
+  async #refresh(id: Source['id'], read: () => Promise<string | null>): Promise<void> {
+    const source = this.#sources.find((s) => s.id === id)!
     const before = source.problem
     try {
-      const tree = buildTree(this.#config.roster, await read())
+      source.problem = await read()
       source.lastReadAt = this.#now().toISOString()
-      source.problem = null
+      const tree = buildTree(this.#config.roster, this.#sessions, this.#pulls.open)
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree
         this.#send('tree', tree)
       }
     } catch (error) {
-      source.problem = error instanceof Error ? error.message : 'The sessions could not be read.'
+      source.problem = error instanceof Error ? error.message : 'It could not be read.'
     }
     if (source.problem !== before) this.publish()
   }
