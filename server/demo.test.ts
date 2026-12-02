@@ -5,7 +5,7 @@ import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { HubState, Need, ServerEvents, TreeNode } from './events.ts'
+import type { HubState, Need, Said, ServerEvents, TreeNode } from './events.ts'
 
 let root: string
 beforeEach(() => void (root = mkdtempSync(join(tmpdir(), 'fremen-test-'))))
@@ -30,7 +30,12 @@ function program(built: boolean): string {
 }
 
 /** Runs the real program, until each kind of event has come and the sources have been read. */
-async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{ events: Partial<ServerEvents>; raw: string; left: string[] }> {
+async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
+  events: Partial<ServerEvents>
+  raw: string
+  talk: Said[]
+  left: string[]
+}> {
   const port = await freePort()
   const [bin, home, temp] = ['bin', 'home', 'temp'].map((n) => join(root, n)) as [string, string, string]
   for (const folder of [bin, join(home, '.claude', 'sessions'), join(home, '.claude', 'projects', 'p'), temp])
@@ -50,6 +55,7 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{ events: P
   })
   const closed = new Promise((resolve) => child.on('close', resolve))
   let raw = ''
+  let talk: Said[] = []
   const events: Partial<ServerEvents> = {}
   const ready = () =>
     (events.hub?.sources.every((s) => s.lastReadAt !== null) && events.activity && Object.keys(events.activity).length > 0) ?? false
@@ -70,11 +76,12 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{ events: P
         request.on('error', () => setTimeout(resolve, 100))
       })
     }
+    talk = (await (await fetch(`http://127.0.0.1:${port}/conversation?a=Odile&b=Tomas`)).json()) as Said[]
   } finally {
     for (const signal of signals) child.kill(signal)
     await closed
   }
-  return { events, raw, left: readdirSync(temp) }
+  return { events, raw, talk, left: readdirSync(temp) }
 }
 
 const every = (n: TreeNode): TreeNode[] => [n, ...n.children.flatMap(every)]
@@ -90,7 +97,7 @@ it('reads nothing of this machine and asks GitHub nothing', async () => {
 }, 30_000)
 
 it('has every state the drawings show', async () => {
-  const { events } = await run()
+  const { events, talk } = await run()
   const nodes = every(events.tree!)
   const agents = nodes.filter((n) => n.type === 'agent')
   expect(new Set(agents.map((a) => a.summary!.state))).toEqual(
@@ -100,6 +107,15 @@ it('has every state the drawings show', async () => {
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
   expect(new Set((events.needs as Need[]).map((n) => n.rank))).toEqual(new Set([1, 2, 3, 4]))
+  // One closed agent folds to a line, and another keeps its node.
+  const closed = agents.filter((a) => a.status === 'closed')
+  expect(closed.map((a) => a.summary!.state === 'none').toSorted()).toEqual([false, true])
+  // An idle agent with nothing back since it last wrote, and one with an answer.
+  const idle = agents.filter((a) => a.status === 'idle').flatMap((a) => events.activity![a.name]?.lastWrote ?? [])
+  expect(new Set(idle.map((l) => l.back))).toEqual(new Set([true, false]))
+  // A conversation with a message of another day, and one from today unless it is early.
+  expect(talk.some((m) => new Date(m.at).toDateString() !== new Date().toDateString())).toBe(true)
+  expect(talk.length).toBeGreaterThan(1)
   const pulls = nodes.flatMap((n) => n.holds.pulls)
   expect(pulls.some((p) => p.changedSinceRead)).toBe(true)
   expect(pulls.some((p) => p.conflicts === null)).toBe(true)
