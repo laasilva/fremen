@@ -32,8 +32,15 @@ export type OpenPull = {
   openedAt: string
   /** The latest comment with a reader's `Read:` line, or null without one. */
   read: ReadLine | null
-  /** `ranAt` is when the last check ended. A green check can be weeks old. */
-  checks: { state: 'passed' | 'failed' | 'running' | 'none'; ranAt: string | null }
+  /**
+   * `at` is when the last check ended, or when the first one not yet finished was recorded. With no
+   * such time it is the last commit's, and `dated` says so. A green check can be weeks old.
+   */
+  checks: {
+    state: 'passed' | 'failed' | 'pending' | 'none'
+    at: string | null
+    dated: 'check' | 'commit'
+  }
   conflicts: boolean
 }
 
