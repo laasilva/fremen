@@ -33,7 +33,8 @@ On Windows, run it in a WSL terminal, with a Node installed in WSL. `which node`
 `/mnt/`: that one is the Windows Node, which can't run the hub from a WSL folder. The script looks in
 the usual places of nvm, fnm, Volta, asdf and `~/.local/node*`, and says which Node it used.
 
-The hub reads the sessions through the `claude` command, so that has to be on your `PATH`.
+The hub reads the sessions through the `claude` command and GitHub through `gh`, so both have to be on
+your `PATH`, with `gh` signed in.
 
 By hand, the same is: `npm ci`, copy `fremen.config.example.json` to `fremen.config.json`, then
 `npm start`.
