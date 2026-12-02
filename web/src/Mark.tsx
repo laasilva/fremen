@@ -35,9 +35,16 @@ export const ForYou = ({ text }: { text: string }) => (
   </span>
 )
 
-/** A link to GitHub, as the arrow of a row. */
-export const Out = ({ url }: { url: string }) => (
-  <a className="fr-row-out" href={url} target="_blank" rel="noreferrer" title="Open on GitHub" aria-label="Open on GitHub">
+/** A link to GitHub, as the arrow of a row. Its name says which one, for who hears the links in a list. */
+export const Out = ({ url, title }: { url: string; title: string }) => (
+  <a
+    className="fr-row-out"
+    href={url}
+    target="_blank"
+    rel="noreferrer"
+    title="Open on GitHub"
+    aria-label={`Open on GitHub: ${title}`}
+  >
     <Mark of="out" />
   </a>
 )

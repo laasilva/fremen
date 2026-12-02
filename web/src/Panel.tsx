@@ -226,7 +226,7 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
             {issues.map((i) => (
               <li key={i.url} {...at(itemOf('issue', i))}>
                 <IssueText issue={i} now={now} />
-                <Out url={i.url} />
+                <Out url={i.url} title={i.title} />
               </li>
             ))}
           </ul>
@@ -260,7 +260,7 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
                     </span>
                   )}
                 </div>
-                <Out url={p.url} />
+                <Out url={p.url} title={p.title} />
               </li>
             ))}
           </ul>
@@ -278,7 +278,7 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
                     {shortName(p)} · {ago(p.mergedAt, now)}
                   </span>
                 </div>
-                <Out url={p.url} />
+                <Out url={p.url} title={p.title} />
               </li>
             ))}
           </ul>

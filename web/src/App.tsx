@@ -128,7 +128,7 @@ export function TopBar({ hub, merged, connected, now, children, spent }: BarProp
                   {shortName(p)} · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
                 </span>
               </div>
-              <Out url={p.url} />
+              <Out url={p.url} title={p.title} />
             </li>
           ))}
         </ul>

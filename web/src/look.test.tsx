@@ -4,12 +4,12 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Summary, TreeNode } from '../../server/events.ts'
+import type { Activities, Summary, TreeNode } from '../../server/events.ts'
 import { readPage } from '../../server/files.ts'
 import { Hub } from '../../server/hub.ts'
 import { start, type Running } from '../../server/server.ts'
 import { cssOf, readTokens, TARGET } from '../tokens.ts'
-import { nodeClass, NodeText, readout } from './Canvas.tsx'
+import { isWorking, nodeClass, NodeText, readout, Trace } from './Canvas.tsx'
 import { layout, NODE, traceOf } from './layout.ts'
 
 const here = import.meta.dirname
@@ -24,37 +24,70 @@ describe('the values', () => {
     expect(readFileSync(TARGET, 'utf8'), 'Run: node web/tokens.ts').toBe(cssOf(tokens))
   })
 
-  // The parts' file writes a font out in full, so a changed type token must change there too.
+  /** Where the parts' file writes each type style. It writes them out, so a changed token must change there too. */
+  const WRITTEN: Record<string, string> = {
+    wordmark: '.fr-wordmark', title: '.fr-title', name: '.fr-name', body: '.fr', strong: '.fr-you', small: '.fr-state',
+    figure: '.fr-mono', 'figure-big': '.fr-big', label: '.fr-label', key: '.fr-key',
+  }
+  /** What a rule says of its type, on top of the body's. */
+  function typeOf(selector: string) {
+    const rule = (name: string) => parts.split('\n').find((l) => l.startsWith(`${name} {`))?.split('{')[1] ?? ''
+    const type: Record<string, string> = { letterSpacing: 'normal' }
+    for (const [, name, value] of (rule('.fr') + rule(selector)).matchAll(/([\w-]+):\s*([^;{}]+)/g)) {
+      const font = name === 'font' && value!.match(/^(\d+) (\w+)\/(\w+) var\(--font-(\w+)\)/)
+      if (font) Object.assign(type, { fontWeight: font[1], fontSize: font[2], lineHeight: font[3], family: font[4] })
+      if (name === 'font-weight') type.fontWeight = value!.trim()
+      if (name === 'font-size') type.fontSize = value!.trim()
+      if (name === 'line-height') type.lineHeight = value!.trim()
+      if (name === 'letter-spacing') type.letterSpacing = value!.trim()
+    }
+    return type
+  }
+
   it.each(tokens.type.groups.flatMap((g) => g.styles.map((s) => ({ ...s, family: g.family }))))(
     'give $name the type that the parts have',
-    ({ fontWeight, fontSize, lineHeight, family }) => {
-      const face = `font: ${fontWeight} ${fontSize}/${lineHeight} var(--font-${family})`
-      // The strong and the small are written as a weight or a size on the body's.
-      const inherited = family === 'text' && (parts.includes(`font-weight: ${fontWeight}`) || parts.includes(`font-size: ${fontSize}; line-height: ${lineHeight}`))
-      expect(parts.includes(face) || inherited).toBe(true)
-    },
+    ({ name, fontWeight, fontSize, lineHeight, letterSpacing = 'normal', family }) =>
+      expect(typeOf(WRITTEN[name]!)).toEqual({ fontWeight: `${fontWeight}`, fontSize, lineHeight, letterSpacing, family }),
   )
 
-  /** What is typed by hand where a token exists. */
+  const sizes = [
+    ...tokens.spacing.tokens.map((t) => t.value),
+    ...tokens.type.groups.flatMap((g) => g.styles.flatMap((s) => [s.fontSize, s.lineHeight])),
+  ]
+  /** What may stand where a colour can, beside a token. */
+  const PLAIN = /^(transparent|currentColor|inherit|none|solid|dashed|0|\d+px|!important)$/
+
+  /** What is typed by hand where a token exists. Below the first step of the scale a size is drawing. */
   function typed(css: string): string[] {
-    const sizes = [...tokens.spacing.tokens.map((t) => t.value), ...tokens.type.groups.flatMap((g) => g.styles.flatMap((s) => [s.fontSize, s.lineHeight]))]
-    // Below the first step of the scale there is no token, so 1px, 2px, 3px and such are drawing.
-    return [...css.matchAll(/([\w-]+):\s*([^;{}]+);/g)].flatMap(([line, name, value]) => {
-      const bare = value!.replace(/var\(--[\w-]+\)/g, '')
-      const colour = /#[\da-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab|light-dark|color-mix)\(|\b(black|white|red|amber|orange|green|teal|blue|gr[ae]y|Canvas|CanvasText|GrayText)\b/i
-      const face = /^font(-size|-weight)?$/.test(name!) && !/^\s*(inherit)?\s*$/.test(bare)
-      const family = name === 'font-family' && bare.trim() !== ''
-      const size = (bare.match(/\b\d+(\.\d+)?px\b/g) ?? []).some((px) => sizes.includes(px))
-      return colour.test(bare) || face || family || size || /^(opacity|filter)$/.test(name!) && bare.trim() !== '0' ? [line] : []
+    return [...css.matchAll(/(?<=[{;]\s*)([\w-]+)\s*:\s*([^;{}]+)/g)].flatMap(([line, name, value]) => {
+      const words = value!.replace(/var\(--[\w-]+\)/g, '').split(/[\s,]+/).filter(Boolean)
+      const hasColour = /^(color|background|fill|stroke|border|outline|box-shadow|text-shadow|accent-color|caret-color)(-(color|top|right|bottom|left|image))*$|-color$/.test(name!)
+      const colour = hasColour && words.some((w) => !PLAIN.test(w))
+      const face = /^(font(-family|-size|-weight)?|line-height|letter-spacing)$/.test(name!) && words.some((w) => w !== 'inherit')
+      const size = words.some((w) => [...w.matchAll(/(\d*\.?\d+)(px|r?em|pt|ch)\b/g)].some(([all, , unit]) => unit !== 'px' || sizes.includes(all)))
+      const dimmed = /^(opacity|filter)$/.test(name!) && words.some((w) => w !== '0')
+      return colour || face || size || dimmed ? [line] : []
     })
   }
+  /** The same in a component: a style may only give a measured width or height. */
+  const typedIn = (code: string) => [
+    ...(code.match(/#[\da-f]{3,8}(?=['"`;\s])|\b(rgb|hsl|oklch|oklab)a?\(|\b(fill|stroke|color|bgColor|maskColor|nodeColor)=["{]/gi) ?? []),
+    ...[...code.matchAll(/style=\{\{([^{}]*)\}\}/g)].flatMap((m) => [...m[1]!.matchAll(/(\w+):/g)].map((k) => k[1]!)).filter((k) => !/^(width|height)$/.test(k)),
+  ]
 
   it('are never typed by hand in the page\'s own styles', () => {
     expect(typed(own)).toEqual([])
-    for (const bad of ['color: #fff;', 'color: rgb(1, 2, 3);', 'background: white;', 'font: 13px sans-serif;', 'font-family: Michroma;', 'font-size: 11px;', 'padding: 1px 16px;', 'opacity: 0.5;'])
+    for (const bad of ['color: #fff;', 'color: #fff', 'color: yellow;', 'color: rgb(1, 2, 3);', 'background: white;', 'border: 1px solid red;', 'font: 13px sans-serif;', 'font-family: Michroma;', 'font-size: 11px;', 'letter-spacing: 1px;', 'padding: 1px 16px;', 'padding: 1rem;', 'margin: 0 1em', 'opacity: 0.5;', 'stroke: teal'])
       expect(typed(`a { ${bad} }`), bad).toHaveLength(1)
+    for (const good of ['color: var(--ink);', 'border: 1px solid var(--edge)', 'background: none;', 'top: calc(100% + var(--space-3));'])
+      expect(typed(`a { ${good} }`), good).toEqual([])
+  })
+
+  it('are never typed by hand in a component', () => {
     for (const file of readdirSync(here).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.')))
-      expect(read(join(here, file)), file).not.toMatch(/#[\da-f]{6}\b|\brgba?\(|font(Size|Family)/i)
+      expect(typedIn(read(join(here, file))), file).toEqual([])
+    for (const bad of ["style={{ color: '#fff' }}", "style={{ background: 'red' }}", 'fill="red"', "const c = '#a3180f'"])
+      expect(typedIn(bad).length, bad).toBeGreaterThan(0)
   })
 })
 
@@ -97,16 +130,25 @@ describe.each(tokens.color.themes.map((t) => t.id))('the contrast in the %s ligh
   })
 })
 
-it('moves nothing when the computer is set to reduce motion', () => {
-  const motion = /(?<![\w-])(animation|transition|scroll-behavior)(-[\w]+)*:/
-  /** What is left when the blocks for computers that allow motion are taken out. */
-  const always = (css: string) => css.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '')
-  expect(parts).toMatch(motion)
-  expect(always(parts)).not.toMatch(motion)
-  expect(always(own)).not.toMatch(motion)
-  // The one move the page itself makes, to a thing that needs the owner.
-  const durations = [...read(join(here, 'Canvas.tsx')).matchAll(/duration: ([^,}\n]+)/g)].map((m) => m[1]!.trim())
-  expect(durations).toEqual(['still() ? 0 : 300'])
+const MOTION = /(?<![\w-])(animation|transition|scroll-behavior)(-[\w]+)*:/
+
+describe('motion', () => {
+  /** What is left when the blocks for one setting are taken out. */
+  const without = (css: string, setting: string) =>
+    css.replace(new RegExp(`@media \\(prefers-reduced-motion: ${setting}\\) \\{(?:[^{}]*\\{[^{}]*\\})*\\s*\\}`, 'g'), '')
+
+  it('is only the two things the designer named, and only where motion is wanted', () => {
+    expect([...parts.matchAll(/animation: ([\w-]+)/g)].map((m) => m[1])).toEqual(['fr-flow', 'fr-breathe'])
+    expect(without(parts, 'no-preference')).not.toMatch(MOTION)
+    expect(without(own, 'reduce')).not.toMatch(MOTION)
+  })
+
+  it('is asked for by no component but for the one move to a thing that needs the owner', () => {
+    const sources = readdirSync(here).filter((f) => /\.tsx?$/.test(f) && !f.includes('.test.'))
+    const asks = (code: string) => code.match(/\banimated\b|\bbehavior\b|\.animate\(|\bduration: [^,}\n]+|startViewTransition/g) ?? []
+    expect(sources.flatMap((f) => asks(read(join(here, f))))).toEqual(['duration: still() ? 0 : 300 '])
+    for (const bad of ['{ animated: true }', "scrollIntoView({ behavior: 'smooth' })"]) expect(asks(bad)).toHaveLength(1)
+  })
 })
 
 describe('the built page', () => {
@@ -140,6 +182,17 @@ describe('the built page', () => {
     // Whatever a script tried, the browser would refuse it.
     const { headers } = await fetch(`http://127.0.0.1:${running.port}/`)
     expect(headers.get('content-security-policy')).toMatch(/^default-src 'self';(?!.*(https?:|\*|-src))/)
+  })
+
+  // The canvas library has animations of its own, outside any question of motion.
+  it('switches every animation off, the library\'s too, when motion is to be reduced', () => {
+    const css = text('.css')
+    const rule = css.match(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{([^{}]*)\{([^{}]*)\}/)
+    expect(rule?.[1]).toMatch(/\*.*:before.*:after/s)
+    for (const off of ['animation:none!important', 'transition:none!important', 'scroll-behavior:auto!important'])
+      expect(rule![2]!.replace(/\s/g, '')).toContain(off)
+    const important = css.match(/(animation|transition)[\w-]*:[^;}]*!important/g) ?? []
+    expect(important).toHaveLength(2)
   })
 
   it('gets the three faces from the hub', async () => {
@@ -194,6 +247,32 @@ describe('a node', () => {
     expect(high.get('b')! - high.get('a')!).toBeGreaterThan(400)
     expect(high.get('a')).toBe(at(new Map()).get('a'))
     expect(NODE.width).toBe(244)
+    // A tall planner moves the groups, and the tallest group moves every group's agents.
+    expect(at(new Map([['p', 500]])).get('g')).toBeGreaterThan(500)
+    const tall = at(new Map([['p', 100], ['g', 600]]))
+    expect(tall.get('a')! - tall.get('g')!).toBeGreaterThan(600)
+    const other = node({ id: 'o', type: 'project', children: [node({ id: 'c' })] })
+    const two = layout({ ...tree, children: [...tree.children, other] }, [], new Map([['g', 600]])).nodes
+    expect(new Set(two.filter((n) => ['a', 'c'].includes(n.id)).map((n) => n.position.y)).size).toBe(1)
+  })
+
+  it('has dashes on its trace only while its agent is in a turn and not quiet', () => {
+    const now = Date.parse('2030-01-01T12:00:00Z')
+    const called = (minutes: number) => {
+      const at = new Date(now - minutes * 60_000).toISOString()
+      return { Ada: { calls: [{ name: 'Read', at, end: at }] } } as unknown as Activities
+    }
+    const busy = node({ status: 'busy' })
+    expect(isWorking(busy, called(2), now)).toBe(true)
+    expect(isWorking(busy, called(11), now)).toBe(false)
+    for (const status of ['idle', 'open', 'closed', 'unknown'] as const) expect(isWorking(node({ status }), called(2), now)).toBe(false)
+    expect(isWorking(node({ type: 'project', status: null }), {}, now)).toBe(false)
+    const drawn = (to: TreeNode) => {
+      const props = { data: { to }, targetHandleId: 'side', sourceX: 0, sourceY: 0, targetX: 20, targetY: 50 }
+      return renderToStaticMarkup(<svg><Trace {...(props as unknown as Parameters<typeof Trace>[0])} /></svg>)
+    }
+    expect(drawn(busy)).toContain('fr-flow')
+    expect(drawn(node())).not.toContain('fr-flow')
   })
 })
 

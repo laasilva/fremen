@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type { Need } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Heading } from './Heading.tsx'
@@ -6,7 +7,7 @@ import type { Since } from './visit.ts'
 const short = (name: string) => name.split('/').at(-1)
 const HEADING: Record<Need['rank'], string> = {
   1: 'Decisions that hold up work',
-  2: 'Out of draft, read, checks green or none, no conflicts',
+  2: 'Pull requests for you',
   3: 'Only you can do',
   4: 'Other decisions',
 }
@@ -34,10 +35,16 @@ function Item({ need, now, open }: { need: Need; now: number; open: Open }) {
 
 /** Everything that waits for the owner, in rank order. Each opens its panel, which links to GitHub. The last rank is folded to one line. */
 export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; open: Open }) {
+  const list = useRef<HTMLDetailsElement>(null)
+  /** The list lies over the canvas, so it goes when something in it has been chosen. */
+  const choose: Open = (item) => {
+    if (list.current) list.current.open = false
+    open(item)
+  }
   const ranks = ([1, 2, 3] as const).filter((r) => needs.some((n) => n.rank === r))
   const rest = needs.filter((n) => n.rank === 4)
   return (
-    <details className="drop" name="bar">
+    <details ref={list} className="drop" name="bar">
       <summary className="fr-needs">
         <span className="diamond">◆</span> Needs you {needs.length}
       </summary>
@@ -45,11 +52,12 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
       {ranks.map((rank) => (
         <section key={rank}>
           <Heading>{HEADING[rank]}</Heading>
+          {rank === 2 && <p className="quiet">Out of draft, read, checks green or none, no conflicts.</p>}
           <ol className="fr-rows">
             {needs
               .filter((n) => n.rank === rank)
               .map((n) => (
-                <Item key={n.item} need={n} now={now} open={open} />
+                <Item key={n.item} need={n} now={now} open={choose} />
               ))}
           </ol>
         </section>
@@ -61,7 +69,7 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
           </summary>
           <ol className="fr-rows">
             {rest.map((n) => (
-              <Item key={n.item} need={n} now={now} open={open} />
+              <Item key={n.item} need={n} now={now} open={choose} />
             ))}
           </ol>
         </details>

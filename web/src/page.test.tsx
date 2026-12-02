@@ -7,6 +7,7 @@ import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } 
 import { ago, clock } from './ago.ts'
 import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
+import { NeedsList } from './Needs.tsx'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
 import { figure, SpendingSection, today, total } from './Spending.tsx'
 
@@ -451,6 +452,13 @@ describe('spending', () => {
     expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
     expect(html(project, { pricesFrom: null })).toContain('has no prices')
   })
+})
+
+it('names the lists of what needs you, and says in a sentence what makes a pull request the owner\'s', () => {
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'Scale a recipe', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const html = renderToStaticMarkup(<NeedsList needs={[need]} now={later(60)} open={() => {}} />)
+  expect(html).toContain('<h3>Pull requests for you</h3>')
+  expect(html).toContain('<p class="quiet">Out of draft, read, checks green or none, no conflicts.</p>')
 })
 
 it('says a demo is invented data', () => {

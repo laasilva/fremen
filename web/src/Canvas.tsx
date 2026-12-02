@@ -169,17 +169,19 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   )
 }
 
-/** Who belongs to whom. Dashes run along it only while its agent is in a turn and not quiet. */
-function Trace({ data, targetHandleId, ...ends }: EdgeProps<TraceEdge>) {
+/** In a turn and not quiet. Only then do the dashes run along an agent's trace. */
+export const isWorking = (node: TreeNode | undefined, activity: Activities, now: number) =>
+  node?.type === 'agent' && node.status === 'busy' && !quietSince('busy', activity[node.name], now)
+
+/** Who belongs to whom. */
+export function Trace({ data, targetHandleId, ...ends }: EdgeProps<TraceEdge>) {
   const now = useNow()
   const { activity } = useContext(Select)
   const { path, pad } = traceOf(targetHandleId, ends)
-  const to = data?.to
-  const working = to?.type === 'agent' && to.status === 'busy' && !quietSince('busy', activity[to.name], now)
   return (
     <g className="fr-traces">
       <path d={path} />
-      {working && <path className="fr-flow" d={path} />}
+      {isWorking(data?.to, activity, now) && <path className="fr-flow" d={path} />}
       {pad && <rect className="fr-pad" x={pad[0] - 3} y={pad[1] - 3} width={6} height={6} />}
     </g>
   )

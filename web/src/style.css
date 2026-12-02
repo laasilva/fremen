@@ -53,6 +53,17 @@ body {
   font: var(--type-small);
 }
 
+/* Whatever the canvas library or the browser would move. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* What the browser gives its own elements. */
 h1,
 h2,
@@ -113,7 +124,10 @@ section {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-/* The bar. Each list lies over the canvas, under its key. */
+/* The bar. Each list lies over the canvas, under its key, and above the notes and the panel. */
+.fr-bar {
+  z-index: 7;
+}
 .fr-readout {
   text-transform: none;
 }
