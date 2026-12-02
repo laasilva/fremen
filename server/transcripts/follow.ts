@@ -22,8 +22,9 @@ export async function readOn(
   const file = await open(path, 'r')
   try {
     const { size } = await file.stat()
-    // A file shorter than what was read is another file under the same name.
-    const next = size < digest.offset ? emptyDigest() : digest
+    // A file shorter than what was read is another file under the same name. The tokens were spent, and
+    // `counted` has their answers, so they stay.
+    const next = size < digest.offset ? { ...emptyDigest(), usage: digest.usage } : digest
     let rest: Buffer = Buffer.alloc(0)
     let at = next.offset
     while (at < size) {
@@ -79,8 +80,14 @@ async function helpersOf(path: string): Promise<string[]> {
 }
 
 /** `owner` is the roster's agent it belongs to. Its tokens still count after the session closes. */
-type Followed = { path: string; owner: string | null; digest: Digest; helpers: Record<string, Digest> }
-type Saved = { version: 2; sessions: Record<string, Followed>; counted: Counted }
+type Followed = {
+  /** Null when the file couldn't be read there, and is looked for again. */
+  path: string | null
+  owner: string | null
+  digest: Digest
+  helpers: Record<string, Digest>
+}
+type Saved = { version: 3; sessions: Record<string, Followed>; counted: Counted }
 
 const SAVE_EVERY_MS = 10_000
 
@@ -92,7 +99,7 @@ export class Transcripts {
   #saved = ''
   #savedAt = 0
 
-  /** `record` is the hub's own local file. It holds how far each was read, and no text. */
+  /** `record` is the hub's own local file. It holds what `Digest` does, for each session. */
   constructor(folder: string, record: string) {
     this.#folder = folder
     this.#record = record
@@ -108,12 +115,21 @@ export class Transcripts {
       const before = known.sessions[id]
       const path = before?.path ?? (await find(this.#folder, id))
       if (!path) continue
-      const digest = await readOn(path, before?.digest ?? emptyDigest(), known.counted)
+      const digest = before?.digest ?? emptyDigest()
       const helpers = before?.helpers ?? {}
-      for (const h of await helpersOf(path))
-        helpers[h] = await readOn(h, helpers[h] ?? emptyDigest(), known.counted, true)
-      known.sessions[id] = { path, owner, digest, helpers }
-      read.set(id, digest)
+      const followed: Followed = (known.sessions[id] = { path, owner, digest, helpers })
+      try {
+        followed.digest = await readOn(path, digest, known.counted)
+        read.set(id, followed.digest)
+      } catch {
+        // One that can't be read, such as a deleted one, doesn't stop the others. Its tokens still count.
+        followed.path = null
+        continue
+      }
+      for (const h of await helpersOf(path)) {
+        const helper = (helpers[h] ??= emptyDigest())
+        helpers[h] = await readOn(h, helper, known.counted, true).catch(() => helper)
+      }
     }
     this.#forget(known, weekTo(now)[0]!)
     if (now.getTime() - this.#savedAt >= SAVE_EVERY_MS) await this.save(now)
@@ -152,11 +168,11 @@ export class Transcripts {
   async #load(): Promise<Saved> {
     try {
       const saved = JSON.parse(await readFile(this.#record, 'utf8'))
-      if (saved?.version === 2) return saved
+      if (saved?.version === 3) return saved
     } catch {
       // There is none yet, or it was cut off. The transcripts are read again from the start.
     }
-    return { version: 2, sessions: {}, counted: {} }
+    return { version: 3, sessions: {}, counted: {} }
   }
 
   async save(now = new Date()): Promise<void> {

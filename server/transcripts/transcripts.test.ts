@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -132,7 +132,7 @@ describe('what leaves a transcript', () => {
       path('g'),
       got('Ada', 1, uuid(1), 'One\nand more') + sendsTo('n2', 'Ada', 2, 'Two') + sent('n2', 2, uuid(2)),
     )
-    const { talk, shown } = await see([session('a', 'Ada'), session('g', 'Grace', { pid: 77 })])
+    const { talk, shown } = await see([session('a', 'Ada'), session('g', 'Grace', { pid: 77, startedAt: 0 })])
     const expected = [
       { from: 'Ada', at: at(1), text: 'One\nand more', failed: false },
       { from: 'Grace', at: at(2), text: 'Two', failed: false },
@@ -179,6 +179,88 @@ it('keeps the strip of today when an older line comes after it', async () => {
   const yesterday = call('t2', 'Read', 0).replace(at(0), new Date(2030, 0, 1, 9).toISOString())
   writeFileSync(path('a'), call('t1', 'Read', 0) + yesterday)
   expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
+})
+
+describe('what a line can get wrong', () => {
+  const arrives = (minute: number, origin: object) =>
+    line({
+      parentUuid: null,
+      type: 'attachment',
+      timestamp: at(minute),
+      attachment: { type: 'queued_command', prompt: 'SECRET prompt', origin },
+    })
+  const peer = (name: string, body: string) => ({ kind: 'peer', name, msg_id: uuid(7), body })
+
+  it('is whose process id it was, when a later session has the same one', async () => {
+    const to = 'uds:/run/example/77.sock'
+    writeFileSync(
+      path('a'),
+      sendsTo('t1', to, 1, 'SECRET for another') + sent('t1', 1, uuid(1)) +
+        sendsTo('t2', to, 20, 'For Grace') + sent('t2', 20, uuid(2)),
+    )
+    const ada = session('a', 'Ada')
+    const grace = (startedAt: number | null) => session('g', 'Grace', { pid: 77, startedAt })
+    const known = await see([ada, grace(Date.parse(at(15)))])
+    expect((await known.talk('Ada', 'Grace')).map((m) => m.text)).toEqual(['For Grace'])
+    expect(known.shown.Ada!.others).toBe(1)
+    const unknown = await see([ada, grace(null)])
+    expect(await unknown.talk('Ada', 'Grace')).toEqual([])
+    expect(unknown.shown.Ada!.others).toBe(2)
+  })
+
+  it('is a message that arrives while the agent works', async () => {
+    writeFileSync(path('a'), call('t1', 'Read', 1) + arrives(2, peer('Grace', 'One more thing.')))
+    const { shown, talk } = await see([session('a', 'Ada')])
+    expect(await talk('Ada', 'Grace')).toEqual([
+      { from: 'Grace', at: at(2), text: 'One more thing.', failed: false },
+    ])
+    expect(shown.Ada!.strip).toEqual([120])
+  })
+
+  it('is what a person typed, or a helper reported, while the agent works', async () => {
+    writeFileSync(
+      path('a'),
+      call('t1', 'Read', 1) +
+        arrives(2, { kind: 'human', name: 'Grace', body: 'SECRET typed' }) +
+        arrives(3, { ...peer('Grace', 'SECRET report'), handback: true }) +
+        arrives(4, { ...peer('Grace', 'SECRET report'), senderTaskId: 'x' }),
+    )
+    const { shown, talk } = await see([session('a', 'Ada')])
+    expect(await talk('Ada', 'Grace')).toEqual([])
+    expect(JSON.stringify([shown, readFileSync(record, 'utf8')])).not.toContain('SECRET')
+    expect(shown.Ada!.others).toBe(0)
+  })
+
+  it('is a send the tool refused', async () => {
+    writeFileSync(
+      path('a'),
+      sendsTo('t1', 'Grace', 1, 'Hello') +
+        line({
+          parentUuid: null,
+          type: 'user',
+          timestamp: at(1),
+          message: {
+            content: [{ type: 'tool_result', tool_use_id: 't1', content: 'SECRET', is_error: true }],
+          },
+        }),
+    )
+    const { talk } = await see([session('a', 'Ada')])
+    expect((await talk('Ada', 'Grace'))[0]!.failed).toBe(true)
+  })
+
+  it('is an older line repeated: no message, call or count twice', async () => {
+    const old =
+      sendsTo('m1', 'Grace', 1, 'One') + sent('m1', 1, uuid(1), false) +
+      got('Alan', 2, uuid(2), 'Two') + got('Alan', 2, uuid(2), 'Two')
+    const calls = [3, 4, 5, 6, 7].map((m) => call(`t${m}`, `Tool${m}`, m) + result(`t${m}`, m)).join('')
+    writeFileSync(path('a'), old + calls + old + call('t7', 'Tool7', 7))
+    const { shown, talk } = await see([session('a', 'Ada')])
+    expect((await talk('Ada', 'Grace')).map((m) => m.failed)).toEqual([true])
+    expect(await talk('Ada', 'Alan')).toHaveLength(1)
+    expect(shown.Ada!.calls.map((c) => c.name)).toEqual(['Tool7', 'Tool6', 'Tool5', 'Tool4', 'Tool3'])
+    expect(shown.Ada!.calls.every((c) => c.end !== null)).toBe(true)
+    expect(shown.Ada!.lastHour).toBe(6)
+  })
 })
 
 describe('the tokens', () => {
@@ -251,6 +333,35 @@ describe('the tokens', () => {
     expect((await spend([])).agents.Ada!.week.at(-1)).toMatchObject({ input: 100, output: 10 })
   })
 
+  it('still count after its file is gone, while the others are read', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]))
+    writeFileSync(path('g'), answer('msg_2', 1, [5, 0, 0, 0, 1]))
+    await spend([session('a', 'Ada'), session('g', 'Grace')])
+    rmSync(path('a'))
+    appendFileSync(path('g'), answer('msg_3', 2, [7, 0, 0, 0, 2]))
+    const { agents } = await spend([session('a', 'Ada'), session('g', 'Grace')])
+    expect(agents.Ada!.week.at(-1)).toMatchObject({ input: 100, output: 10 })
+    expect(agents.Grace!.week.at(-1)).toMatchObject({ input: 12, output: 3 })
+  })
+
+  it('stay when a shorter file takes the place of the one they were in', async () => {
+    const two = answer('msg_1', 1, [100, 0, 0, 0, 10]) + answer('msg_2', 2, [100, 0, 0, 0, 10])
+    writeFileSync(path('a'), two + answer('msg_3', 3, [100, 0, 0, 0, 10]))
+    await spend([session('a', 'Ada')])
+    writeFileSync(path('a'), two)
+    expect((await spend([session('a', 'Ada')])).agents.Ada!.week.at(-1)).toMatchObject({ input: 300, output: 30 })
+  })
+
+  it('and the activity go on when a helper cannot be read', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]) + call('t1', 'Read', 1))
+    const helpers = join(home, 'projects', 'example', 'a', 'subagents')
+    mkdirSync(helpers, { recursive: true })
+    symlinkSync(join(home, 'gone'), join(helpers, 'a.jsonl'))
+    writeFileSync(join(helpers, 'b.jsonl'), answer('msg_2', 2, [7, 0, 0, 0, 2]))
+    expect((await spend([session('a', 'Ada')])).agents.Ada!.week.at(-1)).toMatchObject({ input: 107, output: 12 })
+    expect((await see([session('a', 'Ada')])).shown.Ada!.calls).toHaveLength(1)
+  })
+
   it('give no money for a model without a price, rather than a part of it', async () => {
     writeFileSync(
       path('a'),
@@ -263,6 +374,19 @@ describe('the tokens', () => {
 })
 
 describe('following a transcript', () => {
+  it('goes on with the others when one cannot be read, and looks for that one again', async () => {
+    const follower = new Transcripts(home, record)
+    writeFileSync(path('a'), call('t1', 'Read', 1))
+    writeFileSync(path('g'), call('t1', 'Read', 1))
+    const both = [{ id: 'a', owner: 'Ada' }, { id: 'g', owner: 'Grace' }]
+    await follower.read(both)
+    rmSync(path('a'))
+    expect([...(await follower.read(both)).keys()]).toEqual(['g'])
+    mkdirSync(join(home, 'projects', 'moved'))
+    writeFileSync(join(home, 'projects', 'moved', 'a.jsonl'), call('t1', 'Read', 1) + call('t2', 'Edit', 2))
+    expect((await follower.read(both)).get('a')!.calls.map((c) => c.name)).toEqual(['Read', 'Edit'])
+  })
+
   it('waits for an unfinished line, then reads only what is new', async () => {
     const follower = new Transcripts(home, record)
     const whole = call('t2', 'Edit', 2)
