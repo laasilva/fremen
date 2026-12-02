@@ -140,6 +140,31 @@ describe('the tree on the canvas', () => {
     expect(place.get('Example')!.y).toBe(place.get('Other')!.y)
     expect(place.get('Example')!.x).toBeLessThan(place.get('Other')!.x)
   })
+
+  it('runs to the right: groups in one column, each group\'s agents in a row, and no two over each other', () => {
+    const root = node('Ada', {
+      children: [
+        node('Example', { type: 'project', children: [node('Grace'), node('Alan')] }),
+        node('Other', { type: 'project', children: [node('Edsger')] }),
+      ],
+    })
+    const heights = new Map([['Ada', 300], ['Grace', 120], ['Alan', 260], ['Example', 90], ['Other', 200], ['Edsger', 60]])
+    const { nodes, edges } = layout(root, [], heights, 'right')
+    const place = new Map(nodes.map((n) => [n.id, n.position]))
+    for (const e of edges) expect(place.get(e.source)!.x).toBeLessThan(place.get(e.target)!.x)
+    expect(place.get('Grace')!.y).toBe(place.get('Alan')!.y)
+    expect(place.get('Example')!.x).toBe(place.get('Other')!.x)
+    const boxes = nodes.map((n) => ({ id: n.id, x: n.position.x, y: n.position.y, r: n.position.x + 244, b: n.position.y + heights.get(n.id)! }))
+    for (const a of boxes)
+      for (const b of boxes)
+        if (a.id < b.id) expect(a.r <= b.x || b.r <= a.x || a.b <= b.y || b.b <= a.y, `${a.id} and ${b.id}`).toBe(true)
+    // The same nodes and the same traces, whichever way it reads.
+    const down = layout(root, [], heights)
+    expect(new Set(nodes.map((n) => n.id))).toEqual(new Set(down.nodes.map((n) => n.id)))
+    expect(edges).toEqual(down.edges)
+    // With nothing but the planner there is still a tree.
+    expect(layout(node('Ada'), [], new Map(), 'right').nodes).toHaveLength(1)
+  })
 })
 
 const pull: OpenPull = {

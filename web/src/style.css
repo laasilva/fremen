@@ -98,7 +98,8 @@ a {
 a.fr-key {
   text-decoration: none;
 }
-.fr-panel > .fr-key {
+.fr-panel > .fr-key,
+.dropped > .fr-key {
   align-self: flex-start;
 }
 section {
@@ -379,4 +380,11 @@ button.fr-row-title:hover {
 }
 [data-theme='day'] .demo {
   color: var(--raised);
+}
+
+/* The view's options: a name, and its switch. */
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }

@@ -165,6 +165,19 @@ hands the issue back.
 Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
 points of the hourly limit for a repository.
 
+### The view
+
+"View" in the bar has four switches and "Reset view". This browser keeps them, and the hub doesn't know them.
+
+| Switch | Positions |
+| --- | --- |
+| Direction | Down: the groups side by side, each group's agents in a column. Right: the groups in a column, each group's agents in a row |
+| A node shows | Full. Compact: the name, the state and the words; the rest is in the panel |
+| Scan lines | On, off. Off also takes the dark edge of the canvas at night |
+| Light | Night, daylight, or as the computer |
+
+What a colour means, the words and what the page never shows are the same in every position.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
@@ -185,7 +198,7 @@ An issue's own lines that start with `Recommendation:` show under it.
 
 The look is the designer's: every colour, face and size is in `design/system/project/tokens.json`. The
 build writes `web/src/tokens.css` from it, and the parts come from `components/bundle.css` beside it.
-The page follows the computer's light or dark setting, and nothing moves when the computer is set to
+The page follows the computer's light or dark setting until "View" has another, and nothing moves when the computer is set to
 reduce motion. The three faces are in `web/fonts/`, unchanged, each with its Open Font License, and
 the hub serves them itself.
 

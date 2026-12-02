@@ -1,11 +1,12 @@
 /**
- * Where everything on the canvas stands. This is the one place that knows the tree reads downwards: the
- * places, the sides a trace leaves and enters by, and its path. Another direction is another such file.
+ * Where everything on the canvas stands. This is the one place that knows which way the tree reads: the
+ * places, the sides a trace leaves and enters by, and its path.
  */
 import { Position, type Edge, type Node } from '@xyflow/react'
 import tokens from '../../design/system/project/tokens.json'
 import type { Need, TreeNode } from '../../server/events.ts'
 import { needsIn } from './holding.ts'
+import type { Options } from './options.ts'
 
 /** `needs` is how many of the things the node holds wait for the owner. */
 export type TreeFlowNode = Node<{ node: TreeNode; needs: number }, 'tree'>
@@ -23,32 +24,77 @@ export const GRID = token('grid')
 const GAP = { x: 28, y: 26 }
 /** Under the planner the traces turn, and under a group they need less. */
 const UNDER = { planner: 44, group: 32 }
-/** An agent stands a little to the right of its group, which leaves room for the trace down the left. */
+/** An agent stands a little to the right of its group, or to the right a little under its top. It leaves room for the trace. */
 const INDENT = 22
-/** How far in from its group's left edge that trace runs, and the cut of every corner. */
+/** How far in from its group's edge that trace runs, and the cut of every corner. */
 const RAIL = 10
 const CUT = 8
-/** The bar across the groups runs this far above them. */
+/** The bar across the groups runs this far before them. */
 const BUS = 18
+/** To the right, a group's trace comes in this far down its side, beside its name. */
+const NAME = 30
 
-/** Where a trace can leave or enter a node. */
+/** Where a trace can leave or enter a node: from the planner, from a group, into a group and into an agent. */
 export const PORTS = {
-  out: { position: Position.Bottom, style: {} },
-  rail: { position: Position.Bottom, style: { left: RAIL } },
-  top: { position: Position.Top, style: {} },
-  side: { position: Position.Left, style: {} },
+  down: {
+    out: { position: Position.Bottom, style: {} },
+    rail: { position: Position.Bottom, style: { left: RAIL } },
+    group: { position: Position.Top, style: {} },
+    agent: { position: Position.Left, style: {} },
+  },
+  right: {
+    out: { position: Position.Right, style: {} },
+    rail: { position: Position.Right, style: { top: RAIL } },
+    group: { position: Position.Left, style: { top: NAME } },
+    agent: { position: Position.Top, style: {} },
+  },
 } as const
 
-/** Top to bottom: the planner, its groups side by side, and each group's agents in one column. */
+type Put = (node: TreeNode, x: number, y: number) => void
+type HeightOf = (node: TreeNode) => number
+
+/** The planner, its groups side by side under it, and each group's agents in one column. */
+function down(root: TreeNode, heightOf: HeightOf, put: Put) {
+  const step = NODE.width + INDENT + GAP.x
+  const last = Math.max(root.children.length - 1, 0)
+  const groups = heightOf(root) + UNDER.planner
+  const agents = groups + Math.max(0, ...root.children.map(heightOf)) + UNDER.group
+  put(root, (last * step) / 2, 0)
+  root.children.forEach((group, column) => {
+    put(group, column * step, groups)
+    let y = agents
+    for (const child of group.children) {
+      put(child, column * step + INDENT, y)
+      y += heightOf(child) + GAP.y
+    }
+  })
+}
+
+/** The planner, its groups in a column beside it, and each group's agents in one row. */
+function right(root: TreeNode, heightOf: HeightOf, put: Put) {
+  const groups = NODE.width + UNDER.planner
+  const agents = groups + NODE.width + GAP.x
+  let y = 0
+  const tops = root.children.map((group) => {
+    const top = y
+    put(group, groups, top)
+    group.children.forEach((child, n) => put(child, agents + n * (NODE.width + GAP.x), top + INDENT))
+    y += Math.max(heightOf(group), ...group.children.map((c) => INDENT + heightOf(c))) + GAP.y
+    return top
+  })
+  // Its trace leaves from the middle of its side, between the first group's and the last one's.
+  put(root, 0, ((tops[0] ?? 0) + (tops.at(-1) ?? 0)) / 2 + NAME - heightOf(root) / 2)
+}
+
 export function layout(
   root: TreeNode,
   needs: Need[],
   heights: Map<string, number> = new Map(),
+  direction: Options['direction'] = 'down',
 ): { nodes: TreeFlowNode[]; edges: TraceEdge[] } {
   const nodes: TreeFlowNode[] = []
-  const edges: TraceEdge[] = []
-  const heightOf = (node: TreeNode) => heights.get(node.id) ?? NODE.height
-  const put = (node: TreeNode, x: number, y: number) =>
+  const heightOf: HeightOf = (node) => heights.get(node.id) ?? NODE.height
+  const put: Put = (node, x, y) =>
     nodes.push({
       id: node.id,
       type: 'tree',
@@ -58,47 +104,50 @@ export function layout(
       // The browser's own measure is handed back, or it would hide the node until the next one.
       ...(heights.has(node.id) && { measured: { width: NODE.width, height: heightOf(node) } }),
     })
-  const trace = (from: TreeNode, to: TreeNode, out: 'out' | 'rail', into: 'top' | 'side') =>
-    edges.push({
-      id: `${from.id}>${to.id}`,
-      type: 'trace',
-      source: from.id,
-      sourceHandle: out,
-      target: to.id,
-      targetHandle: into,
-      data: { to },
-    })
-  const step = NODE.width + INDENT + GAP.x
-  const last = Math.max(root.children.length - 1, 0)
-  const groups = heightOf(root) + UNDER.planner
-  const agents = groups + Math.max(0, ...root.children.map(heightOf)) + UNDER.group
-
-  put(root, (last * step) / 2, 0)
-  root.children.forEach((group, column) => {
-    const x = column * step
-    put(group, x, groups)
-    trace(root, group, 'out', 'top')
-    let y = agents
-    for (const child of group.children) {
-      put(child, x + INDENT, y)
-      trace(group, child, 'rail', 'side')
-      y += heightOf(child) + GAP.y
-    }
+  const trace = (from: TreeNode, to: TreeNode, out: 'out' | 'rail', into: 'group' | 'agent'): TraceEdge => ({
+    id: `${from.id}>${to.id}`,
+    type: 'trace',
+    source: from.id,
+    sourceHandle: out,
+    target: to.id,
+    targetHandle: into,
+    data: { to },
   })
+  ;({ down, right })[direction](root, heightOf, put)
+  const edges = root.children.flatMap((group) => [
+    trace(root, group, 'out', 'group'),
+    ...group.children.map((child) => trace(group, child, 'rail', 'agent')),
+  ])
   return { nodes, edges }
 }
 
 type Ends = { sourceX: number; sourceY: number; targetX: number; targetY: number }
+type Step = ['M' | 'l', number, number] | ['V' | 'H', number]
 
-/** A circuit trace: straight runs, with corners cut at 45 degrees. `pad` is where it meets the bar. */
-export function traceOf(into: string | null | undefined, ends: Ends): { path: string; pad: [number, number] | null } {
-  const { sourceX: x, sourceY: y, targetX, targetY } = ends
-  if (into === 'side') return { path: `M${x} ${y}V${targetY - CUT}l${CUT} ${CUT}H${targetX}`, pad: null }
-  const bus = targetY - BUS
-  const way = Math.sign(Math.round(targetX - x))
-  if (way === 0) return { path: `M${x} ${y}V${targetY}`, pad: [x, bus] }
-  return {
-    path: `M${x} ${y}V${bus}H${targetX - way * CUT}l${way * CUT} ${CUT}V${targetY}`,
-    pad: [x, bus],
-  }
+/**
+ * A circuit trace: straight runs, with corners cut at 45 degrees. `pad` is where it meets the bar. A trace to
+ * the right is one downwards with its two axes changed for each other.
+ */
+export function traceOf(
+  into: string | null | undefined,
+  { sourceX, sourceY, targetX, targetY }: Ends,
+  direction: Options['direction'] = 'down',
+): { path: string; pad: [number, number] | null } {
+  const turned = direction === 'right'
+  const [x, y, toX, toY] = turned ? [sourceY, sourceX, targetY, targetX] : [sourceX, sourceY, targetX, targetY]
+  const draw = (...steps: Step[]) =>
+    steps
+      .map(([letter, a, b]) => {
+        if (b === undefined) return `${turned ? (letter === 'V' ? 'H' : 'V') : letter}${a}`
+        return turned ? `${letter}${b} ${a}` : `${letter}${a} ${b}`
+      })
+      .join('')
+  if (into === 'agent') return { path: draw(['M', x, y], ['V', toY - CUT], ['l', CUT, CUT], ['H', toX]), pad: null }
+  const bus = toY - BUS
+  const pad: [number, number] = turned ? [bus, x] : [x, bus]
+  const way = Math.sign(Math.round(toX - x))
+  if (way === 0) return { path: draw(['M', x, y], ['V', toY]), pad }
+  // With less than a corner between them the cut is smaller, or the trace would come back on itself.
+  const cut = Math.min(CUT, Math.abs(toX - x))
+  return { path: draw(['M', x, y], ['V', bus], ['H', toX - way * cut], ['l', way * cut, cut], ['V', toY]), pad }
 }

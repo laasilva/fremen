@@ -8,16 +8,19 @@ import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
 import { NeedsList, SinceLine } from './Needs.tsx'
+import { useOptions } from './options.ts'
 import { Panel } from './Panel.tsx'
 import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
 import { gone, useSteps } from './steps.ts'
 import { useHub, useNow } from './useHub.ts'
+import { ViewKey } from './ViewKey.tsx'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
   const { hub, tree, merged, needs, pending, activity, spending, connected } = useHub()
   const now = useNow()
+  const [options, choose] = useOptions()
   const [view, steps] = useSteps()
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
   const open = (item: string) => {
@@ -39,16 +42,24 @@ export function App() {
   const place = needs.findIndex((n) => n.item === view.item)
   const following = place >= 0 ? needs[place + 1] : undefined
   return (
-    <main className="fr">
+    <main className="fr" data-texture={options.lines}>
       {hub?.demo && <DemoStrip />}
       <div className="fr-screen">
-      <TopBar hub={hub} merged={merged} connected={connected} now={now} spent={spending && everyone(spending)}>
+      <TopBar
+        hub={hub}
+        merged={merged}
+        connected={connected}
+        now={now}
+        spent={spending && everyone(spending)}
+        view={<ViewKey options={options} choose={choose} />}
+      >
         <NeedsList needs={needs} now={now} open={open} />
       </TopBar>
         <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
           {tree && (
             <Canvas
               tree={tree}
+              options={options}
               needs={needs}
               activity={activity}
               spending={spending}
@@ -135,10 +146,10 @@ const Problems = ({ hub, now }: Pick<Props, 'hub' | 'now'>) =>
       </p>
     ))
 
-type BarProps = Props & { children?: ReactNode; spent?: Spent | null }
+type BarProps = Props & { children?: ReactNode; spent?: Spent | null; view?: ReactNode }
 
 /** The hub's name, what waits for the owner, today's figures, and how fresh each source is. */
-export function TopBar({ hub, merged, connected, now, children, spent }: BarProps) {
+export function TopBar({ hub, merged, connected, now, children, spent, view }: BarProps) {
   return (
     <header className="fr-bar">
       <h1 className="fr-wordmark">Fremen</h1>
@@ -159,6 +170,7 @@ export function TopBar({ hub, merged, connected, now, children, spent }: BarProp
           ))}
         </ul>
       </details>
+      {view}
       <div className="fr-readout">
         {spent && (
           <span>

@@ -27,6 +27,7 @@ import { partsOf, shortFolder, type Part } from './holding.ts'
 import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode } from './layout.ts'
 import { still } from './light.ts'
 import { ForYou, Mark } from './Mark.tsx'
+import { FIRST, type Options } from './options.ts'
 import { figure, spentOn } from './Spending.tsx'
 import { Lamp, State, stateWords } from './State.tsx'
 import { useNow } from './useHub.ts'
@@ -49,16 +50,22 @@ export const Words = ({ parts }: { parts: Part[] }) =>
     </span>
   ))
 
-/** How much a node shows. What isn't here is in the panel. */
-const SHOWS = { doing: true, strip: true, spent: true }
-
 /** Closed, with nothing open or merged today. It is one line. */
 const folded = (node: TreeNode) => node.status === 'closed' && node.summary?.state === 'none'
 
 /** Who and how, its sessions and what it is doing, a strip of its day, what it holds in words, and today's spending. */
-type TextProps = { node: TreeNode; needs: number; activity?: Activity; spent?: Spent | null; now: number }
+type TextProps = {
+  node: TreeNode
+  needs: number
+  activity?: Activity
+  spent?: Spent | null
+  now: number
+  /** A compact one leaves what it does, its day and its spending to the panel. */
+  shows?: Options['shows']
+}
 
-export function NodeText({ node, needs, activity, spent, now }: TextProps) {
+export function NodeText({ node, needs, activity, spent, now, shows = 'full' }: TextProps) {
+  const full = shows === 'full'
   if (folded(node))
     return (
       <>
@@ -83,15 +90,15 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
         )}
       </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
-      {SHOWS.doing && last && <span>{[sessions, last].filter(Boolean).join(' · ')}</span>}
-      {SHOWS.doing && !last && node.type === 'agent' && node.status !== 'closed' && (line || tool) && (
+      {full && last && <span>{[sessions, last].filter(Boolean).join(' · ')}</span>}
+      {full && !last && node.type === 'agent' && node.status !== 'closed' && (line || tool) && (
         <span className="fr-doing">
           <span>{line}</span>
           <span className="tool">{tool}</span>
           <span>{after}</span>
         </span>
       )}
-      {SHOWS.strip && activity && <Strip parts={activity.strip} now={now} />}
+      {full && activity && <Strip parts={activity.strip} now={now} />}
       {(node.summary?.state === 'none' || parts.length > 0) && (
         <span className="fr-words">
           {node.summary?.state === 'none' ? (
@@ -101,7 +108,7 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
           )}
         </span>
       )}
-      {SHOWS.spent && spent && (
+      {full && spent && (
         <span className="fr-spent">
           <span>Today</span> <span>{figure(spent)}</span>
         </span>
@@ -111,11 +118,13 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
 }
 
 const Select = createContext<{
+  options: Options
   selected: string | null
   activity: Activities
   spending: Spendings | null
   select: (id: string) => void
 }>({
+  options: FIRST,
   selected: null,
   activity: {},
   spending: null,
@@ -139,7 +148,7 @@ export const nodeClass = (node: TreeNode, selected: boolean) =>
 
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
-  const { selected, activity, spending, select } = useContext(Select)
+  const { options, selected, activity, spending, select } = useContext(Select)
   return (
     <>
       <button
@@ -154,9 +163,10 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
           activity={node.type === 'agent' ? activity[node.name] : undefined}
           spent={spending && spentOn(node, spending)}
           now={now}
+          shows={options.shows}
         />
       </button>
-      {Object.entries(PORTS).map(([id, port]) => (
+      {Object.entries(PORTS[options.direction]).map(([id, port]) => (
         <Handle
           key={id}
           id={id}
@@ -176,8 +186,8 @@ export const isWorking = (node: TreeNode | undefined, activity: Activities, now:
 /** Who belongs to whom. */
 export function Trace({ data, targetHandleId, ...ends }: EdgeProps<TraceEdge>) {
   const now = useNow()
-  const { activity } = useContext(Select)
-  const { path, pad } = traceOf(targetHandleId, ends)
+  const { activity, options } = useContext(Select)
+  const { path, pad } = traceOf(targetHandleId, ends, options.direction)
   return (
     <g className="fr-traces">
       <path d={path} />
@@ -233,6 +243,7 @@ const edgeTypes = { trace: Trace }
 
 type Props = {
   tree: TreeNode
+  options: Options
   needs: Need[]
   activity: Activities
   spending: Spendings | null
@@ -244,12 +255,13 @@ type Props = {
 
 /** Pan by dragging, zoom with the wheel or the buttons. A node opens its panel. */
 export const Canvas = (props: Props) => (
-  <ReactFlowProvider>
+  // The other direction is another picture, with its traces' ends elsewhere, so it is fitted anew.
+  <ReactFlowProvider key={props.options.direction}>
     <Flow {...props} />
   </ReactFlowProvider>
 )
 
-function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Props) {
+function Flow({ tree, options, needs, activity, spending, selected, select, moveTo }: Props) {
   const [heights, setHeights] = useState<Map<string, number>>(new Map())
   const measure = useCallback<OnNodesChange<TreeFlowNode>>((changes) => {
     const seen = [...changes].flatMap((c): [string, number][] =>
@@ -257,7 +269,7 @@ function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Pro
     )
     if (seen.length > 0) setHeights((before) => new Map([...before, ...seen]))
   }, [])
-  const { nodes, edges } = useMemo(() => layout(tree, needs, heights), [tree, needs, heights])
+  const { nodes, edges } = useMemo(() => layout(tree, needs, heights, options.direction), [tree, needs, heights, options.direction])
   const { setCenter, getZoom, fitView } = useReactFlow()
   // The first fit can only be right once every node has its height.
   const ready = nodes.every((n) => n.measured)
@@ -278,7 +290,7 @@ function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Pro
     // Only a new target moves the canvas. A later reading of the tree must not.
   }, [moveTo])
   return (
-    <Select value={{ selected, activity, spending, select }}>
+    <Select value={{ options, selected, activity, spending, select }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
