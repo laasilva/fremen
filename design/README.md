@@ -1,6 +1,6 @@
 # Fremen: the screens of the first version
 
-The information design and the drawings for the first version, for issue #7. By Alia, the designer.
+The information design and the drawings for the first version, for issue #7. By Alia, the designer. Revised on 2026-12-02 with what the first two screens' code found: more states, the reader's name on a pull request, a read that is older than the last push, and "Merged today".
 
 **Everything in the drawings is invented:** the agents (Mara, Tomas, Ines, Odile, Bram, Sefa, Kei, Noor), the projects (Orchard, Lantern), every repository, pull request, decision, message, time and amount. Nothing was read from a real machine or a private repository.
 
@@ -9,7 +9,7 @@ The information design and the drawings for the first version, for issue #7. By 
 - `screens/fremen.html` is the drawing. Open it in a browser. It needs no server and loads nothing from the network. Drag to move, scroll to zoom, click a node.
 - `renders/` holds pictures of it, taken with headless Chrome on 2026-12-02, for reading on GitHub.
 
-The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `talk`, `pull`, `decision` or `project`; `&only=you`; `&state=first` or `github`; `&zoom=0.8`; `&x=` and `&y=` to start moved.
+The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `talk`, `pull`, `decision` or `project`; `&only=you`; `&state=first` or `github`; `&zoom=0.8`; `&x=` and `&y=` to start moved; `&merged=1`.
 
 | Picture | What it shows |
 | --- | --- |
@@ -23,6 +23,7 @@ The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=ag
 | `project-spending.png` | A project's panel: spending by agent |
 | `first-run.png` | Started, with no folder listed yet |
 | `github-not-answering.png` | GitHub not answering |
+| `merged-today.png` | "Merged today" opened from the bar |
 
 It is a drawing, not the product. Moving and zooming work so the owner can try the feel. The small map in the corner is a picture, and "Fit" is approximate.
 
@@ -57,7 +58,7 @@ A decision asked of the owner belongs to a project, not to an agent, so it hangs
 
 **Folding.** A branch where nothing moves folds to one line: a closed agent that holds nothing is "Noor · Designer · closed 3 days · holds nothing". A closed agent that still holds work keeps its node, dashed and with no strip, so what it holds can be seen. Helpers fold to one line. "Only what needs you" folds away every branch with nothing amber on it.
 
-**Moving.** Drag to pan. Scroll, or the buttons, to zoom. "Fit" shows the whole tree. A small map shows where the view is. With the keyboard: Tab goes through the nodes in reading order, Enter opens one, Escape closes the panel.
+**Moving.** The page opens with the whole tree fitted to the screen, at 100% at most. Drag to pan. Scroll, or the buttons, to zoom. "Fit" shows the whole tree again. A small map shows where the view is. With the keyboard: Tab goes through the nodes in reading order, Enter opens one, Escape closes the panel.
 
 ## States
 
@@ -71,6 +72,17 @@ Five, each with a shape and a word, never colour alone.
 | Closed | Dash | In the roster, with no session open | The roster |
 | Stopped on a prompt | Not drawn | A session waiting for the owner's yes | Cannot be seen without hooks |
 
+Two more words, for what the sources cannot say yet:
+
+- **Not read yet.** Before the list of sessions has been read once, nobody is called closed.
+- **Open.** A session whose recorded status is neither busy nor idle. It gets no word of its own until someone has seen what else a status can be.
+
+**"Closed · 6 days."** How long an agent has been closed is the time of the last record in its latest session, which the activity issue (#5) reads. Until then the node says "Closed" alone.
+
+**A session the roster does not know** hangs under "Not in the roster", beside the projects. It reads "Unnamed session", with the end of its folder below, such as `…/example/tools`, and the whole path on hover. Its recorded name is never shown, because Claude Code can make a name from the first thing a person typed.
+
+**An agent with several open sessions** gets a node for each, under the agent. With one session, the agent's node is that session. The busiest one speaks for the agent.
+
 A long tool call is not quiet. The node says "Running Bash for 2 min."
 
 An idle agent's line says who it last wrote to: "Last wrote to Odile at 16:10. Nothing back since." The page does not say what an agent is waiting for, because nothing records that.
@@ -82,9 +94,11 @@ Amber means "you" and nothing else.
 A node is amber when the sources say, in so many words, that it is the owner's turn:
 
 - **A decision:** an open issue with the label for the owner.
-- **A pull request:** out of draft, with a reader's comment that starts with `Read: can leave draft.`
+- **A pull request:** out of draft, with a reader's comment that starts with `Read: can leave draft.` and is newer than the last push, with no failed check and no conflict.
 
 A pull request out of draft with no such line is shown plainly as "Out of draft · no Read line". It is not amber and not trouble.
+
+**A read can be older than the last push.** Then "read by Ines" is true and misleading, because what she read is not what is there now. GitHub records both times, so the line says "read by Ines · changed since", and the pull request is not amber until it is read again.
 
 **The bar** counts them and steps through them: "Needs you 6" opens the first and moves the canvas to it, and "Next thing for you" in a panel goes on. The order is decisions that hold up work, then pull requests, oldest first. So the queue of the first pass is still there, as a way to walk the tree.
 
@@ -92,18 +106,29 @@ A pull request out of draft with no such line is shown plainly as "Out of draft 
 
 ## Where a pull request stands
 
-One line under its title, from what GitHub records:
+One line under its title, from what GitHub records. The reader is named.
 
 | It says | When |
 | --- | --- |
 | Draft · no read yet | A draft with no reader's line |
-| Draft · changes asked | A draft whose last reader's line is `Read: changes asked.` |
-| Out of draft · read | Out of draft, with `Read: can leave draft.` |
+| Draft · changes asked by Odile | A draft whose last reader's line is `Read: changes asked.` |
+| Draft · read by Ines | A draft whose last reader's line is `Read: can leave draft.`, not yet taken out of draft |
+| Out of draft · read by Ines | Out of draft, with `Read: can leave draft.` |
 | Out of draft · no Read line | Out of draft, with no reader's line |
-| check red 14:40 | The last check failed, with when it ran |
-| conflicts | It conflicts with its base |
+| … · changed since | The last push is newer than the reader's line |
 
-The agent is the name on the description's first line, `Agent: <name>`. A pull request without that line hangs from a node "No agent named" under its project.
+Trouble is a line of its own under that, in bold and in the trouble colour, and only when there is some:
+
+| It says | When |
+| --- | --- |
+| Checks failed 2 h ago | The last check failed, with how long ago it ran |
+| Conflicts | It conflicts with its base |
+
+Passing checks and the pull request's age are in its panel, not on the node.
+
+**Whose it is.** The agent is the name on the description's first line, `Agent: <name>`. Without one, the pull request hangs under its repository's project, from "Author not named". With a name the roster does not have, it hangs from "Author not in the roster". The configuration says which project a repository belongs to. A repository with none hangs its unnamed pull requests from one branch beside the projects.
+
+**Merged today.** The bar has a count, "Merged today 3", that opens a short list: each pull request's title, its number, its agent and how long ago. Today starts at midnight where the hub runs.
 
 ## The panel
 
@@ -166,7 +191,7 @@ Started with no folder listed: one sentence on why nothing shows, what to add an
 | --- | --- |
 | #1 skeleton | The bar, the empty canvas with its controls, `first-run.png`, and the freshness line |
 | #2 sessions | The tree down to the agents: `wide-dark.png`, `laptop-light.png`, and "States" |
-| #3 pull requests | The held nodes and `pull-request.png`, and "Where a pull request stands" |
+| #3 pull requests | The held nodes, `pull-request.png`, `merged-today.png`, and "Where a pull request stands" |
 | #4 needs you | The amber nodes, the bar's count, `needs-you-only.png`, and "What needs the owner" |
 | #5 activity | `wide-light-agent.png` and `laptop-dark-conversation.png` |
 | #6 cost | The spending line on nodes, `project-spending.png`, and "Spending without a bill" |
