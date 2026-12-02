@@ -55,10 +55,15 @@ can read what the page shows.
 
 It comes from the agent's open pull requests and those merged today, the first that fits:
 
-- **Red:** an open one has a failed check or a conflict.
-- **Amber:** one is open.
-- **Green:** none is open and at least one merged today.
-- **No highlight:** none of these.
+- **Red, a triangle:** an open one has a failed check or a conflict.
+- **Amber, a clock:** one is open, a draft too.
+- **Green, a check in a circle:** none is open and at least one merged today, since midnight on this
+  machine.
+- **No highlight:** none of these. One closed without merging doesn't count.
+
+What waits for you is solid amber with a diamond, on a node of any colour. An amber outline with a
+clock waits on someone else. The colours were chosen to be told apart without red and green:
+`design/README.md` has the measurements.
 
 The node says the same in words, such as "1 in trouble · 2 for you · 3 more open · 2 merged today".
 

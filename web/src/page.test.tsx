@@ -18,6 +18,7 @@ it.each([
   [59, '59 s ago'],
   [60, '1 min ago'],
   [3 * 3600 + 120, '3 h 2 min ago'],
+  [5 * 3600, '5 h ago'],
   [3 * 86400, '3 days ago'],
 ])('%i seconds later reads "%s"', (s, text) => expect(ago(at, later(s))).toBe(text))
 
@@ -75,6 +76,23 @@ describe('the tree on the canvas', () => {
         .join(' · '),
     ).toBe(words),
   )
+
+  it('has a mark for each colour, and the clock only when nothing is for the owner', () => {
+    const marked = (state: Summary['state'], open: number, trouble: number, merged: number, forYou: number) =>
+      [...text(node('Ada', { summary: { state, open, trouble, merged } }), forYou).matchAll(/data-mark="(\w+)"/g)]
+        .map((m) => m[1])
+        .join()
+    expect(marked('trouble', 2, 1, 0, 1)).toBe('trouble')
+    expect(marked('pending', 2, 0, 0, 0)).toBe('pending')
+    expect(marked('pending', 2, 0, 0, 1)).toBe('')
+    expect(marked('merged', 0, 0, 2, 0)).toBe('merged')
+    expect(marked('none', 0, 0, 0, 0)).toBe('')
+  })
+
+  it('says an agent has no pull request, in words', () => {
+    const summary: Summary = { state: 'none', open: 0, trouble: 0, merged: 0 }
+    expect(text(node('Ada', { summary }))).toContain('No pull requests open or merged today')
+  })
 
   it('marks a node that holds something for the owner, and counts several sessions', () => {
     const summary: Summary = { state: 'pending', open: 1, trouble: 0, merged: 0 }
@@ -209,6 +227,10 @@ describe('a pull request', () => {
       { read: read('can leave draft'), changedSinceRead: true },
       'Out of draft · read by Ada · changed since',
     ],
+    [
+      { read: { ...read('can leave draft'), commit: '398e8e4' } },
+      'Out of draft · read by Ada at 398e8e4',
+    ],
   ])('%o stands at "%s", and is never called ready', (change, words) => {
     expect(text(change)).toContain(`example-app#7 · ${words}`)
     expect(text(change)).not.toMatch(/ready/i)
@@ -217,7 +239,7 @@ describe('a pull request', () => {
   it('shows when its checks ran, however long ago, and its trouble', () => {
     expect(text({}, 14 * 86400)).toContain('Checks passed 14 days ago')
     expect(text({ checks: { state: 'failed', at, dated: 'check' }, conflicts: true })).toContain(
-      'Checks failed 1 min ago · Conflicts',
+      'Checks failed 1 min agoConflicts',
     )
     expect(text({ conflicts: null })).toContain('Conflicts not known yet')
     expect(text({})).not.toContain('onflicts')

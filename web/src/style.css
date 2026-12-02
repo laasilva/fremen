@@ -1,6 +1,19 @@
 /* Readable only. The look comes with the design issue. */
 :root {
   color-scheme: light dark;
+  --bad: light-dark(#a3180f, #ef5350);
+  --bad-text: light-dark(#96150d, #ff8f8a);
+  --bad-wash: light-dark(#fbe4e1, #351a1c);
+  --pend: light-dark(#c27a00, #ffc04a);
+  --pend-text: light-dark(#8a4b00, #ffc966);
+  --pend-wash: light-dark(#ffefcf, #2f2612);
+  --pend-fill: light-dark(#f0a23b, #ffc04a);
+  --ok: light-dark(#0f7c74, #35c9ba);
+  --ok-text: light-dark(#0b625c, #69dccf);
+  --ok-wash: light-dark(#daf2f0, #0f292b);
+  --work: light-dark(#1f8fe0, #4fb6ff);
+  --idle: light-dark(#9aa1ab, #5b6470);
+  --pend-ink: #2a1700;
   font: 16px/1.4 system-ui, sans-serif;
 }
 body {
@@ -101,10 +114,6 @@ header details ul {
 .node .react-flow__handle {
   opacity: 0;
 }
-.node-project,
-.node-group {
-  border-style: dashed;
-}
 .node:has(.status-busy) {
   border-width: 2px;
   border-color: CanvasText;
@@ -127,35 +136,81 @@ header details ul {
 }
 .trouble {
   font-weight: 600;
+  color: var(--bad-text);
 }
-/* The designer's colours, from #19: pending, merged and trouble sum up an agent's pull requests. */
+/* The colours are the designer's, measured: design/README.md says how. */
 .node.sum-pending {
-  border: 2px solid light-dark(#f0a23b, #ffb65a);
-  background: light-dark(#fff1dc, #2b2114);
+  border: 2px solid var(--pend);
+  background: var(--pend-wash);
 }
 .node.sum-pending .words {
-  color: light-dark(#9a4b00, #ffb65a);
+  color: var(--pend-text);
 }
 .node.sum-merged {
-  border: 2px solid light-dark(#1f8a63, #4fc79a);
-  background: light-dark(#e3f4ec, #12261f);
+  border: 2px solid var(--ok);
+  background: var(--ok-wash);
 }
 .node.sum-merged .words {
-  color: light-dark(#17694b, #6fd3ab);
+  color: var(--ok-text);
 }
 .node.sum-trouble {
-  border: 2px solid light-dark(#c5372d, #ff8a80);
-  background: light-dark(#fbe9e7, #2d1716);
+  border: 2px solid var(--bad);
+  background: var(--bad-wash);
 }
 .node.sum-trouble .words {
-  color: light-dark(#b3261e, #ff8a80);
+  color: var(--bad-text);
 }
+.mark {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.none {
+  opacity: 0.75;
+}
+/* Solid amber is the owner's turn, and nothing else on the page is solid amber. */
 .for-you {
-  color: light-dark(#9a4b00, #ffb65a);
+  display: inline-block;
+}
+.for-you,
+header .needs > summary {
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--pend-fill);
+  color: var(--pend-ink);
+  white-space: nowrap;
+}
+.status::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: 2px solid var(--idle);
+  border-radius: 50%;
+}
+.status-busy::before {
+  border-color: var(--work);
+  background: var(--work);
+}
+.status-quiet::before {
+  border-color: var(--work);
+}
+.status-closed::before {
+  height: 0;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  vertical-align: 3px;
+}
+.node:has(.status-closed) {
+  border-style: dashed;
 }
 header .needs {
-  border-left: 3px solid light-dark(#b45309, #fbb040);
-  padding-left: 0.5rem;
   max-height: 50vh;
   overflow: auto;
 }

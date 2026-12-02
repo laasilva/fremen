@@ -21,11 +21,12 @@ export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
         {shortName(pull)} · {standing(pull)}
       </div>
       <div>
-        <span className={failed ? 'trouble' : undefined}>{checks(pull, now)}</span>
-        {pull.conflicts && <span className="trouble"> · Conflicts</span>}
+        {!failed && `${checks(pull, now)} · `}
+        opened {ago(pull.openedAt, now)}
         {pull.conflicts === null && ' · Conflicts not known yet'}
-        {` · opened ${ago(pull.openedAt, now)}`}
       </div>
+      {failed && <div className="trouble">{checks(pull, now)}</div>}
+      {pull.conflicts && <div className="trouble">Conflicts</div>}
     </>
   )
 }
@@ -163,7 +164,7 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
       <p>{node.role ?? ''}</p>
       <p>
         {node.summary?.state === 'none' ? (
-          'No pull request'
+          'No pull requests open or merged today'
         ) : (
           <Words parts={partsOf(node, needsIn(node, needs))} />
         )}
@@ -191,7 +192,7 @@ export function Panel({ node, needs, activity, spending, item, now, close, next 
           <ul>
             {inPanelOrder(pulls, needs).map((p) => (
               <li key={p.url} {...at(itemOf('pull', p))}>
-                {waits.has(itemOf('pull', p)) && <span className="for-you">◆ </span>}
+                {waits.has(itemOf('pull', p)) && <span className="for-you">◆ for you</span>}{' '}
                 <button type="button" onClick={() => setFacts(itemOf('pull', p))}>
                   {p.title}
                 </button>
