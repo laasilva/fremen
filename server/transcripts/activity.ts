@@ -21,11 +21,16 @@ function recorded(
 ): Recorded[] {
   const own = sessions.filter((s) => s.name !== null && names.has(s.name))
   const ownerOf = new Map(own.map((s) => [s.id, s.name!]))
-  // An address can be a name, a socket named by the process id, or the desktop app's id.
-  const byAddress = new Map<string, string>()
-  for (const s of own) {
-    byAddress.set(`pid:${s.pid}`, s.name!)
-    if (s.desktopId) byAddress.set(s.desktopId, s.name!)
+  // An address can be a name, a socket named by the process id, or the desktop app's id. A process id
+  // is used again, so it is a session's only from the time that session started.
+  const byAddress = (m: MessageAt): string | null => {
+    const pid = /\/(\d+)\.sock$/.exec(m.other)?.[1]
+    const session = own.find((s) =>
+      pid
+        ? s.pid === Number(pid) && s.startedAt !== null && Date.parse(m.at) >= s.startedAt
+        : s.desktopId === m.other,
+    )
+    return session?.name ?? null
   }
   // A message the receiver recorded says who got it, even when its address is gone.
   const receiver = new Map<string, string>()
@@ -36,12 +41,7 @@ function recorded(
   const addressee = (m: MessageAt): string | null => {
     const name = m.other.replace(/ \[[^\]]*\]$/, '')
     if (names.has(name)) return name
-    const pid = /\/(\d+)\.sock$/.exec(m.other)?.[1]
-    return (
-      (m.messageId && receiver.get(m.messageId)) ||
-      byAddress.get(pid ? `pid:${pid}` : m.other) ||
-      null
-    )
+    return (m.messageId && receiver.get(m.messageId)) || byAddress(m)
   }
   return [...digests].flatMap(([session, d]) => {
     const owner = ownerOf.get(session)
@@ -96,7 +96,8 @@ export async function activities(
           with: other,
           out: last.from === name,
           at: last.m.at,
-          firstLine: firstLineOf((await textOf(last.session, last.m)) ?? ''),
+          // The file can go between the read and this.
+          firstLine: firstLineOf((await textOf(last.session, last.m).catch(() => null)) ?? ''),
           failed: !last.m.ok,
           count: said.length,
         }
@@ -104,8 +105,11 @@ export async function activities(
     )
     const hourAgo = now.getTime() - 3_600_000
     result[name] = {
-      calls: calls.toSorted((a, b) => b.at.localeCompare(a.at)).slice(0, 5),
-      lastHour: mine.flatMap((d) => d.lastHour).filter((at) => Date.parse(at) > hourAgo).length,
+      calls: calls
+        .toSorted((a, b) => b.at.localeCompare(a.at))
+        .slice(0, 5)
+        .map(({ name, at, end }) => ({ name, at, end })),
+      lastHour: mine.flatMap((d) => Object.values(d.lastHour)).filter((at) => Date.parse(at) > hourAgo).length,
       strip: [
         ...new Set(mine.filter((d) => d.day === dayOf(now)).flatMap((d) => d.strip)),
       ].toSorted((a, b) => a - b),

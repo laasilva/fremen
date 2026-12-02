@@ -13,14 +13,18 @@ export type MessageAt = {
   messageId: string | null
 }
 
-export type Call = { name: string; at: string; end: string | null }
+export type Call = { id: string; name: string; at: string; end: string | null }
 
-/** What has been read of one transcript: how far, and what it added up to. It holds no text. */
+/**
+ * What has been read of one transcript: how far, and what it added up to. It holds tool names, and
+ * each message's address or its sender's recorded name, but no message's text.
+ */
 export type Digest = {
   offset: number
   calls: Call[]
   pending: Record<string, { name: string; at: string }>
-  lastHour: string[]
+  /** When each call of the hour before the last one was made, by its id. */
+  lastHour: Record<string, string>
   /** The five-minute parts of the day something happened in, counted from local midnight. */
   day: string
   strip: number[]
@@ -35,7 +39,7 @@ export const emptyDigest = (): Digest => ({
   offset: 0,
   calls: [],
   pending: {},
-  lastHour: [],
+  lastHour: {},
   day: '',
   strip: [],
   messages: [],
@@ -72,27 +76,41 @@ function mark(digest: Digest, from: string, to: string): void {
   digest.strip = [...parts].toSorted((a, b) => a - b)
 }
 
+/** Adds a message, unless it is an older line repeated. */
+function addMessage(digest: Digest, m: MessageAt): void {
+  const known = digest.messages.some((o) =>
+    m.call !== null || m.messageId !== null
+      ? o.call === m.call && (m.call !== null || o.messageId === m.messageId)
+      : o.call === null && o.other === m.other && o.at === m.at,
+  )
+  if (!known) digest.messages.push(m)
+}
+
 /** Adds one line's facts. `position` and `length` say where the line is, for its messages. */
 export function add(digest: Digest, facts: Fact[], position: number, length: number): void {
   for (const f of facts) {
     if (f.kind === 'active') mark(digest, f.at, f.at)
     if (f.kind === 'call') {
       digest.pending[f.id] = { name: f.name, at: f.at }
-      digest.calls = [...digest.calls, { name: f.name, at: f.at, end: null }].slice(-LAST_CALLS)
-      digest.lastHour = [...digest.lastHour, f.at].filter(
-        (at) => Date.parse(f.at) - Date.parse(at) < HOUR,
-      )
+      // The file can repeat an older line, so the last calls are the latest by time, each once.
+      if (!digest.calls.some((c) => c.id === f.id))
+        digest.calls = [...digest.calls, { id: f.id, name: f.name, at: f.at, end: null }]
+          .toSorted((a, b) => a.at.localeCompare(b.at))
+          .slice(-LAST_CALLS)
+      digest.lastHour[f.id] = f.at
+      for (const [id, at] of Object.entries(digest.lastHour))
+        if (Date.parse(f.at) - Date.parse(at) >= HOUR) delete digest.lastHour[id]
     }
     if (f.kind === 'end') {
       const call = digest.pending[f.id]
       if (!call) continue
       delete digest.pending[f.id]
       mark(digest, call.at, f.at)
-      const shown = digest.calls.find((c) => c.at === call.at && c.name === call.name && !c.end)
+      const shown = digest.calls.find((c) => c.id === f.id && !c.end)
       if (shown) shown.end = f.at
     }
     if (f.kind === 'sent')
-      digest.messages.push({
+      addMessage(digest, {
         call: f.id,
         other: f.to,
         at: f.at,
@@ -106,7 +124,7 @@ export function add(digest: Digest, facts: Fact[], position: number, length: num
       if (message) Object.assign(message, { ok: f.ok, messageId: f.messageId })
     }
     if (f.kind === 'received')
-      digest.messages.push({
+      addMessage(digest, {
         call: null,
         other: f.from,
         at: f.at,

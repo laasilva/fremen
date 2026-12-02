@@ -80,7 +80,8 @@ text.
 - "Could not be delivered" is recorded. Whether a message was read or answered isn't, so the page
   doesn't say.
 - `local/transcripts.json` holds how far each transcript was read, so a restart doesn't read it all
-  again. It holds no message text, and git ignores it.
+  again. It also holds tool names and times, each message's address or its sender's recorded name,
+  and the ids and tokens of the answers counted. It holds no message text. Only you can read the file, and git ignores it.
 
 ### What it costs
 
