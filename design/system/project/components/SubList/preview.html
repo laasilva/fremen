@@ -1,0 +1,8 @@
+<!-- @dsCard group="Panel" height=210 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Michroma&display=swap">
+<div id="root" class="fr" style="padding:28px;background:var(--panel);max-width:380px"></div>
+<script>
+  var F = window.Fremen, root = document.getElementById("root");
+  root.style.display = 'flex'; root.style.flexDirection = 'column'; root.style.gap = '12px';
+  root.innerHTML = F.SubList('For you', 3) + F.SubList('Other open', 9, { closed: true }) + F.SubList('Not started', 54, { closed: false }) + F.SubList('First release', 21, { closed: true });
+</script>
