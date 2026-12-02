@@ -27,5 +27,15 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L21 | 2026-12-02 | A blocked issue is not red. Red stays a pull request in trouble. | Design |
 | L22 | 2026-12-02 | An issue's facts say where each worked-out fact comes from, and "Held by" names its source or says "Agent not named". | Design |
 | L23 | 2026-12-02 | The node on the canvas doesn't change for issues: its colour and words are its pull requests. | Design |
+| L24 | 2026-12-02 | An agent's panel says more about the agent: "more details about the agents, their last or current activities and if there are any relevant conversation topics I should know about". | Owner |
+| L25 | 2026-12-02 | The order of an agent's panel: the head; about (working in, model, sessions); Now; Worth knowing; Pull requests, Issues, Merged today; Activity; Messages; Spending; Sessions. | Design |
+| L26 | 2026-12-02 | "Worth knowing" is never amber, has no count outside the panel, opens a conversation and not GitHub, says its rule under its heading, and keeps two days. It is not a second "Needs you". | Design |
+| L27 | 2026-12-02 | The agent's own words, which the owner allowed on #45 that day, are one line each in quotation marks under a label that says whose they are, in the panel only. Cut at 140 characters. | Owner, drawn by Design |
+| L28 | 2026-12-02 | "Worth knowing" is picked by plain rules said on the page, never by a model: names the owner, says a decision waits, could not be delivered, nothing back in four hours. | Owner |
+| L29 | 2026-12-02 | Under "Issues", when the issues were read longer ago than the pull requests, a quiet line says so: "Issues read 7 min ago". The hub reads issues less often because they cost more of GitHub's limit. | Design |
+| L30 | 2026-12-02 | Three things the build of the panels showed the brief had left unsaid or said twice: a kind of five rows or fewer is one list with its "Not started" rows in it; a blocker that is the owner's says "Waits for you"; and the facts of an issue that waits for the owner give its state as "Waits for you: a decision" or "only you can do". | Design |
+| L31 | 2026-12-02 | The view options of L14 are confirmed, all four: direction, a node full or compact, scan lines, light. | Owner |
+| L32 | 2026-12-02 | Whose an issue is, replacing what L22 said of "Held by": "at project level show issues, at agent level only PRs or issues if there are explicit 'Agent: <name>' at the begining." Nothing is inferred, not from a pull request that closes the issue and not from a comment. | Owner |
+| L33 | 2026-12-02 | So "Held by" has two cases, the agent the first line names or "No agent named"; whether an issue is assigned on GitHub is a fact of its own; and "In progress" is an issue that is assigned or names an agent. | Design |
 
-The next number is L24.
+The next number is L34.

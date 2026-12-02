@@ -43,6 +43,10 @@ small local server and one page in the browser. Named Fremen by the owner on 202
   agent holds, or that the project has, divided by category (pull requests, issues and so on).
   She shouldn't have to rely on "Needs you" to find them. Until then a project's panel listed only
   the pull requests that named no agent, and no panel listed an issue unless it waited for her.
+- **An agent's panel says more about the agent** (the owner, 2026-12-02): more detail on the
+  agent, its last or current activity, and any conversation topics she should know about. What
+  may be shown to say that in words is not decided: see "It never shows the text of a prompt"
+  above, which stands, and issue #45.
 - **Proposed, not decided: view options for the tree.** The owner said the tree should be more
   customisable, "like direction for the tree and stuff like that". Alia is designing a small set
   (direction, how much a node shows, texture, light); it is Alia's proposal until the owner
