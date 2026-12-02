@@ -16,7 +16,7 @@ const issue = (number: number, change: Partial<ReadIssue> = {}): ReadIssue => ({
 const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   repository: APP, number, title: `Pull ${number}`, url: '', agent: 'Grace', draft: true,
   openedAt: '2030-01-01T10:00:00Z', read: null, changedSinceRead: false,
-  checks: { state: 'none', at: null, dated: 'check' }, conflicts: false, needsFirst: [], closes: [], ...change,
+  checks: { state: 'none', at: null, dated: 'check' }, conflicts: false, needsFirst: [], ...change,
 })
 
 const config = parseConfig(
@@ -37,14 +37,13 @@ it('says of an issue what the others and the pull requests say of it', () => {
   const blocked = issue(7, {
     blockedBy: [{ name: `${APP}#8`, title: 'Before', open: true }, { name: `${APP}#2`, title: 'Done', open: false }, { name: 'else/where#1', title: 'Far', open: true }],
   })
-  const { issues } = pendingOf(tree, [pull(1, { agent: null, closes: [`${APP}#7`] })], [blocked, issue(8, { forOwner })], config.repositories)
+  const { issues } = pendingOf(tree, [], [blocked, issue(8, { forOwner })], config.repositories)
   expect(issues[0]).toMatchObject({
     agent: null,
-    closedBy: [`${APP}#1`],
     blockedBy: [{ name: `${APP}#8`, forOwner: true, open: true }, { open: false, forOwner: false }, { name: 'else/where#1', forOwner: false }],
     holdsUp: [],
   })
-  expect(issues[1]).toMatchObject({ forOwner, holdsUp: [`${APP}#7`], closedBy: [] })
+  expect(issues[1]).toMatchObject({ forOwner, holdsUp: [`${APP}#7`] })
 })
 
 describe('what is pending on a node', () => {
@@ -91,20 +90,21 @@ describe('what is pending on a node', () => {
     expect(nodes.noproject?.issues).toEqual(['issue:example-org/loose#6'])
   })
 
-  it('gives an issue to no agent for a pull request that closes it, whoever wrote that', async () => {
-    const { nodes, issues } = await read([pull(1, { closes: ['Example-Org/App#7'] })], [issue(7, { assignees: ['x'] })])
-    expect(issues[0]).toMatchObject({ agent: null, closedBy: [`${APP}#1`] })
-    expect(nodes['agent:Grace']?.issues).toEqual([])
+  it('moves an issue with its first line, from one agent to another and back to its project', async () => {
+    const on = async (agent: string | null) => {
+      const { nodes } = await read([], [issue(7, { agent, assignees: ['x'] })])
+      return Object.entries(nodes).filter(([, n]) => n.issues.length > 0).map(([id]) => id).toSorted()
+    }
+    expect(await on('Grace')).toEqual(['agent:Grace', 'project:Orchard'])
+    expect(await on('Edsger')).toEqual(['across', 'agent:Edsger', 'project:Orchard'])
+    expect(await on(null)).toEqual(['project:Orchard'])
   })
 
-  it('says what closes an issue as soon as the pull requests are read, which is more often', async () => {
+  it('is sent when it changed, and not when it was only read again', async () => {
     const hub = new Hub(config)
-    await hub.refreshIssues(async () => ({ issues: [issue(7)], problem: null }))
-    expect(hub.pending().issues[0]!.closedBy).toEqual([])
     const sent: string[] = []
     hub.subscribe((event) => sent.push(event))
-    await hub.refreshPulls(async () => ({ open: [pull(1, { closes: [`${APP}#7`] })], merged: [], issues: [], problem: null }))
-    expect(hub.pending().issues[0]!.closedBy).toEqual([`${APP}#1`])
+    await hub.refreshIssues(async () => ({ issues: [issue(7)], problem: null }))
     expect(sent).toContain('pending')
     sent.length = 0
     await hub.refreshIssues(async () => ({ issues: [issue(7)], problem: null }))

@@ -3,7 +3,7 @@ import { agentOf, asked, lines, refOf, type IssueRef } from './pulls.ts'
 import { askEach, OWNER_LABEL } from './query.ts'
 
 /** An open issue as GitHub lists it. Of its description only the fixed lines are kept. */
-export type ReadIssue = Omit<OpenIssue, 'closedBy' | 'holdsUp' | 'blockedBy'> & {
+export type ReadIssue = Omit<OpenIssue, 'holdsUp' | 'blockedBy'> & {
   blockedBy: Omit<OpenIssue['blockedBy'][number], 'forOwner'>[]
 }
 

@@ -154,9 +154,8 @@ function standing(issue: AnyIssue, whose: boolean, roster: Set<string>): string 
   if (issue.owner) return issue.owner.decides ? 'A decision' : 'Only you can do'
   if (!isTaken(issue.issue)) return 'Not started'
   if (!whose) return 'In progress'
-  const { agent, assignees } = issue.issue!
-  if (agent) return named(agent, roster)
-  return assignees.length > 0 ? 'Assigned, agent not named' : 'In progress, agent not named'
+  const { agent } = issue.issue!
+  return agent ? named(agent, roster) : 'No agent named'
 }
 
 type IssuesProps = {

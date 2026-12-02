@@ -6,15 +6,11 @@ import { issueId, pullId } from './needs.ts'
 const nameOf = (r: { repository: string; number: number }) => `${r.repository}#${r.number}`
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-const closing = (issue: ReadIssue, pulls: OpenPull[]) =>
-  pulls.filter((p) => p.closes.some((c) => same(c, nameOf(issue))))
-
 /** What the issues say of each other comes from the one list: GitHub would charge for asking it. */
-function whole(read: ReadIssue[], pulls: OpenPull[]): OpenIssue[] {
+function whole(read: ReadIssue[]): OpenIssue[] {
   const open = new Map(read.map((i) => [nameOf(i).toLowerCase(), i]))
   return read.map((issue) => ({
     ...issue,
-    closedBy: closing(issue, pulls).map(nameOf),
     blockedBy: issue.blockedBy.map((b) => ({
       ...b,
       forOwner: b.open && open.get(b.name.toLowerCase())?.forOwner != null,
@@ -40,7 +36,7 @@ export function pendingOf(
 ): Pending {
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
-  const issues = whole(read, pulls)
+  const issues = whole(read)
   const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
     issues: issues.filter(issue).map(issueId),

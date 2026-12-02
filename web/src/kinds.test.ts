@@ -7,7 +7,7 @@ const APP = 'example-org/app'
 const at = (day: number) => `2030-01-${String(day).padStart(2, '0')}T10:00:00Z`
 const open = (number: number, change: Partial<OpenIssue> = {}): OpenIssue => ({
   repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), labels: [], milestone: null,
-  assignees: [], forOwner: null, agent: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
+  assignees: [], forOwner: null, agent: null, blockedBy: [], holdsUp: [], ...change,
 })
 const owner = (number: number): OwnerIssue => ({
   repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), decides: true, recommendations: [], holdsUp: [],
@@ -18,7 +18,7 @@ const any = (number: number, change: Partial<OpenIssue> = {}, its: OwnerIssue | 
 const before = { name: `${APP}#1`, title: '', open: true, forOwner: false }
 const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   repository: APP, number, title: `Pull ${number}`, url: '', agent: 'Grace', draft: true, openedAt: at(1), read: null,
-  changedSinceRead: false, checks: { state: 'passed', at: null, dated: 'check' }, conflicts: false, needsFirst: [], closes: [], ...change,
+  changedSinceRead: false, checks: { state: 'passed', at: null, dated: 'check' }, conflicts: false, needsFirst: [], ...change,
 })
 const need = (number: number) => ({ item: `pull:${APP}#${number}` }) as Need
 const many = (n: number, from: number, change: Partial<OpenIssue> = {}) => Array.from({ length: n }, (_, i) => any(from + i, change))
@@ -29,7 +29,6 @@ it.each([
   [any(1, { blockedBy: [{ ...before, open: false }], assignees: ['x'] }), 'In progress'],
   // An agent writes its name there when it takes the issue.
   [any(1, { agent: 'Ada' }), 'In progress'],
-  [any(1, { closedBy: [`${APP}#9`] }), 'In progress'],
   [any(1), 'Not started'],
   // Its other facts haven't been read yet.
   [{ ...any(1), owner: owner(1), issue: null }, 'For you'],

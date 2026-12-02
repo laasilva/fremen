@@ -7,15 +7,6 @@ import { shortName } from './standing.ts'
 const last = (name: string) => name.split('/').at(-1)
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
-/** Whose it is, by its first line and nothing else. */
-function heldBy({ agent, assignees, closedBy }: OpenIssue): [who: string, from: string] {
-  if (agent) return [agent, `From the first line of its description: "Agent: ${agent}".`]
-  const silent = 'Its description names no agent.'
-  if (assignees.length > 0) return ['Agent not named', `Assigned on GitHub. ${silent}`]
-  if (closedBy.length > 0) return ['Agent not named', silent]
-  return ['Nobody', `Not assigned on GitHub. ${silent}`]
-}
-
 /** The first that fits: it waits for the owner, or how far it is. What blocks it is said with either. */
 function stateOf({ owner, issue }: AnyIssue): [words: string, from: string] {
   const open = issue?.blockedBy.filter((b) => b.open).length ?? 0
@@ -28,11 +19,9 @@ function stateOf({ owner, issue }: AnyIssue): [words: string, from: string] {
   const taken =
     issue.assignees.length > 0
       ? 'Assigned on GitHub.'
-      : issue.closedBy.length > 0
-        ? `Pull request ${issue.closedBy.map(last).join(', ')} closes it.`
-        : issue.agent
-          ? 'Its description names an agent.'
-          : 'Not assigned on GitHub.'
+      : issue.agent
+        ? 'Its description names an agent.'
+        : 'Not assigned on GitHub.'
   return [
     `${isTaken(issue) ? 'In progress' : 'Not started'}${isBlocked(issue) ? ', and blocked' : ''}`,
     [taken, blocked].filter(Boolean).join(' '),
@@ -64,7 +53,6 @@ export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number 
   const { owner, issue } = both
   const face = faceOf(both)
   const state = stateOf(both)
-  const held = issue && heldBy(issue)
   const holdsUp = owner ? owner.holdsUp : (issue?.holdsUp ?? [])
   return (
     <>
@@ -74,10 +62,21 @@ export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number 
         <Fact name="State" from={state[1]}>
           {state[0]}
         </Fact>
-        {issue && held ? (
+        {issue ? (
           <>
-            <Fact name="Held by" from={held[1]}>
-              {held[0]}
+            {/* Whose it is, by its first line and nothing else. */}
+            <Fact
+              name="Held by"
+              from={
+                issue.agent
+                  ? `Its description starts with "Agent: ${issue.agent}".`
+                  : 'Its description doesn\'t start with an "Agent:" line.'
+              }
+            >
+              {issue.agent ?? 'No agent named'}
+            </Fact>
+            <Fact name="Assigned" from="On GitHub.">
+              {issue.assignees.length > 0 ? 'Yes' : 'No'}
             </Fact>
             <Fact name="Blocked by">
               {issue.blockedBy.length === 0 && 'Nothing'}
