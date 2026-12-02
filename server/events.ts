@@ -58,8 +58,6 @@ export type OpenPull = {
   changedSinceRead: boolean
   /** What its description says must merge first: `needs #N first`. */
   needsFirst: string[]
-  /** The issues it closes when it merges, as `owner/name#N`. */
-  closes: string[]
 }
 
 /** An open issue: its facts, as GitHub lists them and as the fixed lines say. The page puts it in a list. */
@@ -77,8 +75,6 @@ export type OpenIssue = {
   forOwner: { decides: boolean; recommendations: string[] } | null
   /** The name on the description's `Agent:` line, or null without one. Nothing else gives it an agent. */
   agent: string | null
-  /** The open pull requests that close it, as `owner/name#N`. */
-  closedBy: string[]
   /** What it is blocked by. `forOwner` is known only of an open issue in a watched repository. */
   blockedBy: { name: string; title: string; open: boolean; forOwner: boolean }[]
   /** The open issues of the watched repositories that it blocks, as `owner/name#N`. */

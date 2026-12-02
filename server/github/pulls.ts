@@ -216,7 +216,6 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             checks: checksOf(commit),
             conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
             needsFirst: needsFirst(p.body, r.nameWithOwner),
-            closes: p.closingIssuesReferences.nodes.map(refOf),
           }
         }),
       )

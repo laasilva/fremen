@@ -150,7 +150,6 @@ const pull: OpenPull = {
   conflicts: false,
   changedSinceRead: false,
   needsFirst: [],
-  closes: [],
 }
 
 describe('the side panel', () => {
