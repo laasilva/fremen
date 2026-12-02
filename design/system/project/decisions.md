@@ -18,5 +18,7 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L12 | 2026-12-02 | Daylight's grounds are paler than in the first study, and the idle grey and the edge colour are stronger, because the first values fell under the floors when measured. | Design |
 | L13 | 2026-12-02 | The readout at the foot of the canvas says the real zoom and position, in the form `ZM 100 · NS +0000 · EW +0000`. | Design |
 | L14 | 2026-12-02 | View options: direction (down, right), a node full or compact, scan lines, light. Kept in the browser, with "Reset view". Meaning is never an option. From the owner's idea that the tree be "more customizable, like direction for the tree and stuff like that". | Proposed |
+| L15 | 2026-12-02 | A type step between a sentence and a panel's title: `item-title`, 15px on 21px at weight 600 in the text face, for the title of one thing opened in the panel (a pull request's facts, a decision). Asked for by the coder, who found no token for it. | Design |
+| L16 | 2026-12-02 | A selected fold gets the frame in ink, 8px outside, as a selected node does, and no brackets, as a closed node has none. | Design |
 
-The next number is L15.
+The next number is L17.
