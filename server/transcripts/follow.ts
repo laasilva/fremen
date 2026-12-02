@@ -50,7 +50,8 @@ async function find(folder: string, sessionId: string): Promise<string | null> {
   return null
 }
 
-type Saved = Record<string, { path: string; digest: Digest }>
+/** `path` is null when the file couldn't be read there, and is looked for again. */
+type Saved = Record<string, { path: string | null; digest: Digest }>
 
 /** Follows the transcripts of the sessions it is given, and of no other. */
 export class Transcripts {
@@ -59,7 +60,7 @@ export class Transcripts {
   #known: Saved | null = null
   #saved = ''
 
-  /** `record` is the hub's own local file. It holds how far each was read, and no text. */
+  /** `record` is the hub's own local file. It holds what `Digest` does, for each session. */
   constructor(folder: string, record: string) {
     this.#folder = folder
     this.#record = record
@@ -71,9 +72,15 @@ export class Transcripts {
     for (const id of sessionIds) {
       const path = known[id]?.path ?? (await find(this.#folder, id))
       if (!path) continue
-      const digest = await readOn(path, known[id]?.digest ?? emptyDigest())
-      known[id] = { path, digest }
-      read.set(id, digest)
+      const before = known[id]?.digest ?? emptyDigest()
+      try {
+        const digest = await readOn(path, before)
+        known[id] = { path, digest }
+        read.set(id, digest)
+      } catch {
+        // One that can't be read, such as a deleted one, doesn't stop the others.
+        known[id] = { path: null, digest: before }
+      }
     }
     await this.#save(known)
     return read
@@ -96,14 +103,14 @@ export class Transcripts {
   async #load(): Promise<Saved> {
     try {
       const saved = JSON.parse(await readFile(this.#record, 'utf8'))
-      return saved?.version === 1 ? saved.sessions : {}
+      return saved?.version === 2 ? saved.sessions : {}
     } catch {
       return {}
     }
   }
 
   async #save(sessions: Saved): Promise<void> {
-    const text = JSON.stringify({ version: 1, sessions })
+    const text = JSON.stringify({ version: 2, sessions })
     if (text === this.#saved) return
     await mkdir(dirname(this.#record), { recursive: true })
     await writeFile(`${this.#record}.new`, text, { mode: 0o600 })

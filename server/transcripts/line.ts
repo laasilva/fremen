@@ -22,13 +22,23 @@ type Block = {
   tool_use_id?: string
   input?: Record<string, unknown>
   content?: unknown
+  is_error?: unknown
+}
+type Origin = {
+  kind?: string
+  name?: string
+  msg_id?: string
+  body?: string
+  handback?: unknown
+  senderTaskId?: unknown
 }
 type Line = {
   type?: string
   timestamp?: string
   isSidechain?: boolean
   message?: { content?: unknown }
-  origin?: { kind?: string; name?: string; msg_id?: string; body?: string }
+  origin?: Origin
+  attachment?: { type?: string; origin?: Origin }
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : null)
@@ -39,8 +49,8 @@ const blocksOf = (line: Line): Block[] =>
 const OTHER = Buffer.from('{"type":"')
 export function isTurn(line: Buffer): boolean {
   if (!line.subarray(0, OTHER.length).equals(OTHER)) return true
-  const type = line.subarray(OTHER.length, OTHER.length + 10).toString('latin1')
-  return type.startsWith('user"') || type.startsWith('assistant"')
+  const type = line.subarray(OTHER.length, OTHER.length + 11).toString('latin1')
+  return ['user"', 'assistant"', 'attachment"'].some((t) => type.startsWith(t))
 }
 
 function parse(line: Buffer): Line | null {
@@ -52,11 +62,22 @@ function parse(line: Buffer): Line | null {
   }
 }
 
+/**
+ * Who sent the message a line holds, when another agent did. One that arrives while the agent works is
+ * an attachment. A helper's report comes the same way, and is the model's own text, so it is none.
+ */
+function peerOf(line: Line): Origin | null {
+  const queued = line.type === 'attachment' && line.attachment?.type === 'queued_command'
+  const origin = line.type === 'user' ? line.origin : queued ? line.attachment?.origin : undefined
+  if (origin?.kind !== 'peer' || origin.handback || origin.senderTaskId) return null
+  return text(origin.body) === null ? null : origin
+}
+
 /** What a tool that sent a message answered: whether it went, and the id it was given. */
 function deliveryOf(block: Block): { ok: boolean; messageId: string | null } {
   const answer = JSON.stringify(block.content ?? '')
   return {
-    ok: !/\\*"success\\*":\s*false/.test(answer),
+    ok: block.is_error !== true && !/\\*"success\\*":\s*false/.test(answer),
     messageId: /(?:msg_id|message_id)\\*"?:\s*\\*"?([0-9a-f-]{36})/.exec(answer)?.[1] ?? null,
   }
 }
@@ -65,7 +86,12 @@ export function factsOf(raw: Buffer): Fact[] {
   const line = parse(raw)
   const at = line?.timestamp
   if (!line || !at || line.isSidechain) return []
-  if (line.type !== 'user' && line.type !== 'assistant') return []
+  const peer = peerOf(line)
+  const received: Fact[] = peer
+    ? [{ kind: 'received', from: text(peer.name) ?? '', messageId: text(peer.msg_id), at }]
+    : []
+  // A message that arrives isn't work.
+  if (line.type !== 'user' && line.type !== 'assistant') return received
   const facts: Fact[] = [{ kind: 'active', at }]
   for (const b of blocksOf(line)) {
     if (line.type === 'assistant' && b.type === 'tool_use' && b.id && b.name) {
@@ -79,21 +105,14 @@ export function factsOf(raw: Buffer): Fact[] {
       facts.push({ kind: 'delivery', id: b.tool_use_id, ...deliveryOf(b) })
     }
   }
-  if (line.type === 'user' && line.origin?.kind === 'peer')
-    facts.push({
-      kind: 'received',
-      from: text(line.origin.name) ?? '',
-      messageId: text(line.origin.msg_id),
-      at,
-    })
-  return facts
+  return [...facts, ...received]
 }
 
 /** The text of the message that a `sent` (by its call's id) or a `received` line holds. */
 export function messageText(raw: Buffer, sentCall: string | null): string | null {
   const line = parse(raw)
   if (!line) return null
-  if (sentCall === null) return line.origin?.kind === 'peer' ? text(line.origin.body) : null
+  if (sentCall === null) return text(peerOf(line)?.body)
   const block = blocksOf(line).find((b) => b.id === sentCall && b.name === 'SendMessage')
   return text(block?.input?.message)
 }
