@@ -18,13 +18,9 @@ pull requests, with where each stands and when its checks ran. See the issues fo
 
 ## Run it
 
-<<<<<<< HEAD
-You need Node 22.18 or later, and the `claude` and `gh` commands on your `PATH`, with `gh` signed in.
-=======
 ```bash
 ./fremen.sh
 ```
->>>>>>> origin/main
 
 It finds Node 22.18 or later, installs the packages, creates `fremen.config.json` from the example
 when there is none, builds the page, starts the hub and opens the page in your browser. Ctrl+C stops
