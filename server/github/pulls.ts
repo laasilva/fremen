@@ -20,7 +20,7 @@ export function agentOf(text: string): string | null {
   return /^Agent: (\S.*)$/.exec(lines(text)[0] ?? '')?.[1] ?? null
 }
 
-const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.$/
+const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.?$/
 
 /**
  * The reader's word: `Agent: <name>`, then the `Read:` line, which can name the commit that was read
