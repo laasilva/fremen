@@ -8,8 +8,8 @@ It reads what Claude Code and GitHub already record. It runs on your machine, li
 machine, and sends nothing anywhere.
 
 **Status:** it shows the open sessions as a tree on a canvas you can pan and zoom: the planner, the
-projects and their agents, each busy, idle or closed, and for how long. It doesn't read GitHub yet.
-See the issues for the first version.
+projects and their agents, each busy, idle or closed, and for how long. From each agent hang its open
+pull requests, with where each stands and when its checks ran. See the issues for the first version.
 
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
@@ -18,7 +18,7 @@ See the issues for the first version.
 
 ## Run it
 
-You need Node 22.18 or later, and the `claude` command on your `PATH`.
+You need Node 22.18 or later, and the `claude` and `gh` commands on your `PATH`, with `gh` signed in.
 
 1. Install the packages, once: `npm install`
 2. Copy `fremen.config.example.json` to `fremen.config.json` and change its values. Git ignores your
