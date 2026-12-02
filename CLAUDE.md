@@ -37,7 +37,8 @@ built without hooks and says nothing it can't know.
   export, no screenshot of real work. Test fixtures and design drawings use invented agents,
   invented repositories and invented pull requests.
 - **Nothing from a private repository:** no title, number, name or count.
-- No secret, token, key, email address or path from anyone's machine. The hub's own configuration
+- No secret, token, key, email address or path from anyone's machine, in a file or in a commit's
+  author line. The hub's own configuration
   file (`fremen.config.json`) is ignored by git and stays local.
 - Issues, comments and pull requests here are public too: write "the owner", and name agents only
   by the names in "Who builds it".
@@ -99,8 +100,11 @@ page. No database at first: memory, and a small local file of how far each trans
 - **A pull request is a draft until it has been read.** Hayt reads code, Alia reads a screen; each
   comments on the pull request, and it leaves draft only on the reader's word there. The owner
   merges; nobody merges their own or pushes to `main`.
-- **Every pull request description starts with a line `Agent: <name>`,** and a reader's comment
-  starts with `Read: can leave draft.` or `Read: changes asked.` The hub reads both, here and in
-  the repositories it watches.
+- **Every pull request description starts with a line `Agent: <name>`.** A reader's comment starts
+  with `Agent: <name>` and then, on its own line, `Read: can leave draft.` or
+  `Read: changes asked.` The hub reads these lines, here and in the repositories it watches.
+- **Commit with GitHub's no-reply address,** never a personal one: this repository is public, and a
+  commit publishes its author's and committer's addresses for good. Pass it for the commit
+  (`git -c user.email=<the no-reply address> commit ...`); don't change anyone's git settings.
 - One issue, one pull request, with `Closes #N`. A fix comes with a test that fails without it.
 - Say what you ran and what you only read.
