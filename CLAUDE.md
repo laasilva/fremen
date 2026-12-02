@@ -51,6 +51,9 @@ built without hooks and says nothing it can't know.
   never changes a setting.
 - **It shows only the workspace folders listed in its configuration.** A machine can hold other
   people's or another organisation's sessions; those don't appear.
+- **A session's name is shown only when the roster has it.** Claude Code can make a session's title
+  from the first thing typed into it, so a name the roster doesn't know may be prompt text. Such a
+  session shows as "Unnamed session", with its folder, and its recorded name never reaches the page.
 - **It says what is recorded, not what it probably means.** "Out of draft, a reader has commented"
   when that is what GitHub shows; never "ready" on a guess. Every figure from a source carries how
   fresh that source is.
