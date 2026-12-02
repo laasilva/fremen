@@ -81,6 +81,8 @@
 .fr-spent { display: flex; justify-content: space-between; margin-top: 1px; padding-top: 5px; border-top: 1px solid var(--line); font: 400 11px/14px var(--font-mono); color: var(--ink-3); }
 .fr-fold { position: absolute; width: var(--node-width); padding: 6px var(--space-3); display: flex; gap: 8px; align-items: center; border: 1px dashed var(--edge); color: var(--ink-3); font-size: 12px; line-height: 17px; z-index: 2; }
 .fr-fold.static { position: relative; }
+/* A selected fold, like a selected closed node: the frame in ink, and no brackets. */
+.fr-fold.selected { outline: 1px solid var(--ink); outline-offset: 8px; }
 
 /* Solid amber is the owner's and nobody else's. Always with its diamond. */
 .fr-you { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; background: var(--pend-fill); color: var(--pend-ink); outline: 1px solid var(--pend); outline-offset: -1px; font-weight: 600; white-space: nowrap; }
@@ -115,6 +117,8 @@
 .fr-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0 6px 10px; border-left: 2px solid var(--edge); }
 .fr-row.you { border-left-color: var(--pend); } .fr-row.bad { border-left-color: var(--bad); }
 .fr-row > div { flex: 1; min-width: 0; }
+/* The title of one thing opened in the panel. A sentence: never capitals, never the display face. */
+.fr-item-title { margin: 0; font: 600 15px/21px var(--font-text); }
 .fr-row-title { font-weight: 500; } .fr-row.you .fr-row-title { font-weight: 600; }
 .fr-row-facts { display: block; font: 400 11px/17px var(--font-mono); color: var(--ink-3); }
 .fr-row-trouble { display: block; font: 500 11px/17px var(--font-mono); color: var(--bad-text); }
