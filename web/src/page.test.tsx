@@ -484,6 +484,13 @@ it('names the lists of what needs you, and says in a sentence what makes a pull 
   expect(html).toContain('<p class="quiet">Out of draft, read, checks green or none, no conflicts.</p>')
 })
 
+it('is the owner\'s amber only when something waits, and keeps its words', () => {
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'T', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const bar = (needs: Need[]) => renderToStaticMarkup(<NeedsList needs={needs} now={later(60)} open={() => {}} />).match(/<summary.*?<\/summary>/)![0]
+  expect(bar([need])).toMatch(/class="fr-needs".*◆.*Needs you 1/)
+  expect(bar([])).toBe('<summary class="fr-key">Needs you 0</summary>')
+})
+
 it('says a demo is invented data', () => {
   expect(renderToStaticMarkup(<DemoStrip />)).toContain('Invented data')
 })
