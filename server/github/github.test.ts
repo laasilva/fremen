@@ -170,6 +170,8 @@ describe('an issue for the owner', () => {
   it('is a decision when it has a "Decide first" section, with its own recommendation lines', () => {
     const body = '## Decide first\n\n- How long?\n\nRecommendation: 30 days.\r\n\nA Recommendation: not one'
     expect(issue(body)).toMatchObject({ decides: true, recommendations: ['Recommendation: 30 days.'] })
+    const indented = '## Decide first\n\n- **How long?**\n  Recommendation: 30 days.\n'
+    expect(issue(indented).recommendations).toEqual(['Recommendation: 30 days.'])
     expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
   })
 
