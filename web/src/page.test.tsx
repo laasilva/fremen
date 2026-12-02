@@ -329,9 +329,17 @@ describe('everything pending, by kind', () => {
       expect(facts(open(1))).toContain("It is not for you: it doesn't have your label.")
     })
 
+    it('say first that it waits for the owner, and under "Held by" whether it is assigned', () => {
+      expect(facts(owner(1))).toContain('State Waits for you: a decision It has your label. Held by Nobody Not assigned on GitHub.')
+      expect(facts(owner(1, { decides: false }))).toContain('State Waits for you: only you can do It has your label.')
+      const blocked = { ...owner(1), issue: open(1, { assignees: ['x'], blockedBy }).issue }
+      expect(facts(blocked)).toContain('State Waits for you: a decision It has your label. One open issue blocks it. Held by Agent not named Assigned on GitHub.')
+    })
+
     it('leave nothing out of one that only the fresher list has', () => {
       const text = facts({ ...owner(1, { recommendations: ['Recommendation: 30 days.'] }), issue: null })
-      expect(text).toContain('State Not read yet')
+      expect(text).toContain('State Waits for you: a decision It has your label.')
+      expect(text).toContain('Held by Not read yet')
       expect(text).toContain('It says Recommendation: 30 days.')
     })
   })

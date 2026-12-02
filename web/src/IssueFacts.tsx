@@ -21,9 +21,15 @@ function heldBy(issue: OpenIssue, now: number): [who: string, from: string] {
   return ['Nobody', 'Not assigned on GitHub.']
 }
 
-function stateOf(issue: OpenIssue): [words: string, from: string] {
-  const open = issue.blockedBy.filter((b) => b.open).length
+/** The first that fits: it waits for the owner, or how far it is. What blocks it is said with either. */
+function stateOf({ owner, issue }: AnyIssue): [words: string, from: string] {
+  const open = issue?.blockedBy.filter((b) => b.open).length ?? 0
   const blocked = open > 0 && `${COUNT[open] ?? open} open ${open === 1 ? 'issue blocks' : 'issues block'} it.`
+  if (owner || !issue)
+    return [
+      `Waits for you: ${owner?.decides ? 'a decision' : 'only you can do'}`,
+      ['It has your label.', blocked].filter(Boolean).join(' '),
+    ]
   const taken =
     issue.assignees.length > 0
       ? 'Assigned on GitHub.'
@@ -62,7 +68,7 @@ const Fact = ({ name, children, from }: { name: string; children: ReactNode; fro
 export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number }) {
   const { owner, issue } = both
   const face = faceOf(both)
-  const state = issue && stateOf(issue)
+  const state = stateOf(both)
   const held = issue && heldBy(issue, now)
   const holdsUp = owner ? owner.holdsUp : (issue?.holdsUp ?? [])
   return (
@@ -70,11 +76,11 @@ export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number 
       <h3 className="fr-item-title">{face.title}</h3>
       <p className="fr-mono fr-dim">{shortName(face)} · an issue</p>
       <dl className="fr-facts">
-        {state && held ? (
+        <Fact name="State" from={state[1]}>
+          {state[0]}
+        </Fact>
+        {issue && held ? (
           <>
-            <Fact name="State" from={state[1]}>
-              {state[0]}
-            </Fact>
             <Fact name="Held by" from={held[1]}>
               {held[0]}
             </Fact>
@@ -92,7 +98,7 @@ export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number 
             </Fact>
           </>
         ) : (
-          <Fact name="State" from="Only what is for you is read this often. The rest comes with the next reading of the issues.">
+          <Fact name="Held by" from="Only what is for you is read this often. The rest comes with the next reading of the issues.">
             Not read yet
           </Fact>
         )}
