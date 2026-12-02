@@ -32,6 +32,7 @@ const config = (port: number) =>
       roster: [
         { name: 'Mara', role: 'Planner', plans: true },
         { name: 'Odile', role: 'Designer' },
+        { name: 'Noor', role: 'Designer' },
         { name: 'Tomas', role: 'Coder', project: 'Orchard' },
         { name: 'Ines', role: 'Coder', project: 'Orchard' },
         { name: 'Bram', role: 'Coder', project: 'Lantern' },
@@ -236,6 +237,7 @@ function transcripts(start: number): Record<string, string> {
       call('t1', 'Read', 70) +
       end('t1', 69) +
       says(2, 'Mara', 45, 'Scaling is up for a read.') +
+      says(7, 'Odile', 60, 'Thank you. I start with the print view.') +
       says(3, 'Ines', 30, 'Two are ready for you.\nThe first is the one that matters.') +
       call('t2', 'Bash', 2),
     'demo-ines':
@@ -244,7 +246,13 @@ function transcripts(start: number): Record<string, string> {
       says(5, 'Kei', 18, 'Is the share menu yours?', false) +
       call('i1', 'Edit', 15) +
       end('i1', 14),
-    'demo-odile': used('odile', 1) + call('o1', 'Read', 8) + end('o1', 8),
+    // One message from another day, which Tomas answers today, and one with nothing back.
+    'demo-odile':
+      used('odile', 1) +
+      says(6, 'Tomas', 26 * 60, 'The recipe page is drawn.\nThe print view is the last picture.') +
+      says(8, 'Mara', 12, 'Both drawings are up.') +
+      call('o1', 'Read', 8) +
+      end('o1', 8),
     'demo-bram': used('bram', 2) + call('b1', 'mcp__example-browser__read_console_messages', 4) + end('b1', 4),
   }
 }
