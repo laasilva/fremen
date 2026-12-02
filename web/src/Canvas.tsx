@@ -19,6 +19,7 @@ export function NodeText({ node, now }: { node: TreeNode; now: number }) {
     <>
       <strong>{node.name}</strong>
       {node.role && <span>{node.role}</span>}
+      {node.folder && <span className="folder">{node.folder}</span>}
       {node.status && (
         <span className={`status status-${node.status}`}>
           {WORD[node.status]}

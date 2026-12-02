@@ -7,6 +7,7 @@ import type { Recorded } from './registry.ts'
 export type OpenSession = {
   id: string
   name: string | null
+  folder: string
   status: string | null
   statusSince: number | null
   startedAt: number | null
@@ -41,13 +42,14 @@ export async function readSessions(folders: string[], readers: Readers): Promise
   const read = await Promise.all(
     shown.map(async (s): Promise<OpenSession[]> => {
       const file = await readers.recorded(s.pid)
-      if (file && (await readers.check(s.pid, file.processStart)) === 'other') return []
       // A file left by an earlier process with this id says nothing about this session.
       const own = file?.sessionId === s.sessionId ? file : null
+      if (own && (await readers.check(s.pid, own.processStart)) === 'other') return []
       return [
         {
           id: s.sessionId,
           name: s.name,
+          folder: s.cwd,
           status: s.status,
           statusSince: own?.statusSince ?? null,
           startedAt: s.startedAt,
