@@ -8,7 +8,7 @@ const TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
 }
 
 /** Reads the built page once. A request only looks a path up here, so it can't reach the disk. */

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { HubState, MergedPull, TreeNode } from '../../server/events.ts'
+import type { HubState, MergedPull, Spent, TreeNode } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
 import { allNodes, holderOf } from './holding.ts'
+import { Lamp } from './State.tsx'
+import { Mark, Out } from './Mark.tsx'
 import { NeedsList, SinceLine } from './Needs.tsx'
 import { Panel } from './Panel.tsx'
 import { everyone, figure } from './Spending.tsx'
@@ -31,15 +33,13 @@ export function App() {
   const place = needs.findIndex((n) => n.item === view.item)
   const following = place >= 0 ? needs[place + 1] : undefined
   return (
-    <main>
+    <main className="fr">
       {hub?.demo && <DemoStrip />}
-      <TopBar hub={hub} merged={merged} connected={connected} now={now}>
-        {spending && <p>Today, everyone: {figure(everyone(spending))}</p>}
+      <div className="fr-screen">
+      <TopBar hub={hub} merged={merged} connected={connected} now={now} spent={spending && everyone(spending)}>
         <NeedsList needs={needs} now={now} open={open} />
-        <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
       </TopBar>
-      <div className="below">
-        <div className="canvas">
+        <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
           {tree && (
             <Canvas
               tree={tree}
@@ -51,6 +51,10 @@ export function App() {
               select={(id) => steps.go({ node: id, item: null, inside: null })}
             />
           )}
+          <div className="notes">
+            <Problems hub={hub} now={now} />
+            <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
+          </div>
         </div>
         {node && (
           <Panel
@@ -92,35 +96,63 @@ export const DemoStrip = () => (
 
 type Props = { hub: HubState | null; merged: MergedPull[]; connected: boolean; now: number }
 
-/** The hub's own state: whether it answers, and how fresh each source is. */
-export function TopBar({ hub, merged, connected, now, children }: Props & { children?: ReactNode }) {
-  return (
-    <header>
-      <h1>Fremen</h1>
-      <p role="status">
-        {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
+const reading = (s: HubState['sources'][number], now: number) =>
+  `${s.name}, ${s.covers}: ${s.lastReadAt ? `read ${ago(s.lastReadAt, now)}` : 'not read yet'}`
+
+/** What went wrong stands over the canvas, where it can't be folded away. */
+const Problems = ({ hub, now }: Pick<Props, 'hub' | 'now'>) =>
+  hub?.sources
+    .filter((s) => s.problem)
+    .map((s) => (
+      <p key={s.id} className="fr-w-bad">
+        <Mark of="trouble" /> {reading(s, now)} <strong>{s.problem}</strong>
       </p>
-      {hub && (
-        <ul>
-          <li>Last update {ago(hub.sentAt, now)}</li>
-          {hub.sources.map((s) => (
-            <li key={s.id}>
-              {s.name}, {s.covers}: {s.lastReadAt ? `read ${ago(s.lastReadAt, now)}` : 'not read yet'}
-              {s.problem && <strong> {s.problem}</strong>}
+    ))
+
+type BarProps = Props & { children?: ReactNode; spent?: Spent | null }
+
+/** The hub's name, what waits for the owner, today's figures, and how fresh each source is. */
+export function TopBar({ hub, merged, connected, now, children, spent }: BarProps) {
+  return (
+    <header className="fr-bar">
+      <h1 className="fr-wordmark">Fremen</h1>
+      {children}
+      <details className="drop" name="bar">
+        <summary className="fr-key">Merged today: {merged.length}</summary>
+        <ul className="dropped fr-rows">
+          {merged.map((p) => (
+            <li key={p.url} className="fr-row">
+              <div>
+                <span className="fr-row-title">{p.title}</span>
+                <span className="fr-row-facts">
+                  {shortName(p)} · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
+                </span>
+              </div>
+              <Out url={p.url} title={p.title} />
             </li>
           ))}
         </ul>
-      )}
-      {children}
-      <details>
-        <summary>Merged today: {merged.length}</summary>
-        <ul>
-          {merged.map((p) => (
-            <li key={p.url}>
-              <a href={p.url} target="_blank" rel="noreferrer">
-                {shortName(p)} {p.title}
-              </a>{' '}
-              · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
+      </details>
+      <div className="fr-readout">
+        {spent && (
+          <span>
+            Today, everyone: <b>{figure(spent)}</b>
+          </span>
+        )}
+      </div>
+      <details className="drop end" name="bar">
+        <summary className="fresh">
+          {connected && <Lamp of="live" />}
+          <span role="status" className={connected ? undefined : 'fr-w-bad'}>
+            {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
+          </span>{' '}
+          {hub && <span className="fr-mono">Last update {ago(hub.sentAt, now)}</span>}
+        </summary>
+        <ul className="dropped">
+          {hub?.sources.map((s) => (
+            <li key={s.id}>
+              {reading(s, now)}
+              {s.problem && <strong className="fr-w-bad"> {s.problem}</strong>}
             </li>
           ))}
         </ul>

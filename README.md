@@ -85,8 +85,8 @@ things out of them: the names of the tools called, their times, and the messages
 other. It never shows or sends what you typed, what a tool was given or returned, or the model's own
 text.
 
-- A node names the tool running, or the last one, and has a strip of the day: now is the tall mark, and
-  the hours to come are dotted.
+- A node names the tool running, or the last one, and has a strip of the day: a lamp for each half hour,
+  a tall one at now, and the hours to come left open.
 - An idle agent's node says who it last wrote to, and "Nothing back since." when no later message from
   that agent is recorded.
 - The panel shows the last calls and the last message with each other agent. A message opens to the
@@ -134,5 +134,11 @@ or the project that holds it, and "Next thing for you" goes on to the next.
 An issue's own lines that start with `Recommendation:` show under it.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
+
+The look is the designer's: every colour, face and size is in `design/system/project/tokens.json`. The
+build writes `web/src/tokens.css` from it, and the parts come from `components/bundle.css` beside it.
+The page follows the computer's light or dark setting, and nothing moves when the computer is set to
+reduce motion. The three faces are in `web/fonts/`, unchanged, each with its Open Font License, and
+the hub serves them itself.
 
 `CLAUDE.md` is the guide for the agents who build it.

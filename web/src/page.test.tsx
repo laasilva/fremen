@@ -7,6 +7,7 @@ import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } 
 import { ago, clock } from './ago.ts'
 import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
+import { NeedsList } from './Needs.tsx'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
 import { figure, SpendingSection, today, total } from './Spending.tsx'
 
@@ -61,7 +62,7 @@ describe('the tree on the canvas', () => {
     renderToStaticMarkup(<NodeText node={n} needs={needs} now={later(240)} />)
 
   it('says a status and for how long', () => {
-    expect(text(node('Ada', { status: 'busy' }))).toContain('Busy for 4 min')
+    expect(text(node('Ada', { status: 'busy' }))).toContain('Working · 4 min')
     expect(text(node('Ada', { status: 'closed', since: null }))).toContain('Closed<')
   })
 
@@ -309,7 +310,7 @@ describe('activity', () => {
     expect(quietSince('busy', running, later(3600))).toBeNull()
     expect(quietSince('idle', ended, later(3600))).toBeNull()
     const begun = node('Ada', { status: 'busy', since: new Date(later(300)).toISOString() })
-    expect(renderToStaticMarkup(<NodeText node={begun} needs={0} activity={ended} now={later(720)} />)).toContain('Quiet for 12 min')
+    expect(renderToStaticMarkup(<NodeText node={begun} needs={0} activity={ended} now={later(720)} />)).toContain('Quiet · 12 min')
   })
 
   it('shows the first line of a message, and what failed, and never says unread or answered', () => {
@@ -320,6 +321,20 @@ describe('activity', () => {
     expect(html).toContain('Hello Grace')
     expect(html).toContain('Could not be delivered')
     expect(html).not.toMatch(/unread|answered/i)
+  })
+
+  it('never says "From" of a message that could not be delivered', () => {
+    const row = (out: boolean, failed: boolean) =>
+      renderToStaticMarkup(
+        <ActivitySection
+          activity={{ ...ended, exchanges: [{ ...ended.exchanges[0]!, out, failed }] }}
+          now={later(1800)}
+          talk={() => {}}
+        />,
+      ).replace(/<[^>]+>/g, '')
+    expect(row(false, true)).toContain('Grace wrote 30 min ago · Could not be delivered')
+    expect(row(false, false)).toContain('From Grace 30 min ago')
+    expect(row(true, true)).toContain('To Grace 30 min ago · Could not be delivered')
   })
 
   it('shows a conversation as text, whatever is in it', () => {
@@ -376,10 +391,11 @@ describe('activity', () => {
   it('marks now on the strip, and draws the hours to come apart from the idle ones', () => {
     const html = renderToStaticMarkup(<Strip parts={[108, 109, 120]} now={noon} />)
     expect(html).toContain('aria-label="Active today from 09:00 to 10:05, with 1 break of 15 minutes or more"')
-    expect(html).toMatch(/class="past" x="0" [^>]*width="144"/)
-    expect(html).toMatch(/class="now" x="144"/)
-    expect(html).toMatch(/class="to-come" x="144" [^>]*width="144"/)
-    expect([...html.matchAll(/class="active" x="(\d+)" [^>]*width="(\d+)"/g)].map((m) => [m[1], m[2]])).toEqual([['108', '2'], ['120', '1']])
+    const lamps = [...html.matchAll(/<i(?: class="(\w+)")?>/g)].map((m) => m[1])
+    expect(lamps).toHaveLength(48)
+    expect(lamps.indexOf('now')).toBe(24)
+    expect(lamps.slice(25).every((lamp) => lamp === 'later')).toBe(true)
+    expect(lamps.flatMap((lamp, i) => (lamp === 'on' ? [i] : []))).toEqual([18, 20])
   })
 
   it('stands in the panel after the pull requests, and before spending and sessions', () => {
@@ -394,7 +410,7 @@ describe('activity', () => {
     expect([...html.matchAll(/<h3>([^<]+)/g)].map((m) => m[1])).toEqual([
       'Open pull requests', 'Merged today', 'Activity', 'Messages with other agents', 'Spending', 'Sessions',
     ])
-    expect(html).toContain('Idle for 1 min')
+    expect(html).toContain('Idle · 1 min')
   })
 })
 
@@ -436,6 +452,13 @@ describe('spending', () => {
     expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
     expect(html(project, { pricesFrom: null })).toContain('has no prices')
   })
+})
+
+it('names the lists of what needs you, and says in a sentence what makes a pull request the owner\'s', () => {
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'Scale a recipe', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const html = renderToStaticMarkup(<NeedsList needs={[need]} now={later(60)} open={() => {}} />)
+  expect(html).toContain('<h3>Pull requests for you</h3>')
+  expect(html).toContain('<p class="quiet">Out of draft, read, checks green or none, no conflicts.</p>')
 })
 
 it('says a demo is invented data', () => {

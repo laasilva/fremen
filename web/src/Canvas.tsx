@@ -1,95 +1,111 @@
 import {
-  Controls,
+  Background,
+  BackgroundVariant,
   Handle,
-  Position,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewport,
+  useViewportStore,
+  type EdgeProps,
+  type MiniMapNodeProps,
   type NodeProps,
+  type OnNodesChange,
 } from '@xyflow/react'
-import '@xyflow/react/dist/style.css'
-import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type {
   Activities,
   Activity,
   Need,
   Spendings,
   Spent,
-  Status,
-  Summary,
   TreeNode,
 } from '../../server/events.ts'
 import { doing, quietSince, Strip, wrote } from './Activity.tsx'
-import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
-import { layout, NODE, type TreeFlowNode } from './layout.ts'
-import { Mark } from './Mark.tsx'
+import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode } from './layout.ts'
+import { still } from './light.ts'
+import { ForYou, Mark } from './Mark.tsx'
 import { figure, today } from './Spending.tsx'
+import { Lamp, State } from './State.tsx'
 import { useNow } from './useHub.ts'
 
-export const WORD: Record<Status, string> = {
-  busy: 'Busy',
-  idle: 'Idle',
-  open: 'Open',
-  closed: 'Closed',
-  unknown: 'Not read yet',
-}
+const TINT = { trouble: 'fr-w-bad', pending: 'fr-w-pend', merged: 'fr-w-ok' }
 
 export const Words = ({ parts }: { parts: Part[] }) =>
   parts.map((p, i) => (
-    <Fragment key={p.text}>
-      {i > 0 && ' · '}
-      {p.forYou ? <span className="for-you">◆ {p.text}</span> : p.text}
-    </Fragment>
+    <span key={p.text} className={p.mark && TINT[p.mark]}>
+      {p.forYou ? (
+        <ForYou text={p.text} />
+      ) : (
+        <>
+          {p.mark && <Mark of={p.mark} />}
+          {p.text}
+        </>
+      )}
+      {/* It ends its part, so a new line never starts with it. */}
+      {i < parts.length - 1 && <span className="fr-sep"> · </span>}
+    </span>
   ))
 
-/** The clock means it waits on somebody else. With something for the owner, the solid words lead. */
-function StateMark({ summary, needs }: { summary: Summary | null; needs: number }) {
-  if (!summary || summary.state === 'none') return null
-  if (summary.state === 'pending' && needs > 0) return null
-  return <Mark of={summary.state} />
-}
+/** How much a node shows. What isn't here is in the panel. */
+const SHOWS = { doing: true, strip: true, spent: true }
 
-/** Who and how, its sessions and what it is doing, what it holds in words, and a strip of its day. */
+/** Closed, with nothing open or merged today. It is one line. */
+const folded = (node: TreeNode) => node.status === 'closed' && node.summary?.state === 'none'
+
+/** Who and how, its sessions and what it is doing, a strip of its day, what it holds in words, and today's spending. */
 type TextProps = { node: TreeNode; needs: number; activity?: Activity; spent?: Spent | null; now: number }
 
 export function NodeText({ node, needs, activity, spent, now }: TextProps) {
-  const quiet = quietSince(node.status, activity, now)
-  const since = quiet ?? node.since
+  if (folded(node))
+    return (
+      <>
+        <Lamp of="closed" />
+        {[node.name, node.role, 'Closed'].filter(Boolean).join(' · ')}
+      </>
+    )
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
   const last = wrote(node.status, activity, now)
   const [before, tool, after] = doing(activity, now) ?? ['', '', '']
+  const line = [sessions, before].filter(Boolean).join(' · ')
+  const parts = partsOf(node, needs)
   return (
     <>
-      <div className="top">
-        <strong>{node.name}</strong>
-        {node.role && <span className="role">{node.role}</span>}
+      <div className="fr-node-top">
+        <strong className="fr-name">{node.name}</strong>
+        {node.role && <span className="fr-role">{node.role}</span>}
         {node.status && (
-          <span className={`status status-${quiet ? 'quiet' : node.status}`}>
-            {quiet ? 'Quiet' : WORD[node.status]}
-            {since && ` for ${duration(since, now)}`}
+          <span className="fr-state">
+            <State status={node.status} since={node.since} activity={activity} now={now} />
           </span>
         )}
       </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
-      {last && <span className="wrote">{[sessions, last].filter(Boolean).join(' · ')}</span>}
-      {!last && node.type === 'agent' && node.status !== 'closed' && (
-        <span className="doing">
-          <span>{[sessions, before].filter(Boolean).join(' · ')}</span>
+      {SHOWS.doing && last && <span>{[sessions, last].filter(Boolean).join(' · ')}</span>}
+      {SHOWS.doing && !last && node.type === 'agent' && node.status !== 'closed' && (line || tool) && (
+        <span className="fr-doing">
+          <span>{line}</span>
           <span className="tool">{tool}</span>
           <span>{after}</span>
         </span>
       )}
-      <span className="words">
-        <StateMark summary={node.summary} needs={needs} />
-        {node.summary?.state === 'none' ? (
-          <span className="none">No pull requests open or merged today</span>
-        ) : (
-          <Words parts={partsOf(node, needs)} />
-        )}
-      </span>
-      {activity && <Strip parts={activity.strip} now={now} />}
-      {spent && <span className="spent">Today {figure(spent)}</span>}
+      {SHOWS.strip && activity && <Strip parts={activity.strip} now={now} />}
+      {(node.summary?.state === 'none' || parts.length > 0) && (
+        <span className="fr-words">
+          {node.summary?.state === 'none' ? (
+            <span className="fr-dim">No pull requests open or merged today</span>
+          ) : (
+            <Words parts={parts} />
+          )}
+        </span>
+      )}
+      {SHOWS.spent && spent && (
+        <span className="fr-spent">
+          <span>Today</span> <span>{figure(spent)}</span>
+        </span>
+      )}
     </>
   )
 }
@@ -106,38 +122,113 @@ const Select = createContext<{
   select: () => {},
 })
 
+const STATUS = { trouble: 'bad', pending: 'pend', merged: 'ok', none: '' }
+
+/** The frame and the ground, from where its pull requests stand. A closed one is dashed. */
+export const nodeClass = (node: TreeNode, selected: boolean) =>
+  [
+    folded(node) ? 'fr-fold' : 'fr-node',
+    'static',
+    node.summary && STATUS[node.summary.state],
+    (node.type === 'project' || node.type === 'group') && 'fr-group',
+    node.status === 'closed' && !folded(node) && 'closed',
+    selected && 'selected',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
   const { selected, activity, spending, select } = useContext(Select)
   return (
-    <button
-      type="button"
-      className={`node node-${node.type} ${node.summary ? `sum-${node.summary.state}` : ''}`}
-      aria-pressed={selected === node.id}
-      onClick={() => select(node.id)}
-    >
-      <Handle id="top" type="target" position={Position.Top} isConnectable={false} />
-      <Handle id="side" type="target" position={Position.Left} isConnectable={false} />
-      <NodeText
-        node={node}
-        needs={needs}
-        activity={node.type === 'agent' ? activity[node.name] : undefined}
-        spent={spending && node.type !== 'session' ? today(node, spending) : null}
-        now={now}
-      />
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
-      <Handle
-        id="column"
-        type="source"
-        position={Position.Bottom}
-        style={{ left: 12 }}
-        isConnectable={false}
-      />
-    </button>
+    <>
+      <button
+        type="button"
+        className={nodeClass(node, selected === node.id)}
+        aria-pressed={selected === node.id}
+        onClick={() => select(node.id)}
+      >
+        <NodeText
+          node={node}
+          needs={needs}
+          activity={node.type === 'agent' ? activity[node.name] : undefined}
+          spent={spending && node.type !== 'session' ? today(node, spending) : null}
+          now={now}
+        />
+      </button>
+      {Object.entries(PORTS).map(([id, port]) => (
+        <Handle
+          key={id}
+          id={id}
+          type={id === 'out' || id === 'rail' ? 'source' : 'target'}
+          isConnectable={false}
+          {...port}
+        />
+      ))}
+    </>
+  )
+}
+
+/** In a turn and not quiet. Only then do the dashes run along an agent's trace. */
+export const isWorking = (node: TreeNode | undefined, activity: Activities, now: number) =>
+  node?.type === 'agent' && node.status === 'busy' && !quietSince('busy', activity[node.name], now)
+
+/** Who belongs to whom. */
+export function Trace({ data, targetHandleId, ...ends }: EdgeProps<TraceEdge>) {
+  const now = useNow()
+  const { activity } = useContext(Select)
+  const { path, pad } = traceOf(targetHandleId, ends)
+  return (
+    <g className="fr-traces">
+      <path d={path} />
+      {isWorking(data?.to, activity, now) && <path className="fr-flow" d={path} />}
+      {pad && <rect className="fr-pad" x={pad[0] - 3} y={pad[1] - 3} width={6} height={6} />}
+    </g>
+  )
+}
+
+/** In the small map a node is a short bar, whatever its height. */
+const MapBar = ({ x, y, width, height, className }: MiniMapNodeProps) => (
+  <rect className={className} x={x} y={y} width={width} height={Math.min(height, 48)} />
+)
+
+const signed = (n: number) => `${n < 0 ? '-' : '+'}${String(Math.abs(Math.round(n))).padStart(4, '0')}`
+
+/** Where the view is: the real zoom, and how far the view has moved down and right on the canvas. */
+export const readout = (view: { x: number; y: number; zoom: number }, onScreen: number) =>
+  `ZM ${Math.round(view.zoom * 100)} · NS ${signed(-view.y / view.zoom)} · EW ${signed(-view.x / view.zoom)} · ${onScreen} on screen`
+
+const FIT = { maxZoom: 1, padding: 0.06 }
+
+function Coordinates({ nodes }: { nodes: TreeFlowNode[] }) {
+  const { zoomIn, zoomOut, fitView } = useReactFlow()
+  const view = useViewport()
+  const width = useViewportStore((s) => s.width)
+  const height = useViewportStore((s) => s.height)
+  const seen = nodes.filter(({ position, measured }) => {
+    const left = position.x * view.zoom + view.x
+    const top = position.y * view.zoom + view.y
+    const [w, h] = [NODE.width * view.zoom, (measured?.height ?? NODE.height) * view.zoom]
+    return left + w > 0 && left < width && top + h > 0 && top < height
+  })
+  return (
+    <div className="fr-coord">
+      <button type="button" className="fr-key square" aria-label="Zoom in" onClick={() => void zoomIn()}>
+        +
+      </button>
+      <button type="button" className="fr-key square" aria-label="Zoom out" onClick={() => void zoomOut()}>
+        −
+      </button>
+      <button type="button" className="fr-key" onClick={() => void fitView(FIT)}>
+        Fit
+      </button>
+      <span className="fr-label">{readout(view, seen.length)}</span>
+    </div>
   )
 }
 
 const nodeTypes = { tree: FlowNode }
+const edgeTypes = { trace: Trace }
 
 type Props = {
   tree: TreeNode
@@ -158,15 +249,31 @@ export const Canvas = (props: Props) => (
 )
 
 function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Props) {
-  const { nodes, edges } = useMemo(() => layout(tree, needs), [tree, needs])
-  const { setCenter, getZoom } = useReactFlow()
+  const [heights, setHeights] = useState<Map<string, number>>(new Map())
+  const measure = useCallback<OnNodesChange<TreeFlowNode>>((changes) => {
+    const seen = [...changes].flatMap((c): [string, number][] =>
+      c.type === 'dimensions' && c.dimensions ? [[c.id, c.dimensions.height]] : [],
+    )
+    if (seen.length > 0) setHeights((before) => new Map([...before, ...seen]))
+  }, [])
+  const { nodes, edges } = useMemo(() => layout(tree, needs, heights), [tree, needs, heights])
+  const { setCenter, getZoom, fitView } = useReactFlow()
+  // The first fit can only be right once every node has its height.
+  const ready = nodes.every((n) => n.measured)
+  const [fitted, setFitted] = useState(false)
   useEffect(() => {
-    const place = layout(tree, needs).nodes.find((n) => n.id === moveTo?.node)?.position
-    if (place)
-      void setCenter(place.x + NODE.width / 2, place.y + NODE.height / 2, {
-        zoom: getZoom(),
-        duration: 300,
-      })
+    if (!ready || fitted) return
+    setFitted(true)
+    void fitView(FIT)
+  }, [ready, fitted, fitView])
+  useEffect(() => {
+    const node = nodes.find((n) => n.id === moveTo?.node)
+    if (node)
+      void setCenter(
+        node.position.x + NODE.width / 2,
+        node.position.y + (node.measured?.height ?? NODE.height) / 2,
+        { zoom: getZoom(), duration: still() ? 0 : 300 },
+      )
     // Only a new target moves the canvas. A later reading of the tree must not.
   }, [moveTo])
   return (
@@ -174,18 +281,29 @@ function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Pro
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        onNodesChange={measure}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         nodesDraggable={false}
         nodesConnectable={false}
         nodesFocusable={false}
+        edgesFocusable={false}
         elementsSelectable={false}
         deleteKeyCode={null}
         minZoom={0.2}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
+        attributionPosition="bottom-center"
         aria-label="The planner, the projects and their agents"
       >
-        <Controls showInteractive={false} />
+        <Background variant={BackgroundVariant.Cross} gap={GRID} size={8} />
+        <Coordinates nodes={nodes} />
+        <MiniMap
+          className="map"
+          style={{ width: 132, height: 84 }}
+          ariaLabel="A small map of the tree"
+          nodeComponent={MapBar}
+          nodeClassName={(n) => STATUS[(n as TreeFlowNode).data.node.summary?.state ?? 'none']}
+          nodeBorderRadius={0}
+        />
       </ReactFlow>
     </Select>
   )
