@@ -1,4 +1,4 @@
-import type { Need, OpenPull, Summary, TreeNode } from '../../server/events.ts'
+import type { Need, Summary, TreeNode } from '../../server/events.ts'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -68,16 +68,6 @@ export function groupParts(node: TreeNode): Part[] {
 
 export const partsOf = (node: TreeNode, needs: number): Part[] =>
   node.summary ? summaryParts(node.summary, needs) : groupParts(node)
-
-const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
-
-/** For the owner first, in the order of the needs, then in trouble, then the rest as they came. */
-export function inPanelOrder(pulls: OpenPull[], needs: Need[]): OpenPull[] {
-  const place = new Map(needs.map((n, i) => [n.item, i]))
-  const at = (p: OpenPull) =>
-    place.get(itemOf('pull', p)) ?? needs.length + (inTrouble(p) ? 0 : 1)
-  return pulls.toSorted((a, b) => at(a) - at(b))
-}
 
 /** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
 export function shortFolder(path: string): string {

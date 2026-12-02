@@ -1,11 +1,14 @@
+import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Activity, Need, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
-import { DemoStrip, TopBar } from './App.tsx'
+import type { Activity, HubState, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
+import { DemoStrip, olderIssues, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } from './Activity.tsx'
 import { ago, clock } from './ago.ts'
-import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
+import { holderOf, needsIn, shortFolder, summaryParts } from './holding.ts'
+import { IssueFacts } from './IssueFacts.tsx'
+import type { AnyIssue } from './kinds.ts'
 import { layout } from './layout.ts'
 import { NeedsList } from './Needs.tsx'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
@@ -153,6 +156,13 @@ const pull: OpenPull = {
   closes: [],
 }
 
+type Held = ComponentProps<typeof Panel>['held']
+const holding = (change: Partial<Held>) => ({
+  held: { pulls: [], issues: [], merged: [], ...change },
+  roster: new Set(['Ada', 'Grace', 'Alan']),
+  issuesReadAt: null,
+})
+
 describe('the side panel', () => {
   const need = (number: number, rank: Need['rank'] = 2): Need => ({
     rank,
@@ -177,10 +187,9 @@ describe('the side panel', () => {
   it('lists an agent\'s pull requests with their links: for the owner, in trouble, then the rest', () => {
     const mixed = [pulls[0]!, { ...pulls[1]!, conflicts: true }, pulls[2]!]
     const needs = [need(9)]
-    expect(inPanelOrder(mixed, needs).map((p) => p.number)).toEqual([9, 8, 7])
     const agent = { ...grace, holds: { ...grace.holds, pulls: mixed } }
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} spending={null} node={agent} needs={needs} item={need(8).item} now={later(0)} inside={null} open={() => {}} back={() => {}} next={null} />,
+      <Panel {...holding({ pulls: mixed })} activity={undefined} spending={null} node={agent} needs={needs} item={need(8).item} now={later(0)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect([...html.matchAll(/href="(u\d)"/g)].map((m) => m[1])).toEqual(['u9', 'u8', 'u7'])
     expect(html).toContain('aria-current="true"')
@@ -206,10 +215,125 @@ describe('the side panel', () => {
     const session = { id: '1', status: 'busy' as const, since: at, startedAt: at, desktopId: null, folder: path }
     const strangers = node('Unnamed session', { type: 'session', holds: { ...grace.holds, pulls: [], sessions: [session] } })
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} spending={null} node={strangers} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
+      <Panel {...holding({})} activity={undefined} spending={null} node={strangers} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect(html).toContain(`title="${path}"`)
     expect(html).toContain(`Unnamed session · ${shown}<`)
+  })
+})
+
+describe('everything pending, by kind', () => {
+  const open = (number: number, change: Partial<OpenIssue> = {}): AnyIssue => ({
+    id: `issue:example-org/example-app#${number}`,
+    owner: null,
+    issue: {
+      repository: 'example-org/example-app', number, title: `Issue ${number}`, url: `i${number}`, openedAt: at, labels: [], milestone: null,
+      assignees: [], forOwner: null, holder: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
+    },
+  })
+  const owner = (number: number, change: Partial<OwnerIssue> = {}): AnyIssue => ({
+    ...open(number),
+    owner: { repository: 'example-org/example-app', number, title: `Issue ${number}`, url: `i${number}`, openedAt: at, decides: true, recommendations: [], holdsUp: [], ...change },
+  })
+  const blockedBy = [{ name: 'example-org/example-app#60', title: 'How long?', open: true, forOwner: true }]
+  const draw = (type: 'agent' | 'project', held: Partial<Held>, change: Partial<ComponentProps<typeof Panel>> = {}) =>
+    renderToStaticMarkup(
+      <Panel {...holding(held)} node={node('Grace', { type })} activity={undefined} spending={null} needs={[]} item={null} now={later(86_400)} inside={null} open={() => {}} back={() => {}} next={null} {...change} />,
+    ).replaceAll('&quot;', '"')
+  const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+  it('has each kind with its count and its line of words, and leaves out an empty one', () => {
+    const html = draw('project', { pulls: [pull], issues: [owner(1), open(2, { blockedBy }), open(3)] })
+    expect(html).toContain('<h3>Pull requests</h3><b>1 open</b>')
+    expect(html).toContain('<h3>Issues</h3><b>3 open</b>')
+    expect(plain(html)).toContain('◆ 1 for you · 1 blocked · 1 not started')
+    expect(draw('project', { pulls: [pull] })).not.toContain('Issues')
+    expect(draw('agent', { issues: [open(1)] })).not.toContain('<h3>Pull requests')
+  })
+
+  it('says whose each row is in a project, and not in an agent\'s own panel', () => {
+    const issues = [
+      open(1, { holder: { agent: 'Ada', claimedAt: at }, assignees: ['x'] }), open(2, { assignees: ['x'] }), open(3),
+      open(4, { closedBy: ['a/b#1'] }),
+    ]
+    const pulls = [pull, { ...pull, number: 8, url: 'u8', agent: null }, { ...pull, number: 9, url: 'u9', agent: 'Edsger' }]
+    const project = plain(draw('project', { issues, pulls }))
+    for (const words of [
+      'example-app#1 · Ada · 24 h ago', 'example-app#2 · Assigned, agent not named · ', 'example-app#3 · Not started · ', 'example-app#4 · In progress, agent not named · ',
+      'Grace · example-app#7 · ', 'No author named · example-app#8', 'Edsger, not in the roster · example-app#9',
+    ]) expect(project).toContain(words)
+    const agent = plain(draw('agent', { issues: issues.slice(0, 1), pulls: [pull] }))
+    expect(agent).toContain('example-app#1 · In progress · ')
+    expect(agent).not.toContain('Ada')
+    expect(agent).not.toContain('Grace · example-app')
+  })
+
+  it('has the owner\'s issues first, each with its kind, its recommendation and what it holds up', () => {
+    const html = draw('project', { issues: [open(1), owner(5, { recommendations: ['Recommendation: 30 days.'], holdsUp: ['example-org/example-app#61'] }), owner(6, { decides: false })] })
+    expect(html).not.toContain('Decisions and things only you can do')
+    expect([...html.matchAll(/data-opens="issue:[^"]+#(\d+)"/g)].map((m) => m[1])).toEqual(['5', '6', '1'])
+    expect(plain(html)).toContain('example-app#5 · A decision · 24 h ago Holds up example-app#61 · Recommendation: 30 days.')
+    expect(plain(html)).toContain('example-app#6 · Only you can do')
+  })
+
+  it('says what blocks an issue in plain ink, never as trouble', () => {
+    const html = draw('project', { issues: [open(2, { blockedBy, assignees: ['x'] })] })
+    expect(html).toContain('<span class="fr-row-note">Blocked by example-app#60</span>')
+    expect(html).not.toMatch(/fr-row bad|fr-row-trouble/)
+  })
+
+  it('has every row of a state that stands open, in both kinds, when a kind is split', () => {
+    const issues = [owner(1), open(2, { blockedBy }), open(3, { assignees: ['x'] }), open(4), open(5), open(6)]
+    const pulls = Array.from({ length: 6 }, (_, i) => ({ ...pull, number: 20 + i, url: `p${i}`, conflicts: i === 0 }))
+    const html = draw('project', { issues, pulls })
+    expect([...html.matchAll(/data-opens="issue:[^"]+#(\d+)"/g)].map((m) => m[1])).toEqual(['1', '2', '3'])
+    expect([...html.matchAll(/data-opens="pull:[^"]+#(\d+)"/g)]).toHaveLength(6)
+    expect([...html.matchAll(/<h4 class="fr-sub"><span>([^<]+)<\/span> <b>(\d+)/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['In trouble 1', 'Other open 5', 'For you 1', 'Blocked 1', 'In progress 1'])
+  })
+
+  it('reads at a glance with a hundred issues nobody started: one key that opens', () => {
+    const html = draw('project', { issues: Array.from({ length: 100 }, (_, i) => open(i + 1)) })
+    expect(html).toMatch(/<button type="button" class="fr-sub" aria-expanded="false">.*<span>Not started<\/span> <b>100<\/b><\/button>/)
+    expect(html).not.toContain('data-opens')
+  })
+
+  it('says how old the issues are only when they are older than the pull requests', () => {
+    const hub = (issues: string | null, github: string | null) =>
+      ({ sources: [{ id: 'github', lastReadAt: github }, { id: 'issues', lastReadAt: issues }] }) as HubState
+    const minutes = (n: number) => new Date(later(n * 60)).toISOString()
+    expect(olderIssues(hub(minutes(0), minutes(7)))).toBe(minutes(0))
+    expect(olderIssues(hub(minutes(7), minutes(7)))).toBeNull()
+    expect(olderIssues(hub(null, minutes(7)))).toBeNull()
+    expect(draw('project', { issues: [open(1)] }, { issuesReadAt: at })).toContain('Issues read 24 h ago')
+    expect(draw('project', { issues: [open(1)] })).not.toContain('Issues read')
+  })
+
+  describe('an issue\'s facts', () => {
+    const facts = (issue: AnyIssue) => plain(renderToStaticMarkup(<IssueFacts issue={issue} now={later(86_400)} />).replaceAll('&quot;', '"').replaceAll('&#x27;', "'"))
+
+    it.each([
+      [{ holder: { agent: 'Ada', pull: 'example-org/example-app#44' }, closedBy: ['example-org/example-app#44'] }, 'Held by Ada From pull request example-app#44, which closes it.'],
+      [{ holder: { agent: 'Ada', claimedAt: at } }, 'Held by Ada From a comment of 24 h ago: "Agent: Ada", then "Claimed."'],
+      [{ assignees: ['x'] }, 'Held by Agent not named Assigned on GitHub. No pull request closes it and no comment claims it.'],
+      [{ closedBy: ['example-org/example-app#44'] }, 'Held by Agent not named Pull request example-app#44 closes it and names no agent.'],
+      [{}, 'Held by Nobody Not assigned on GitHub.'],
+    ])('say who has it and how the hub knows: %#', (change, words) => expect(facts(open(1, change as Partial<OpenIssue>))).toContain(words))
+
+    it('say its state, what blocks it, and why it is or is not the owner\'s turn', () => {
+      const text = facts(open(61, { assignees: ['x'], blockedBy, labels: ['links'], milestone: { title: 'First release', number: 1, dueOn: null } }))
+      expect(text).toContain('State In progress, and blocked Assigned on GitHub. One open issue blocks it.')
+      expect(text).toContain('Blocked by example-app#60, open How long? · Waits for you')
+      expect(text).toContain('Holds up Nothing Milestone First release Labels links Opened 24 h ago')
+      expect(text).toContain('It is not for you. What blocks it is: example-app#60 waits for you.')
+      expect(facts(owner(1))).toContain('It is for you: it has your label and a "Decide first" section.')
+      expect(facts(open(1))).toContain("It is not for you: it doesn't have your label.")
+    })
+
+    it('leave nothing out of one that only the fresher list has', () => {
+      const text = facts({ ...owner(1, { recommendations: ['Recommendation: 30 days.'] }), issue: null })
+      expect(text).toContain('State Not read yet')
+      expect(text).toContain('It says Recommendation: 30 days.')
+    })
   })
 })
 
@@ -411,10 +535,10 @@ describe('activity', () => {
     agent.holds.sessions = [1, 2].map((n) => ({ id: `${n}`, folder: null, status: 'idle', since: null })) as never
     const spending: Spendings = { agents: { Ada: { week: Array.from({ length: 7 }, () => ({ input: 1, output: 1, cost: 1 })), context: 5 } }, pricesFrom: '2030-01-01', unpriced: [] }
     const html = renderToStaticMarkup(
-      <Panel node={agent} activity={ended} spending={spending} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
+      <Panel {...holding({ pulls: agent.holds.pulls, merged: agent.holds.merged })} node={agent} activity={ended} spending={spending} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect([...html.matchAll(/<h3>([^<]+)/g)].map((m) => m[1])).toEqual([
-      'Open pull requests', 'Merged today', 'Activity', 'Messages with other agents', 'Spending', 'Sessions',
+      'Pull requests', 'Merged today', 'Activity', 'Messages with other agents', 'Spending', 'Sessions',
     ])
     expect(html).toContain('Idle · 1 min')
   })

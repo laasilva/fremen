@@ -19,6 +19,7 @@ const DRAWN = {
     </>
   ),
   out: <path d="M6 3h7v7M13 3 4 12" />,
+  caret: <path d="M6 3.5 10.5 8 6 12.5" />,
 }
 
 /** Decoration for the words beside it, which say the same. */

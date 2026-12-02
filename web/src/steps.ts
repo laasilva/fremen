@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import type { TreeNode } from '../../server/events.ts'
-import { itemOf } from './holding.ts'
 
 /** What the page shows beside the canvas. */
 export type View = {
@@ -29,11 +27,9 @@ export function viewOf(state: unknown): View {
   return { node, item: text(kept?.item), inside }
 }
 
-/** Whether the pull request whose facts are open is no longer held, such as one that merged. */
-export function gone({ inside }: View, node: TreeNode | null): boolean {
-  if (inside?.what !== 'facts' || !node) return false
-  return !node.holds.pulls.some((p) => itemOf('pull', p) === inside.id)
-}
+/** Whether the thing whose facts are open is no longer there, such as a pull request that merged. */
+export const gone = ({ inside }: View, there: Set<string> | null): boolean =>
+  inside?.what === 'facts' && there !== null && !there.has(inside.id)
 
 type BrowserHistory = Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>
 

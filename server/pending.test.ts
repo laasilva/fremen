@@ -82,16 +82,26 @@ describe('what is pending on a node', () => {
     expect(nodes['project:Orchard']).toEqual({
       pulls: [`pull:${APP}#1`, `pull:${APP}#2`, `pull:${APP}#3`],
       issues: [`issue:${APP}#7`, `issue:${APP}#8`, `issue:${APP}#9`],
+      merged: [],
     })
-    expect(nodes['agent:Grace']).toEqual({ pulls: [`pull:${APP}#1`, `pull:${SITE}#4`], issues: [`issue:${APP}#7`] })
+    expect(nodes['agent:Grace']).toEqual({ pulls: [`pull:${APP}#1`, `pull:${SITE}#4`], issues: [`issue:${APP}#7`], merged: [] })
     // Not Edsger's project, but its own agents' work wherever that is.
-    expect(nodes.across).toEqual({ pulls: [`pull:${APP}#2`], issues: [`issue:${SITE}#5`] })
+    expect(nodes.across).toEqual({ pulls: [`pull:${APP}#2`], issues: [`issue:${SITE}#5`], merged: [] })
     expect(nodes['agent:Ada']).toBeUndefined()
     // Assigned with no name: the project's, and no agent's.
     expect(Object.entries(nodes).filter(([, n]) => n.issues.includes(`issue:${APP}#8`)).map(([id]) => id)).toEqual(['project:Orchard'])
     expect(issues.map((i) => [i.number, i.holder?.agent ?? null])).toEqual([
       [7, 'Grace'], [8, null], [9, null], [5, 'Edsger'],
     ])
+  })
+
+  it('has those merged today of a project, and an agent\'s own', async () => {
+    const hub = new Hub(config)
+    const done = { repository: APP, number: 9, title: '', url: '', agent: 'Edsger', mergedAt: at }
+    await hub.refreshPulls(async () => ({ open: [], merged: [done], issues: [], problem: null }))
+    const { nodes } = hub.pending()
+    for (const id of ['project:Orchard', 'agent:Edsger', 'across']) expect(nodes[id]?.merged, id).toEqual([`pull:${APP}#9`])
+    expect(nodes['agent:Grace']).toBeUndefined()
   })
 
   it('has a node to be on when a repository has nothing but plain issues', async () => {

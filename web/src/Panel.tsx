@@ -1,22 +1,25 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Activity, Need, OpenPull, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation, doing, wrote } from './Activity.tsx'
 import { ago } from './ago.ts'
-import { Words } from './Canvas.tsx'
 import { Heading } from './Heading.tsx'
-import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
-import { ForYou, Mark, Out } from './Mark.tsx'
+import { groupParts, itemOf, shortFolder } from './holding.ts'
+import { IssueFacts } from './IssueFacts.tsx'
+import { faceOf, type pendingOn } from './kinds.ts'
+import { Mark, Out } from './Mark.tsx'
+import { IssuesSection, PullsSection, type Rows } from './PendingKinds.tsx'
 import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
 import { State } from './State.tsx'
 import type { View } from './steps.ts'
 
 /** Its facts in lines: where it stands, its checks and age, and its trouble on a line of its own. */
-export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
+export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: number; whose?: string | null }) {
   const failed = pull.checks.state === 'failed'
   return (
     <>
       <span className="fr-row-facts">
+        {whose && `${whose} · `}
         {shortName(pull)} · {standing(pull)}
       </span>
       <span className="fr-row-facts">
@@ -62,25 +65,6 @@ export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
   )
 }
 
-function IssueText({ issue, now }: { issue: OwnerIssue; now: number }) {
-  return (
-    <div>
-      <span className="fr-row-title">{issue.title}</span>
-      <span className="fr-row-facts">
-        {shortName(issue)} · {issue.decides ? 'A decision' : 'Only you can do'} · {ago(issue.openedAt, now)}
-      </span>
-      {issue.holdsUp.length > 0 && (
-        <span className="fr-row-facts">
-          Holds up {issue.holdsUp.map((h) => h.split('/').at(-1)).join(', ')}
-        </span>
-      )}
-      {issue.recommendations.map((line) => (
-        <div key={line}>{line}</div>
-      ))}
-    </div>
-  )
-}
-
 const SessionText = ({ session, now }: { session: SessionInfo; now: number }) => (
   <>
     <span className="fr-state">
@@ -92,11 +76,21 @@ const SessionText = ({ session, now }: { session: SessionInfo; now: number }) =>
   </>
 )
 
-const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
+/** A group's agents and sessions. What else its node counts has its own heading below. */
+const headOf = (node: TreeNode) =>
+  groupParts({ ...node, holds: { sessions: [], pulls: [], merged: [], issues: [] } })
+    .map((p) => p.text)
+    .join(' · ')
 
 type Props = {
   node: TreeNode
+  /** Everything pending on it, and what of it merged today. */
+  held: ReturnType<typeof pendingOn>
   needs: Need[]
+  /** The agents of the roster, by name. */
+  roster: Set<string>
+  /** When the issues were read, if that is longer ago than the pull requests. */
+  issuesReadAt: string | null
   activity: Activity | undefined
   spending: Spendings | null
   /** The item to show, when "Needs you" opened the panel. */
@@ -111,8 +105,12 @@ type Props = {
 }
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
-export function Panel({ node, needs, activity, spending, item, now, inside, open, back, next }: Props) {
-  const { sessions, pulls, merged, issues } = node.holds
+export function Panel(props: Props) {
+  const { node, held, needs, roster, issuesReadAt, activity, spending, item, now, inside, open, back, next } = props
+  const { sessions } = node.holds
+  const { pulls, merged, issues } = held
+  /** The states opened in place, by node, so that each panel keeps its own. */
+  const [opened, setOpened] = useState<Set<string>>(new Set())
   const facts = inside?.what === 'facts' ? inside.id : null
   const talk = inside?.what === 'talk' ? inside.id : null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -145,6 +143,7 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
     heading.current?.focus()
   }, [node.id, item])
   const pull = pulls.find((p) => itemOf('pull', p) === facts)
+  const issue = issues.find((i) => i.id === facts)
   // Braces, because Chrome returns a promise here and React would call it as a clean-up.
   useEffect(() => {
     shown.current?.scrollIntoView({ block: 'center' })
@@ -165,6 +164,15 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
         <PullFacts pull={pull} now={now} />
       </aside>
     )
+  if (issue)
+    return (
+      <aside ref={panel} className="fr-panel" aria-label={faceOf(issue).title}>
+        <button type="button" className="fr-key" onClick={back}>
+          Back to {node.name}
+        </button>
+        <IssueFacts issue={issue} now={now} />
+      </aside>
+    )
   if (talk)
     return (
       <aside ref={panel} className="fr-panel" aria-label={`${node.name} and ${talk}`}>
@@ -182,12 +190,23 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
         />
       </aside>
     )
-  const waits = new Set(needs.map((n) => n.item))
-  const at = (id: string, trouble = false) => ({
-    ref: id === item ? shown : undefined,
-    'aria-current': id === item || undefined,
-    className: `fr-row${waits.has(id) ? ' you' : trouble ? ' bad' : ''}`,
-  })
+  const rows: Rows = {
+    now,
+    whose: node.type !== 'agent',
+    item,
+    shown,
+    open: (id) => {
+      leave(id)
+      open({ what: 'facts', id })
+    },
+    opened: new Set([...opened].flatMap((k) => (k.startsWith(`${node.id} `) ? k.slice(node.id.length + 1) : []))),
+    toggle: (key) =>
+      setOpened((before) => {
+        const next = new Set(before)
+        if (!next.delete(`${node.id} ${key}`)) next.add(`${node.id} ${key}`)
+        return next
+      }),
+  }
   const line =
     wrote(node.status, activity, now) ?? (node.status === 'closed' ? null : doing(activity, now)?.join('').concat('.'))
   return (
@@ -207,65 +226,17 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
         </p>
       )}
       {node.type === 'agent' && line && <p>{line}</p>}
-      <div className="fr-words">
-        {node.summary?.state === 'none' ? (
-          <span className="fr-dim">No pull requests open or merged today</span>
-        ) : (
-          <Words parts={partsOf(node, needsIn(node, needs))} />
-        )}
-      </div>
+      {node.type === 'agent' && pulls.length + merged.length === 0 && (
+        <p className="fr-dim">No pull requests open or merged today</p>
+      )}
+      {node.type !== 'agent' && node.children.length > 0 && <p>{headOf(node)}</p>}
       {next && (
         <button type="button" className="fr-key" onClick={next}>
           Next thing for you
         </button>
       )}
-      {issues.length > 0 && (
-        <section>
-          <Heading count={issues.length}>Decisions and things only you can do</Heading>
-          <ul className="fr-rows">
-            {issues.map((i) => (
-              <li key={i.url} {...at(itemOf('issue', i))}>
-                <IssueText issue={i} now={now} />
-                <Out url={i.url} title={i.title} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {pulls.length > 0 && (
-        <section>
-          <Heading count={pulls.length}>
-            {node.type === 'agent' ? 'Open pull requests' : `Pull requests ${noAuthor(node)}`}
-          </Heading>
-          <ul className="fr-rows">
-            {inPanelOrder(pulls, needs).map((p) => (
-              <li key={p.url} {...at(itemOf('pull', p), inTrouble(p))}>
-                <div>
-                  {waits.has(itemOf('pull', p)) && <ForYou text="for you" />}{' '}
-                  <button
-                    type="button"
-                    className="fr-row-title"
-                    data-opens={itemOf('pull', p)}
-                    onClick={() => {
-                      leave(itemOf('pull', p))
-                      open({ what: 'facts', id: itemOf('pull', p) })
-                    }}
-                  >
-                    {p.title}
-                  </button>
-                  <PullText pull={p} now={now} />
-                  {node.type !== 'agent' && (
-                    <span className="fr-row-facts">
-                      {p.agent ? `${p.agent}, not in the roster` : 'Author not named'}
-                    </span>
-                  )}
-                </div>
-                <Out url={p.url} title={p.title} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <PullsSection pulls={pulls} needs={needs} roster={roster} rows={rows} />
+      <IssuesSection issues={issues} rows={rows} readAt={issuesReadAt} />
       {merged.length > 0 && (
         <section>
           <Heading count={merged.length}>Merged today</Heading>
@@ -275,6 +246,7 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
                 <div>
                   <span className="fr-row-title">{p.title}</span>
                   <span className="fr-row-facts">
+                    {rows.whose && `${p.agent ?? 'No author named'} · `}
                     {shortName(p)} · {ago(p.mergedAt, now)}
                   </span>
                 </div>

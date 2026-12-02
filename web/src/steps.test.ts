@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { itemOf } from './holding.ts'
-import type { TreeNode } from '../../server/events.ts'
 import { CANVAS, gone, Steps, viewOf, type View } from './steps.ts'
 
 const panel = (node: string, item: string | null = null): View => ({ node, item, inside: null })
@@ -124,12 +122,11 @@ describe('the browser\'s back button and Escape', () => {
   })
 })
 
-it('knows when the pull request whose facts are open is no longer held', () => {
-  const ada = { holds: { pulls: [{ repository: 'example/app', number: 1 }] } } as unknown as TreeNode
-  const id = (n: number) => facts('Ada', itemOf('pull', { repository: 'example/app', number: n } as never))
-  expect(gone(id(1), ada)).toBe(false)
-  expect(gone(id(2), ada)).toBe(true)
-  expect([gone(talk('Ada', 'Grace'), ada), gone(panel('Ada'), ada), gone(id(2), null)]).toEqual([false, false, false])
+it('knows when what is open is no longer there, a pull request or an issue', () => {
+  const there = new Set(['pull:example/app#1', 'issue:example/app#2'])
+  expect([1, 3].map((n) => gone(facts('Ada', `pull:example/app#${n}`), there))).toEqual([false, true])
+  expect([2, 3].map((n) => gone(facts('Ada', `issue:example/app#${n}`), there))).toEqual([false, true])
+  expect([gone(talk('Ada', 'Grace'), there), gone(panel('Ada'), there), gone(facts('Ada', 'x'), null)]).toEqual([false, false, false])
 })
 
 it('reads a history entry it did not write as the canvas', () => {

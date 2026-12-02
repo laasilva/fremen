@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, Spent, TreeNode } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
-import { allNodes, holderOf } from './holding.ts'
+import { allNodes, holderOf, itemOf } from './holding.ts'
+import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
 import { NeedsList, SinceLine } from './Needs.tsx'
@@ -14,7 +15,7 @@ import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
-  const { hub, tree, merged, needs, activity, spending, connected } = useHub()
+  const { hub, tree, merged, needs, pending, activity, spending, connected } = useHub()
   const now = useNow()
   const [view, steps] = useSteps()
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
@@ -25,8 +26,10 @@ export function App() {
     setMoveTo({ node: holder.id })
   }
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
+  const held = tree && node && pendingOn(node, tree, pending ?? { issues: [], nodes: {} }, merged)
   // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
-  const stale = gone(view, node)
+  const there = pending && held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
+  const stale = gone(view, there)
   useEffect(() => {
     if (stale) steps.back()
   }, [stale, steps])
@@ -56,9 +59,12 @@ export function App() {
             <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
           </div>
         </div>
-        {node && (
+        {tree && node && held && (
           <Panel
             node={node}
+            held={held}
+            roster={rosterOf(tree)}
+            issuesReadAt={olderIssues(hub)}
             needs={needs}
             activity={node.type === 'agent' ? activity[node.name] : undefined}
             spending={spending}
@@ -73,6 +79,16 @@ export function App() {
       </div>
     </main>
   )
+}
+
+const rosterOf = (tree: TreeNode) =>
+  new Set(allNodes(tree).flatMap((n) => (n.type === 'agent' ? n.name : [])))
+
+/** The issues are read less often. Their age is said when it is more than the pull requests' beside them. */
+export function olderIssues(hub: HubState | null): string | null {
+  const at = (id: string) => hub?.sources.find((s) => s.id === id)?.lastReadAt ?? null
+  const [issues, pulls] = [at('issues'), at('github')]
+  return issues && pulls && Date.parse(pulls) - Date.parse(issues) > 60_000 ? issues : null
 }
 
 /** Compares with what this browser saw before this page opened, once GitHub has been read whole. */

@@ -200,7 +200,13 @@ export class Hub {
         this.#send('tree', tree)
       }
       // The holder of an issue comes from the pull requests too, so it is worked out after either.
-      const pending = pendingOf(tree, this.#pulls.open, this.#issues, this.#config.repositories)
+      const pending = pendingOf(
+        tree,
+        this.#pulls.open,
+        this.#issues,
+        this.#config.repositories,
+        this.#pulls.merged,
+      )
       if (JSON.stringify(pending) !== JSON.stringify(this.#pending)) {
         this.#pending = pending
         this.#send('pending', pending)
