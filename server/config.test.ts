@@ -1,0 +1,52 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { parseConfig } from './config.ts'
+
+const example = readFileSync(new URL('../fremen.config.example.json', import.meta.url), 'utf8')
+const changed = (change: object) => JSON.stringify({ ...JSON.parse(example), ...change })
+
+describe('the configuration', () => {
+  it('accepts the committed example, and reads ~ as the home folder', () => {
+    const config = parseConfig(example, '/home/ada')
+    expect(config.workspaceFolders).toEqual(['/home/ada/work/example'])
+    expect(config.roster.map((a) => [a.name, a.plans])).toEqual([
+      ['Ada', true],
+      ['Grace', false],
+    ])
+  })
+
+  it.each([
+    ['not JSON', '{', "isn't valid JSON"],
+    ['no port', changed({ port: undefined }), '"port"'],
+    ['no folder', changed({ workspaceFolders: [] }), '"workspaceFolders"'],
+    ['a relative folder', changed({ workspaceFolders: ['work'] }), 'must start with / or ~/'],
+    ['a repository without its owner', changed({ repositories: ['app'] }), 'owner/name'],
+    ['an agent without a role', changed({ roster: [{ name: 'Ada', project: 'X' }] }), '"role"'],
+    [
+      'two agents with one name',
+      changed({ roster: [1, 2].map(() => ({ name: 'Ada', role: 'Coder', project: 'X' })) }),
+      'same name',
+    ],
+  ])('says what is wrong: %s', (_, text, message) => {
+    expect(() => parseConfig(text)).toThrow(message)
+  })
+
+  it('missing, stops the hub with one sentence saying what to create', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'fremen-'))
+    try {
+      const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+      const run = spawnSync(process.execPath, [main], { cwd: empty, encoding: 'utf8' })
+      expect(run.status).toBe(1)
+      expect(run.stdout).toBe('')
+      expect(run.stderr.trim()).toBe(
+        'Fremen needs a configuration: create fremen.config.json in this folder by copying fremen.config.example.json and changing its values.',
+      )
+    } finally {
+      rmSync(empty, { recursive: true })
+    }
+  })
+})

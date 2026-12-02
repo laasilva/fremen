@@ -1,0 +1,23 @@
+/* Readable only. The look comes with the design issue. */
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+caption,
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 1rem 0.5rem 0;
+}
+tr {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
