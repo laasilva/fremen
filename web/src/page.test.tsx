@@ -438,6 +438,15 @@ describe('spending', () => {
     expect(html(node('Grace'))).toContain('Context now: 250k tokens')
   })
 
+  it('has no section when nothing was used in the week', () => {
+    const nothing = { ...spending, agents: { Alan: { week: Array.from({ length: 7 }, () => day(0, 0, 0)), context: null } } }
+    expect(html(node('Alan'), nothing)).toBe('')
+    expect(html(project, nothing)).toBe('')
+    // Nothing today, and something earlier in the week, is a section.
+    const earlier = { agents: { Alan: { week: [...quiet, day(1, 1, 1), day(0, 0, 0)], context: null } } }
+    expect(html(node('Alan'), earlier)).toContain('Spending')
+  })
+
   it('says every figure in money is an estimate, and from when its prices are', () => {
     for (const text of [html(project), html(node('Grace'))]) {
       expect(text.match(/\$/g)!.length).toBe(text.match(/est\. \$/g)!.length)

@@ -192,7 +192,8 @@ const MapBar = ({ x, y, width, height, className }: MiniMapNodeProps) => (
   <rect className={className} x={x} y={y} width={width} height={Math.min(height, 48)} />
 )
 
-const signed = (n: number) => `${n < 0 ? '-' : '+'}${String(Math.abs(Math.round(n))).padStart(4, '0')}`
+/** With a real minus sign, as wide as the plus. */
+const signed = (n: number) => `${Math.round(n) < 0 ? '−' : '+'}${String(Math.abs(Math.round(n))).padStart(4, '0')}`
 
 /** Where the view is: the real zoom, and how far the view has moved down and right on the canvas. */
 export const readout = (view: { x: number; y: number; zoom: number }, onScreen: number) =>

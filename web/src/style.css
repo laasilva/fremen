@@ -242,6 +242,10 @@ section {
   box-sizing: border-box;
   background: var(--glass);
 }
+.fr-fold.selected {
+  outline: 1px solid var(--ink);
+  outline-offset: var(--space-2);
+}
 .fr-role {
   min-width: 0;
   overflow: hidden;

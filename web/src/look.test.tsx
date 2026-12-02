@@ -240,6 +240,14 @@ describe('a node', () => {
     expect(renderToStaticMarkup(<NodeText node={closed} needs={0} now={0} />)).toContain('Ada · Coder · Closed')
   })
 
+  it('has the same frame when it is selected, folded or not', () => {
+    const frame = (css: string, selector: string) => css.match(new RegExp(`\\${selector}\\.selected \\{([^}]*)\\}`))?.[1]!.replace(/[\s;]+/g, ' ').trim()
+        .replace(/var\(--(space-\d)\)/g, (_, name) => tokens.spacing.tokens.find((t) => t.name === name)!.value)
+    expect(nodeClass(node({ status: 'closed', summary: summary('none') }), true)).toBe('fr-fold static selected')
+    expect(frame(own, '.fr-fold')).toBe(frame(parts, '.fr-node'))
+    expect(frame(own, '.fr-fold')).toContain('outline')
+  })
+
   it('stands under the one above it however high that is', () => {
     const [a, b] = [node({ id: 'a' }), node({ id: 'b' })]
     const tree = node({ id: 'p', children: [node({ id: 'g', type: 'project', children: [a, b] })] })
@@ -286,5 +294,5 @@ it('cuts every corner of a trace at 45 degrees, and marks where it meets the bar
 
 it('reads out the real zoom and how far the view has moved', () => {
   expect(readout({ x: 0, y: 0, zoom: 1 }, 9)).toBe('ZM 100 · NS +0000 · EW +0000 · 9 on screen')
-  expect(readout({ x: 120, y: -60, zoom: 0.5 }, 1)).toBe('ZM 50 · NS +0120 · EW -0240 · 1 on screen')
+  expect(readout({ x: 120, y: -60, zoom: 0.5 }, 1)).toBe('ZM 50 · NS +0120 · EW −0240 · 1 on screen')
 })
