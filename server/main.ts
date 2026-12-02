@@ -11,6 +11,7 @@ import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
 import { machine, type Sources } from './sources.ts'
 import { activities, conversation } from './transcripts/activity.ts'
+import { agentDetail } from './transcripts/detail.ts'
 import type { Digest } from './transcripts/digest.ts'
 import { Transcripts } from './transcripts/follow.ts'
 
@@ -32,15 +33,26 @@ try {
   const transcripts = new Transcripts(sources.transcripts, sources.record)
   const textOf = transcripts.text.bind(transcripts)
   let digests = new Map<string, Digest>()
+  const folders = config.workspaceFolders.flatMap(bothNames)
   const running = await start({
     port: config.port,
     hub,
     page,
     conversation: (a, b) => conversation(names, hub.sessions(), digests, textOf, a, b),
+    agent: (name) =>
+      agentDetail(name, {
+        names,
+        sessions: hub.sessions(),
+        digests,
+        folders,
+        owner: config.owner,
+        textOf,
+        wordsOf: transcripts.words.bind(transcripts),
+        now: new Date(),
+      }),
   })
   console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it)`)
 
-  const folders = config.workspaceFolders.flatMap(bothNames)
   const polls = [
     poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
     poll(

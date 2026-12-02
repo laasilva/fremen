@@ -164,6 +164,7 @@ describe('the built page', () => {
       repositories: [],
       githubEverySeconds: 120,
       prices: null,
+      owner: [],
       roster: [{ name: 'Ada', role: 'Planner', project: null, plans: true }],
     }), page: page() })
   }, 60_000)

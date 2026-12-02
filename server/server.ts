@@ -1,6 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { Said } from './events.ts'
+import type { AgentDetail, Said } from './events.ts'
 import type { PageFile } from './files.ts'
 import { refusal } from './guard.ts'
 import type { Hub } from './hub.ts'
@@ -25,6 +25,8 @@ type Options = {
   page: Map<string, PageFile>
   /** The messages between two agents of the roster. The one answer that holds message text. */
   conversation?: (a: string, b: string) => Promise<Said[]>
+  /** What an agent's panel shows of it, with the agent's own words. Null for a name not in the roster. */
+  agent?: (name: string) => Promise<AgentDetail | null>
   everyMs?: number
 }
 
@@ -33,6 +35,7 @@ export async function start({
   hub,
   page,
   conversation = async () => [],
+  agent = async () => null,
   everyMs = 5000,
 }: Options): Promise<Running> {
   const streams = new Set<ServerResponse>()
@@ -76,6 +79,20 @@ export async function start({
             .writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' })
             .end(JSON.stringify(said)),
         () => say(500, 'The conversation could not be read.'),
+      )
+      return
+    }
+
+    if (path === '/agent') {
+      const asked = new URL(request.url ?? '/', 'http://localhost').searchParams
+      agent(asked.get('name') ?? '').then(
+        (detail) =>
+          detail
+            ? response
+                .writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' })
+                .end(JSON.stringify(detail))
+            : say(404, 'Not found.'),
+        () => say(500, 'The agent could not be read.'),
       )
       return
     }

@@ -1,20 +1,18 @@
 import type { Activities, Activity, Said } from '../events.ts'
 import type { OpenSession } from '../sessions/read.ts'
 import { dayOf, type Digest, type MessageAt } from './digest.ts'
+import { oneLine } from './line.ts'
 
-type TextOf = (sessionId: string, message: MessageAt) => Promise<string | null>
+export type TextOf = (sessionId: string, message: MessageAt) => Promise<string | null>
 
 /** One message as an agent's session recorded it, with the other agent by the roster's name. */
 type Recorded = { session: string; owner: string; other: string | null; m: MessageAt }
 
 const FIRST_LINE = 160
-const firstLineOf = (text: string) => {
-  const line = text.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
-  return line.length > FIRST_LINE ? `${line.slice(0, FIRST_LINE)}…` : line
-}
+export const firstLineOf = (text: string) => oneLine(text, FIRST_LINE)
 
 /** Every message the followed sessions recorded, each with who it was to or from, when that is known. */
-function recorded(
+export function recorded(
   names: Set<string>,
   sessions: OpenSession[],
   digests: Map<string, Digest>,
@@ -64,11 +62,20 @@ function once(all: Recorded[]): Recorded[] {
   return all.filter((r) => r.m.call !== null || !r.m.messageId || !sent.has(r.m.messageId))
 }
 
-function between(all: Recorded[], a: string, b: string): (Recorded & { from: string })[] {
+export function between(all: Recorded[], a: string, b: string): (Recorded & { from: string })[] {
   return once(all.filter((r) => (r.owner === a && r.other === b) || (r.owner === b && r.other === a)))
     .map((r) => ({ ...r, from: r.m.call === null ? r.other! : r.owner }))
     .toSorted((x, y) => x.m.at.localeCompare(y.m.at))
 }
+
+/** Whether `to` sent `name` something after a time, by either end's record. */
+export const cameBack = (all: Recorded[], name: string, to: string, at: string): boolean =>
+  all.some(
+    (r) =>
+      r.m.ok &&
+      r.m.at > at &&
+      (r.m.call !== null ? r.owner === to && r.other === name : r.owner === name && r.other === to),
+  )
 
 /**
  * Who an agent last wrote to. For what came back either end's record counts, so one sent before and
@@ -82,13 +89,7 @@ function lastWrote(all: Recorded[], name: string): Activity['lastWrote'] {
     .at(-1)
   if (!sent?.to) return null
   const { to, at } = sent
-  const back = all.some(
-    (r) =>
-      r.m.ok &&
-      r.m.at > at &&
-      (r.m.call !== null ? r.owner === to && r.other === name : r.owner === name && r.other === to),
-  )
-  return { to, at, back }
+  return { to, at, back: cameBack(all, name, to, at) }
 }
 
 /** What the page may see of each agent of the roster. */

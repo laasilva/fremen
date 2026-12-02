@@ -235,6 +235,41 @@ export type Spendings = {
   unpriced: string[]
 }
 
+export type Turn = {
+  startedAt: string
+  /** Null while it runs. */
+  endedAt: string | null
+  /** How many tool calls it made, and the one or two tools it called most. */
+  count: number
+  mostly: string[]
+  /** The last hundred calls at most, newest first. `words` is the agent's own description of a command. */
+  calls: { id: string; name: string; at: string; end: string | null; words: string | null }[]
+}
+
+/** Why a message is worth knowing, by a rule the page says. */
+export type Reason = 'names the owner' | 'a decision waits' | 'not delivered' | 'nothing back'
+export type Known = { with: string; out: boolean; at: string; firstLine: string; reasons: Reason[] }
+
+/** What an agent's panel asks for when it opens. None of it goes to the canvas. */
+export type AgentDetail = {
+  /** The busiest first. `folder` is from the workspace folder down, or null outside every one. */
+  sessions: {
+    id: string
+    status: Status
+    since: string | null
+    startedAt: string | null
+    folder: string | null
+    branch: string | null
+    model: string | null
+    effort: string | null
+  }[]
+  /** The first line of its last reply that ended a turn: the agent's own words. */
+  reply: string | null
+  /** The busiest session's, the latest first. */
+  turns: Turn[]
+  known: Known[]
+}
+
 /** One message of a conversation the page opened. */
 export type Said = { from: string; at: string; text: string; failed: boolean }
 

@@ -15,6 +15,19 @@ export type MessageAt = {
 
 export type Call = { id: string; name: string; at: string; end: string | null }
 
+/** Where a line is, for the words that are read from it on demand and kept nowhere. */
+export type LineAt = { position: number; length: number }
+
+export type TurnAt = {
+  startedAt: string
+  endedAt: string | null
+  lastAt: string
+  /** How many tool calls it made, and of each tool. `calls` has the last of them. */
+  count: number
+  names: Record<string, number>
+  calls: (Call & LineAt)[]
+}
+
 /**
  * What has been read of one transcript: how far, and what it added up to. It holds tool names, and
  * each message's address or its sender's recorded name, but no message's text.
@@ -25,6 +38,12 @@ export type Digest = {
   last?: string | null
   calls: Call[]
   pending: Record<string, { name: string; at: string }>
+  /** The last two turns, the latest last. This and the two after are missing in an older record. */
+  turns?: TurnAt[]
+  /** The line of the last reply that ended a turn. */
+  reply?: (LineAt & { at: string }) | null
+  /** The folder is a full path, and stays in the record and on the server. */
+  place?: { cwd: string; branch: string | null; model: string | null; effort: string | null } | null
   /** When each call of the hour before the last one was made, by its id. */
   lastHour: Record<string, string>
   /** The five-minute parts of the day something happened in, counted from local midnight. */
@@ -40,6 +59,9 @@ export type Digest = {
 export const emptyDigest = (): Digest => ({
   offset: 0,
   last: null,
+  turns: [],
+  reply: null,
+  place: null,
   calls: [],
   pending: {},
   lastHour: {},
@@ -51,6 +73,7 @@ export const emptyDigest = (): Digest => ({
 })
 
 const LAST_CALLS = 5
+const TURN_CALLS = 100
 const HOUR = 3_600_000
 const PART = 5 * 60_000
 
@@ -89,10 +112,42 @@ function addMessage(digest: Digest, m: MessageAt): void {
   if (!known) digest.messages.push(m)
 }
 
+/** Adds what a line says of its turn. A repeated older line is before the turn's start, and adds nothing. */
+function addToTurn(digest: Digest, f: Fact, line: LineAt): void {
+  const turns = (digest.turns ??= [])
+  const turn = turns.at(-1)
+  if (f.kind === 'turn' && f.at > (turn?.startedAt ?? '')) {
+    // One that was cut off has no end of its own.
+    if (turn) turn.endedAt ??= turn.lastAt
+    turns.push({ startedAt: f.at, endedAt: null, lastAt: f.at, count: 0, names: {}, calls: [] })
+    digest.turns = turns.slice(-2)
+  }
+  if (f.kind === 'end') {
+    const call = turns.flatMap((t) => t.calls).find((c) => c.id === f.id && !c.end)
+    if (call) call.end = f.at
+  }
+  if (!turn || !('at' in f) || f.at < turn.startedAt) return
+  if (f.kind === 'active' && f.at > turn.lastAt) turn.lastAt = f.at
+  if (f.kind === 'ended') turn.endedAt = f.at
+  if (f.kind === 'call' && !turn.calls.some((c) => c.id === f.id)) {
+    turn.endedAt = null
+    turn.count++
+    turn.names[f.name] = (turn.names[f.name] ?? 0) + 1
+    turn.calls = [...turn.calls, { id: f.id, name: f.name, at: f.at, end: null, ...line }].slice(-TURN_CALLS)
+  }
+}
+
 /** Adds one line's facts. `position` and `length` say where the line is, for its messages. */
 export function add(digest: Digest, facts: Fact[], position: number, length: number): void {
   for (const f of facts) {
-    if ('at' in f && f.at > (digest.last ?? '')) digest.last = f.at
+    const newest = 'at' in f && f.at >= (digest.last ?? '')
+    if (newest) digest.last = f.at
+    addToTurn(digest, f, { position, length })
+    if (newest && f.kind === 'reply') digest.reply = { at: f.at, position, length }
+    if (newest && f.kind === 'place')
+      digest.place = { model: null, effort: null, ...digest.place, cwd: f.cwd, branch: f.branch }
+    if (newest && f.kind === 'model' && digest.place)
+      digest.place = { ...digest.place, model: f.model, effort: f.effort }
     if (f.kind === 'active') mark(digest, f.at, f.at)
     if (f.kind === 'call') {
       digest.pending[f.id] = { name: f.name, at: f.at }

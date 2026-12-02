@@ -22,6 +22,8 @@ export type Config = {
   repositories: Repository[]
   githubEverySeconds: number
   roster: Agent[]
+  /** The names that a message calls the owner by. */
+  owner: string[]
   prices: Prices | null
 }
 
@@ -111,7 +113,11 @@ export function parseConfig(text: string, home = homedir()): Config {
   if (roster.filter((a) => a.plans).length !== 1)
     fail('exactly one agent in "roster" must have "plans": true')
 
+  const owner = raw.owner === undefined ? ['the owner'] : list(raw, 'owner')
+  if (!owner.every(isText)) fail('every entry of "owner" must be a name')
+
   return {
+    owner,
     prices: pricesOf(raw.prices),
     port,
     workspaceFolders: folders.map((f) => folder(f, home)),

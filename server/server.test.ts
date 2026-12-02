@@ -94,6 +94,19 @@ describe('a conversation', () => {
   })
 })
 
+describe("what an agent's panel asks for", () => {
+  it('is answered to the page only, and is nothing for a name the roster does not have', async () => {
+    const detail = { sessions: [], reply: 'Both are up.', turns: [], known: [] }
+    await running.close()
+    running = await start({ port: 0, hub: new Hub(config), page, agent: async (name) => (name === 'Grace Hopper' ? detail : null) })
+    const path = '/agent?name=Grace%20Hopper'
+    expect(JSON.parse((await ask({ path })).body)).toEqual(detail)
+    expect((await ask({ path: '/agent?name=Stranger' })).status).toBe(404)
+    expect((await ask({ path, headers: { Origin: 'https://other.example' } })).status).toBe(403)
+    expect((await ask({ path, headers: { Host: 'rebound.example' } })).status).toBe(403)
+  })
+})
+
 describe('where it listens', () => {
   it('is 127.0.0.1 and nothing else', async () => {
     expect(running.server.address()).toMatchObject({ address: '127.0.0.1', family: 'IPv4' })
