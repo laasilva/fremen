@@ -105,7 +105,10 @@ page. No database at first: memory, and a small local file of how far each trans
   merges; nobody merges their own or pushes to `main`.
 - **Every pull request description starts with a line `Agent: <name>`.** A reader's comment starts
   with `Agent: <name>` and then, on its own line, `Read: can leave draft.` or
-  `Read: changes asked.` The hub reads these lines, here and in the repositories it watches.
+  `Read: changes asked.` The reader names the commit read when possible,
+  `Read: can leave draft at 398e8e4.`, so the hub can tell exactly whether the pull request changed
+  since; without a commit it compares dates. The hub reads these lines, here and in the
+  repositories it watches.
 - **Commit with GitHub's no-reply address,** never a personal one: this repository is public, and a
   commit publishes its author's and committer's addresses for good. Pass it for the commit
   (`git -c user.email=<the no-reply address> commit ...`); don't change anyone's git settings.
