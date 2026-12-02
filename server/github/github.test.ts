@@ -122,6 +122,27 @@ describe('whether it changed since it was read', () => {
   it('is false without a read', () => expect(one({}).changedSinceRead).toBe(false))
 })
 
+describe('with several readers', () => {
+  const read = (...nodes: object[]) => one({ isDraft: false, comments: { nodes } })
+  const says = (by: string, word: string, n: number) => comment(`Agent: ${by}\nRead: ${word}.`, n)
+
+  it('is held back while the latest line of any of them asks for changes, and says who', () => {
+    const held = read(says('Ada', 'changes asked', 2), says('Alan', 'can leave draft', 3))
+    expect(held.read).toMatchObject({ by: 'Ada', verdict: 'changes asked' })
+    expect(canMerge(held)).toBe(false)
+  })
+
+  it('is let go when that reader has said otherwise since', () => {
+    const free = read(
+      says('Ada', 'changes asked', 2),
+      says('Alan', 'can leave draft', 3),
+      says('Ada', 'can leave draft', 4),
+    )
+    expect(free.read).toMatchObject({ by: 'Ada', verdict: 'can leave draft', at: day(4) })
+    expect(canMerge(free)).toBe(true)
+  })
+})
+
 describe('an open pull request', () => {
   it('has the date of its last check, whatever kind of check it is', () => {
     const checks = (state: string) =>
@@ -180,7 +201,8 @@ describe('an open pull request', () => {
 
   it('says it conflicts only when GitHub says so', () => {
     expect(one({ mergeable: 'CONFLICTING' }).conflicts).toBe(true)
-    expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBe(false)
+    expect(one({ mergeable: 'MERGEABLE' }).conflicts).toBe(false)
+    expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBeNull()
   })
 })
 
@@ -216,6 +238,10 @@ describe('what a description says must merge first', () => {
   it.each([
     ['Needs #10 first.', [`${APP}#10`]],
     ['needs other-org/api#3 first, and needs #4 first', ['other-org/api#3', `${APP}#4`]],
+    ['Needs #38 and #40 first.', [`${APP}#38`, `${APP}#40`]],
+    ['Needs #62, other-org/api#63 and #64 first', [`${APP}#62`, 'other-org/api#63', `${APP}#64`]],
+    ['needs #1, #2, and\n#3 first', [`${APP}#1`, `${APP}#2`, `${APP}#3`]],
+    ['Needs #10 and a review first', []],
     ['Needs #10.', []],
     ['Part of #10', []],
   ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))

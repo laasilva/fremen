@@ -6,15 +6,16 @@ export const pullId = (p: Ref) => `pull:${nameOf(p)}`
 export const issueId = (i: Ref) => `issue:${nameOf(i)}`
 
 /**
- * It is the owner's turn to merge: out of draft, with a reader's `Read: can leave draft.` on what is there now, no failed
- * or pending check, and no conflict. A repository with no checks has none to wait for.
+ * It is the owner's turn to merge: out of draft, with `Read: can leave draft.` on what is there now
+ * and no reader still asking for changes, no failed or pending check, and GitHub saying there is no
+ * conflict. A repository with no checks has none to wait for.
  */
 export const canMerge = (p: OpenPull): boolean =>
   !p.draft &&
   p.read?.verdict === 'can leave draft' &&
   !p.changedSinceRead &&
   (p.checks.state === 'passed' || p.checks.state === 'none') &&
-  !p.conflicts
+  p.conflicts === false
 
 /** Oldest first, but never before one its description says must merge first. */
 function inOrder(pulls: OpenPull[], open: Set<string>): OpenPull[] {

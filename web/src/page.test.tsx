@@ -210,6 +210,8 @@ describe('a pull request', () => {
     expect(text({ checks: { state: 'failed', at, dated: 'check' }, conflicts: true })).toContain(
       'Checks failed 1 min ago · Conflicts',
     )
+    expect(text({ conflicts: null })).toContain('Conflicts not known yet')
+    expect(text({})).not.toContain('onflicts')
     expect(text({ checks: { state: 'none', at: null, dated: 'check' } })).toContain('No checks')
     expect(text({ checks: { state: 'pending', at, dated: 'check' } }, 31 * 86400)).toContain(
       'Checks pending for 31 days',

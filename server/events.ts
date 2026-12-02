@@ -36,7 +36,7 @@ export type OpenPull = {
   agent: string | null
   draft: boolean
   openedAt: string
-  /** The latest comment with a reader's `Read:` line, or null without one. */
+  /** The reader's word that counts, of the latest line of each reader, or null without one. */
   read: ReadLine | null
   /**
    * `at` is when the last check ended, or when the first one not yet finished was recorded. With no
@@ -47,7 +47,8 @@ export type OpenPull = {
     at: string | null
     dated: 'check' | 'commit'
   }
-  conflicts: boolean
+  /** Null while GitHub has not worked it out, often right after a merge. */
+  conflicts: boolean | null
   /**
    * The last commit is not the one that was read. GitHub no longer gives when a commit was pushed:
    * when the reader names no commit, one made before the read and pushed after it is missed.

@@ -56,7 +56,7 @@ export function groupWords({ children, holds }: TreeNode): string {
     .join(' · ')
 }
 
-const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts
+const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
 
 /** For the owner first, in the order of the needs, then in trouble, then the rest as they came. */
 export function inPanelOrder(pulls: OpenPull[], needs: Need[]): OpenPull[] {
