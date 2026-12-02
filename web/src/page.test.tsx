@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Activity, AgentDetail, HubState, Known, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Summary, TreeNode, Turn } from '../../server/events.ts'
 import { issueOfBranch, turnLine } from './AgentDetail.tsx'
-import { DemoStrip, olderIssues, TopBar } from './App.tsx'
+import { DemoStrip, olderIssues, projectOf, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } from './Activity.tsx'
 import { ago, clock } from './ago.ts'
@@ -164,6 +164,7 @@ const holding = (change: Partial<Held>) => ({
   issuesReadAt: null,
   detail: null,
   issues: [],
+  project: null,
 })
 
 describe('the side panel', () => {
@@ -409,6 +410,15 @@ describe('more about an agent', () => {
     expect(text).toMatch(/<li class="fr-call">.*?<q>Run the tests<\/q><\/li>/)
     // Never on the canvas, which is not given them.
     expect(renderToStaticMarkup(<NodeText node={node('Tomas', { status: 'busy' })} needs={0} activity={activity} now={noon} />)).not.toMatch(/Run the tests|expiry/)
+  })
+
+  it('has the role and the project under its name', () => {
+    const tomas = node('Tomas', { status: 'busy', role: 'Coder' })
+    const text = plain(html(detail(), { node: tomas, project: 'Orchard' }))
+    expect(text).toContain('Coder · Orchard')
+    const orchard = node('Orchard', { type: 'project', children: [tomas] })
+    expect(projectOf(node('Mara', { children: [orchard] }), tomas)).toBe('Orchard')
+    expect(projectOf(node('Mara', { children: [node('Across', { type: 'group', children: [tomas] })] }), tomas)).toBeNull()
   })
 
   it('says this turn in one line, or the last one, and a closed agent has no "Now"', () => {

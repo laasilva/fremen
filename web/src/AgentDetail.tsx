@@ -144,10 +144,12 @@ export function WorthKnowing({ known, rows, talk }: { known: Known[]; rows: Rows
               {r === 'nothing back' ? `Nothing back for ${duration(k.silentSince ?? k.at, now).replace(/ \d+ min$/, '')}` : TAG[r]}
             </span>
           ))}{' '}
-          <button type="button" className="fr-row-title" data-opens={opens} onClick={() => talk(k.with, opens)}>
-            With {k.with}
-          </button>
-          <span className="fr-mono fr-dim"> · {recent ? ago(k.at, now) : clock(k.at, now)}</span>
+          <span className="together">
+            <button type="button" className="fr-row-title" data-opens={opens} onClick={() => talk(k.with, opens)}>
+              With {k.with}
+            </button>
+            <span className="fr-mono fr-dim"> · {recent ? ago(k.at, now) : clock(k.at, now)}</span>
+          </span>
           <div className="fr-words">{k.firstLine}</div>
           {k.more > 0 && <span className="fr-row-facts">and {k.more} more in this conversation</span>}
         </div>

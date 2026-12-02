@@ -150,6 +150,7 @@ it('has every state the drawings show', async () => {
   expect(new Set([...Tomas.known, ...Odile.known].flatMap((k) => k.reasons))).toEqual(
     new Set(['not delivered', 'nothing back', 'a decision waits', 'waits for the owner']),
   )
+  expect(Tomas.known.some((k) => k.more > 0 && k.reasons.length > 1)).toBe(true)
   // The agents' own words are in their panels' answer, and not in what every page is sent.
   expect(Tomas.reply).toMatch(/^The expiry/)
   expect(raw).not.toMatch(/The expiry is stored|Run the tests/)

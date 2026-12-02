@@ -65,6 +65,7 @@ export function App() {
         {tree && node && held && (
           <Panel
             node={node}
+            project={projectOf(tree, node)}
             held={held}
             roster={rosterOf(tree)}
             issuesReadAt={olderIssues(hub)}
@@ -85,6 +86,10 @@ export function App() {
     </main>
   )
 }
+
+/** The project an agent is drawn under, or null for one across all of them. */
+export const projectOf = (tree: TreeNode, node: TreeNode): string | null =>
+  allNodes(tree).find((n) => n.type === 'project' && n.children.some((c) => c.id === node.id))?.name ?? null
 
 const rosterOf = (tree: TreeNode) =>
   new Set(allNodes(tree).flatMap((n) => (n.type === 'agent' ? n.name : [])))

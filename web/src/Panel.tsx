@@ -85,6 +85,8 @@ const headOf = (node: TreeNode) =>
 
 type Props = {
   node: TreeNode
+  /** The project it is under. */
+  project: string | null
   /** Everything pending on it, and what of it merged today. */
   held: ReturnType<typeof pendingOn>
   needs: Need[]
@@ -224,7 +226,7 @@ export function Panel(props: Props) {
       {node.type === 'agent' && node.status && (
         <p className="who">
           <State status={node.status} since={node.since} activity={activity} now={now} />
-          {node.role && <span className="fr-dim"> · {node.role}</span>}
+          <span className="fr-dim">{[node.role, props.project].map((w) => w && ` · ${w}`)}</span>
         </p>
       )}
       {detail && <About detail={detail} issues={props.issues} now={now} />}

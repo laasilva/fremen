@@ -335,6 +335,7 @@ function transcripts(start: number): Record<string, string> {
       says(1, 'Tomas', 50, 'Next for you: scaling a recipe.\nIt comes before the printing.') +
       answered(4, 'The order of work is up to date.'),
     'demo-tomas':
+      says(11, 'Bram', 5 * 60 + 20, 'Ask the owner which address a link has.') +
       says(9, 'Bram', 5 * 60 + 10, 'Can the reading list use the same link?') +
       asked(121, 'orchard-app', '61-share-links') +
       works('t', 52, 120, 70) +
