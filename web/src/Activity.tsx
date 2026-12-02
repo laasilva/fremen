@@ -19,12 +19,22 @@ export function quietSince(
   return now - Date.parse(at) > QUIET_AFTER ? at : null
 }
 
-/** One line on what an agent is doing: tool names and times, and nothing a tool was given. */
-export function doing(activity: Activity | undefined, now: number): string {
+/** A tool of an MCP server is recorded as `mcp__server__tool`. On a node its own name is enough. */
+const ownName = (tool: string) =>
+  tool.startsWith('mcp__') ? tool.slice(tool.lastIndexOf('__') + 2) || tool : tool
+
+/**
+ * What an agent is doing: a tool's name and time, and nothing a tool was given. The name is a part of
+ * its own, because it is the only one a node may cut.
+ */
+export function doing(
+  activity: Activity | undefined,
+  now: number,
+): [before: string, tool: string, after: string] | null {
   const running = activity?.calls.find((c) => c.end === null)
-  if (running) return `Running ${running.name} for ${duration(running.at, now)}`
+  if (running) return ['Running ', ownName(running.name), ` for ${duration(running.at, now)}`]
   const last = activity?.calls[0]
-  return last ? `Last tool: ${last.name}, ${ago(last.at, now)}` : ''
+  return last ? ['Last tool: ', ownName(last.name), `, ${ago(last.at, now)}`] : null
 }
 
 /** Today from midnight to midnight, in the five-minute parts something happened in. */
@@ -46,7 +56,9 @@ export function ActivitySection({ activity, now, talk }: Props) {
       <section>
         <h3>Activity</h3>
         <Strip parts={strip} />
-        <p>{lastHour} tool calls in the last hour</p>
+        <p>
+          {lastHour} {lastHour === 1 ? 'tool call' : 'tool calls'} in the last hour
+        </p>
         <ul>
           {calls.map((c) => (
             <li key={c.at + c.name}>
@@ -61,7 +73,7 @@ export function ActivitySection({ activity, now, talk }: Props) {
           <ul>
             {exchanges.map((e) => (
               <li key={e.with}>
-                <button type="button" onClick={() => talk(e.with)}>
+                <button type="button" data-opens={e.with} onClick={() => talk(e.with)}>
                   {e.out ? `To ${e.with}` : `From ${e.with}`}
                 </button>{' '}
                 {ago(e.at, now)} · {e.count} in all
@@ -70,7 +82,13 @@ export function ActivitySection({ activity, now, talk }: Props) {
               </li>
             ))}
           </ul>
-          {others > 0 && <p>{others} with sessions the roster doesn't know now, not shown.</p>}
+          {others > 0 && (
+            <p>
+              {others === 1
+                ? "1 message with a session the roster doesn't name isn't shown."
+                : `${others} messages with sessions the roster doesn't name aren't shown.`}
+            </p>
+          )}
         </section>
       )}
     </>

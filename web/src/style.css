@@ -122,6 +122,20 @@ header details ul {
   display: flex;
   gap: 0.5rem;
 }
+/* The tool's name is the only part that is cut. */
+.node .doing {
+  display: flex;
+  white-space: pre;
+}
+.node .doing > * {
+  flex: none;
+}
+.node .doing .tool {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .node .role {
   overflow: hidden;
   text-overflow: ellipsis;

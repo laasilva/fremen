@@ -56,6 +56,8 @@ type TextProps = { node: TreeNode; needs: number; activity?: Activity; spent?: S
 export function NodeText({ node, needs, activity, spent, now }: TextProps) {
   const quiet = quietSince(node.status, activity, now)
   const since = quiet ?? node.since
+  const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
+  const [before, tool, after] = doing(activity, now) ?? ['', '', '']
   return (
     <>
       <div className="top">
@@ -70,13 +72,10 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
       </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
       {node.type === 'agent' && node.status !== 'closed' && (
-        <span>
-          {[
-            node.holds.sessions.length > 1 && `${node.holds.sessions.length} sessions`,
-            doing(activity, now),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+        <span className="doing">
+          <span>{[sessions, before].filter(Boolean).join(' · ')}</span>
+          <span className="tool">{tool}</span>
+          <span>{after}</span>
         </span>
       )}
       <span className="words">
