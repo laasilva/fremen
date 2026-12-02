@@ -75,8 +75,8 @@ export type OpenIssue = {
   assignees: string[]
   /** It has the owner's label. `decides` and `recommendations` are as in `OwnerIssue`. */
   forOwner: { decides: boolean; recommendations: string[] } | null
-  /** The agent that has it, and what says so: an open pull request that closes it, or a claim. */
-  holder: { agent: string; pull: string } | { agent: string; claimedAt: string } | null
+  /** The name on the description's `Agent:` line, or null without one. Nothing else gives it an agent. */
+  agent: string | null
   /** The open pull requests that close it, as `owner/name#N`. */
   closedBy: string[]
   /** What it is blocked by. `forOwner` is known only of an open issue in a watched repository. */

@@ -122,16 +122,13 @@ agents.
 
 ### Which agent has an issue
 
-GitHub's assignee can't say it when the agents share one account, so the hub reads two things, in this
-order:
+An issue is an agent's only when its description starts with a line `Agent: <name>`, as a pull request's
+does. Nothing is inferred: without that line it is its project's, also when GitHub has it assigned, because
+the agents can share one account. An agent writes the line when it takes an issue, and takes it out when it
+hands the issue back.
 
-1. The open pull request that closes the issue, by that pull request's `Agent:` line.
-2. The newest comment on the issue that starts with `Agent: <name>` and has `Claimed.` on a line of its
-   own. `Released.` in the same form, from the agent who has it, gives it back.
-
-With neither, an assigned issue has no agent named, and the hub doesn't guess. This is proposed, not
-decided. Every open issue is asked for at every fifth look at GitHub, because each such question costs
-about four points of the hourly limit for a repository.
+Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
+points of the hourly limit for a repository.
 
 ### What needs you
 
