@@ -11,6 +11,12 @@ small local server and one page in the browser. Named Fremen by the owner on 202
 - **It lives here,** in a repository of its own, and is called Fremen.
 - **This PC first** (Linux under WSL, with the browser on Windows). It must stay possible to run it
   on macOS and on plain Linux later, so nothing is written that only works under WSL.
+- **The page is a canvas to move around, not a board of cards.** The owner looked at the first
+  design, a ranked queue with columns of cards, and said it should be more like a navigable canvas
+  with the orchestrator and its agents as a live tree (her reference is affectUI's "Agent Tree")
+  and less like an issue tracker's dashboard. So: the planner at the root, the projects and their
+  agents below, what each agent holds hanging from it, and the page panned and zoomed. What needs
+  the owner shows on the tree itself, on the node it belongs to, with a small bar of totals.
 - **Read-only at first.** It shows when something needs the owner, with links to the pull requests
   and issues; it sends no message and changes nothing.
 - **It never shows the text of a prompt.** The planning session and the coder add: nor what a tool
@@ -31,7 +37,8 @@ built without hooks and says nothing it can't know.
   export, no screenshot of real work. Test fixtures and design drawings use invented agents,
   invented repositories and invented pull requests.
 - **Nothing from a private repository:** no title, number, name or count.
-- No secret, token, key, email address or path from anyone's machine. The hub's own configuration
+- No secret, token, key, email address or path from anyone's machine, in a file or in a commit's
+  author line. The hub's own configuration
   file (`fremen.config.json`) is ignored by git and stays local.
 - Issues, comments and pull requests here are public too: write "the owner", and name agents only
   by the names in "Who builds it".
@@ -44,6 +51,9 @@ built without hooks and says nothing it can't know.
   never changes a setting.
 - **It shows only the workspace folders listed in its configuration.** A machine can hold other
   people's or another organisation's sessions; those don't appear.
+- **A session's name is shown only when the roster has it.** Claude Code can make a session's title
+  from the first thing typed into it, so a name the roster doesn't know may be prompt text. Such a
+  session shows as "Unnamed session", with its folder, and its recorded name never reaches the page.
 - **It says what is recorded, not what it probably means.** "Out of draft, a reader has commented"
   when that is what GitHub shows; never "ready" on a guess. Every figure from a source carries how
   fresh that source is.
@@ -93,8 +103,11 @@ page. No database at first: memory, and a small local file of how far each trans
 - **A pull request is a draft until it has been read.** Hayt reads code, Alia reads a screen; each
   comments on the pull request, and it leaves draft only on the reader's word there. The owner
   merges; nobody merges their own or pushes to `main`.
-- **Every pull request description starts with a line `Agent: <name>`,** and a reader's comment
-  starts with `Read: can leave draft.` or `Read: changes asked.` The hub reads both, here and in
-  the repositories it watches.
+- **Every pull request description starts with a line `Agent: <name>`.** A reader's comment starts
+  with `Agent: <name>` and then, on its own line, `Read: can leave draft.` or
+  `Read: changes asked.` The hub reads these lines, here and in the repositories it watches.
+- **Commit with GitHub's no-reply address,** never a personal one: this repository is public, and a
+  commit publishes its author's and committer's addresses for good. Pass it for the commit
+  (`git -c user.email=<the no-reply address> commit ...`); don't change anyone's git settings.
 - One issue, one pull request, with `Closes #N`. A fix comes with a test that fails without it.
 - Say what you ran and what you only read.
