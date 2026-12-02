@@ -245,7 +245,7 @@ function transcripts(start: number): Record<string, string> {
       call('i1', 'Edit', 15) +
       end('i1', 14),
     'demo-odile': used('odile', 1) + call('o1', 'Read', 8) + end('o1', 8),
-    'demo-bram': used('bram', 2) + call('b1', 'Edit', 4) + end('b1', 4),
+    'demo-bram': used('bram', 2) + call('b1', 'mcp__example-browser__read_console_messages', 4) + end('b1', 4),
   }
 }
 
