@@ -73,14 +73,17 @@ try {
       ),
     )
 
+  let stopping = false
   const stop = () => {
+    if (stopping) return
+    stopping = true
     for (const stopPolling of polls) stopPolling()
     void Promise.all([running.close(), transcripts.save().catch(() => {})])
       .then(end)
       .finally(() => process.exit(0))
   }
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  // A closed terminal sends SIGHUP, and the script that started it can send SIGTERM after that.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop)
 } catch (error) {
   await sources?.end()
   const code = (error as NodeJS.ErrnoException).code

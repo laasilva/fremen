@@ -4,7 +4,7 @@ import { get } from 'node:http'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { HubState, Need, ServerEvents, TreeNode } from './events.ts'
 
 let root: string
@@ -30,7 +30,7 @@ function program(built: boolean): string {
 }
 
 /** Runs the real program, until each kind of event has come and the sources have been read. */
-async function run(): Promise<{ events: Partial<ServerEvents>; raw: string; left: string[] }> {
+async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{ events: Partial<ServerEvents>; raw: string; left: string[] }> {
   const port = await freePort()
   const [bin, home, temp] = ['bin', 'home', 'temp'].map((n) => join(root, n)) as [string, string, string]
   for (const folder of [bin, join(home, '.claude', 'sessions'), join(home, '.claude', 'projects', 'p'), temp])
@@ -71,7 +71,7 @@ async function run(): Promise<{ events: Partial<ServerEvents>; raw: string; left
       })
     }
   } finally {
-    child.kill('SIGTERM')
+    for (const signal of signals) child.kill(signal)
     await closed
   }
   return { events, raw, left: readdirSync(temp) }
@@ -107,8 +107,18 @@ it('has every state the drawings show', async () => {
   expect(pulls.some((p) => p.agent === null)).toBe(true)
   const exchanges = Object.values(events.activity!).flatMap((a) => a.exchanges)
   expect(exchanges.some((e) => e.failed)).toBe(true)
+  // No model holds more than this.
+  const contexts = Object.values(events.spending!.agents).flatMap((a) => a.context ?? [])
+  expect(Math.max(...contexts)).toBeLessThan(200_000)
+  expect(Math.max(...contexts)).toBeGreaterThan(50_000)
   expect(Object.values(events.spending!.agents).some((a) => (a.week.at(-1)?.cost ?? 0) > 0)).toBe(true)
 }, 30_000)
+
+it('leaves nothing behind when its terminal is closed', async () => {
+  expect((await run(['SIGHUP'])).left).toEqual([])
+  // The script that started it passes the end on, so a second signal can come while it stops.
+  expect((await run(['SIGHUP', 'SIGTERM'])).left).toEqual([])
+}, 60_000)
 
 it('leaves nothing behind when it cannot start', async () => {
   const temp = join(root, 'temp')
@@ -118,6 +128,21 @@ it('leaves nothing behind when it cannot start', async () => {
   })
   expect(await new Promise((resolve) => child.on('close', resolve))).toBe(1)
   expect(readdirSync(temp)).toEqual([])
+})
+
+it('has pull requests merged today, even just after midnight', async () => {
+  const { demo } = await import('./demo.ts')
+  vi.useFakeTimers({ now: new Date(2030, 0, 2, 0, 0, 20), toFake: ['Date'] })
+  const sources = await demo(4748)
+  try {
+    const merged = (await sources.github([])).matchAll(/"mergedAt":"([^"]+)"/g)
+    const days = [...merged].map(([, at]) => new Date(at!).getDate())
+    expect(days.length).toBeGreaterThan(0)
+    expect(new Set(days)).toEqual(new Set([2]))
+  } finally {
+    vi.useRealTimers()
+    await sources.end()
+  }
 })
 
 it('now and then GitHub does not answer', async () => {

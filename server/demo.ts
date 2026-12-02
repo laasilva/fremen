@@ -97,7 +97,8 @@ function github(start: number): string {
       number,
       title,
       url: `https://github.com/${repository}/pull/${number}`,
-      mergedAt: ago(MINUTE),
+      // A minute ago, but never yesterday.
+      mergedAt: new Date(Math.max(start - MINUTE, new Date(start).setHours(0, 0, 0, 0))).toISOString(),
       body: `Agent: ${agent}`,
     }))
   const issue = (repository: string, number: number, title: string, body: string, blocks: number[]) => ({
@@ -206,22 +207,23 @@ function transcripts(start: number): Record<string, string> {
   const says = (id: number, to: string, minutes: number, message: string, success = true) =>
     call(`m${id}`, 'SendMessage', minutes, { to, message }) +
     end(`m${id}`, minutes, [{ type: 'text', text: JSON.stringify({ success, msg_id: uuid(id) }) }])
+  // A week of thirty answers a day, each small enough to fit a model's context.
   const used = (who: string, scale: number) =>
-    Array.from({ length: 7 }, (_, i) => 6 - i)
-      .map((d) =>
+    Array.from({ length: 7 * 30 }, (_, i) => ({ d: 6 - Math.floor(i / 30), i }))
+      .map(({ d, i }) =>
         line({
           type: 'assistant',
-          timestamp: new Date(start - d * DAY - MINUTE).toISOString(),
+          timestamp: new Date(start - d * DAY).toISOString(),
           message: {
-            id: `msg_${who}_${d}`,
+            id: `msg_${who}_${i}`,
             model: 'claude-opus-5-5',
             content: [],
             usage: {
-              input_tokens: 900,
-              cache_creation_input_tokens: 60_000 * scale,
-              cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 60_000 * scale },
-              cache_read_input_tokens: 1_000_000 * scale + 400_000 * ((d * 3) % 5),
-              output_tokens: 9_000 * scale,
+              input_tokens: 30,
+              cache_creation_input_tokens: 2_000 * scale,
+              cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 2_000 * scale },
+              cache_read_input_tokens: 33_000 * scale + 13_000 * ((d * 3) % 5),
+              output_tokens: 300 * scale,
             },
           },
         }),
