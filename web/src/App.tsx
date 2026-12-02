@@ -27,6 +27,7 @@ export function App() {
   const following = place >= 0 ? needs[place + 1] : undefined
   return (
     <main>
+      {hub?.demo && <DemoStrip />}
       <TopBar hub={hub} merged={merged} connected={connected} now={now}>
         {spending && <p>Today, everyone: {figure(everyone(spending))}</p>}
         <NeedsList needs={needs} now={now} open={open} />
@@ -74,6 +75,13 @@ function LastVisit({ hub, tree, merged, now }: Omit<Props, 'connected'> & { tree
   }, [whole, open])
   return whole && last ? <SinceLine since={since(last, open, merged)} now={now} /> : null
 }
+
+/** Always there in a demo, above everything, so a picture of it can't be taken for real work. */
+export const DemoStrip = () => (
+  <p className="demo" role="note">
+    Invented data. Every agent, pull request, message and figure on this page is made up.
+  </p>
+)
 
 type Props = { hub: HubState | null; merged: MergedPull[]; connected: boolean; now: number }
 

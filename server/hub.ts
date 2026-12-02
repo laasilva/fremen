@@ -24,6 +24,7 @@ export class Hub {
   readonly #sources: Source[]
   readonly #listeners = new Set<Listener>()
   readonly #now: () => Date
+  readonly #demo: boolean
   readonly #config: Config
   #tree: TreeNode
   #needs: Need[] = []
@@ -32,7 +33,8 @@ export class Hub {
   #sessions: OpenSession[] | null = null
   #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
 
-  constructor(config: Config, now: () => Date = () => new Date()) {
+  constructor(config: Config, demo = false, now: () => Date = () => new Date()) {
+    this.#demo = demo
     this.#now = now
     this.#config = config
     this.#tree = buildTree(config.roster, null)
@@ -73,6 +75,7 @@ export class Hub {
     return {
       startedAt: this.#startedAt,
       sentAt: this.#now().toISOString(),
+      demo: this.#demo,
       sources: this.#sources.map((s) => ({ ...s })),
     }
   }

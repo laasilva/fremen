@@ -1,0 +1,129 @@
+import { spawn } from 'node:child_process'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { get } from 'node:http'
+import { createServer, type AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import type { HubState, Need, ServerEvents, TreeNode } from './events.ts'
+
+let root: string
+beforeEach(() => void (root = mkdtempSync(join(tmpdir(), 'fremen-test-'))))
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const freePort = () =>
+  new Promise<number>((resolve) => {
+    const s = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = s.address() as AddressInfo
+      s.close(() => resolve(port))
+    })
+  })
+
+/** The server's code in a folder of its own, with or without a built page beside it. */
+function program(built: boolean): string {
+  cpSync(import.meta.dirname, join(root, 'server'), { recursive: true })
+  if (built) {
+    mkdirSync(join(root, 'web', 'dist'), { recursive: true })
+    writeFileSync(join(root, 'web', 'dist', 'index.html'), 'page')
+  }
+  return join(root, 'server', 'main.ts')
+}
+
+/** Runs the real program, until each kind of event has come and the sources have been read. */
+async function run(): Promise<{ events: Partial<ServerEvents>; raw: string; left: string[] }> {
+  const port = await freePort()
+  const [bin, home, temp] = ['bin', 'home', 'temp'].map((n) => join(root, n)) as [string, string, string]
+  for (const folder of [bin, join(home, '.claude', 'sessions'), join(home, '.claude', 'projects', 'p'), temp])
+    mkdirSync(folder, { recursive: true })
+  for (const command of ['claude', 'gh']) {
+    writeFileSync(join(bin, command), `#!/bin/sh\ntouch "${join(root, `${command}-was-called`)}"\n`)
+    chmodSync(join(bin, command), 0o755)
+  }
+  // What a real machine would have. None of it may be read.
+  writeFileSync(join(home, '.claude', 'sessions', '1.json'), '{"sessionId":"demo-tomas","hostSessionId":"SECRET"}')
+  writeFileSync(join(home, '.claude', 'projects', 'p', 'demo-tomas.jsonl'), 'SECRET\n')
+  writeFileSync(join(home, 'fremen.config.json'), 'SECRET')
+
+  const child = spawn(process.execPath, [program(true), `--demo=${port}`], {
+    cwd: home,
+    env: { HOME: home, PATH: `${bin}:${dirname(process.execPath)}`, TMPDIR: temp },
+  })
+  const closed = new Promise((resolve) => child.on('close', resolve))
+  let raw = ''
+  const events: Partial<ServerEvents> = {}
+  const ready = () =>
+    (events.hub?.sources.every((s) => s.lastReadAt !== null) && events.activity && Object.keys(events.activity).length > 0) ?? false
+  try {
+    for (let i = 0; i < 100 && !ready(); i++) {
+      await new Promise<void>((resolve) => {
+        const request = get({ host: '127.0.0.1', port, path: '/events' }, (res) => {
+          let text = ''
+          res.on('data', (d) => (text += d))
+          setTimeout(() => {
+            res.destroy()
+            raw = text
+            for (const [, event, data] of text.matchAll(/event: (\w+)\ndata: (.*)\n\n/g))
+              Object.assign(events, { [event!]: JSON.parse(data!) })
+            resolve()
+          }, 150)
+        })
+        request.on('error', () => setTimeout(resolve, 100))
+      })
+    }
+  } finally {
+    child.kill('SIGTERM')
+    await closed
+  }
+  return { events, raw, left: readdirSync(temp) }
+}
+
+const every = (n: TreeNode): TreeNode[] => [n, ...n.children.flatMap(every)]
+
+it('reads nothing of this machine and asks GitHub nothing', async () => {
+  const { events, raw, left } = await run()
+  expect((events.hub as HubState).demo).toBe(true)
+  expect(existsSync(join(root, 'claude-was-called'))).toBe(false)
+  expect(existsSync(join(root, 'gh-was-called'))).toBe(false)
+  expect(raw).not.toContain('SECRET')
+  expect(raw).not.toContain('somebody typed')
+  expect(left).toEqual([])
+}, 30_000)
+
+it('has every state the drawings show', async () => {
+  const { events } = await run()
+  const nodes = every(events.tree!)
+  const agents = nodes.filter((n) => n.type === 'agent')
+  expect(new Set(agents.map((a) => a.summary!.state))).toEqual(
+    new Set(['trouble', 'pending', 'merged', 'none']),
+  )
+  expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'idle', 'closed']))
+  expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
+  expect(nodes.map((n) => n.type)).toContain('session')
+  expect(new Set((events.needs as Need[]).map((n) => n.rank))).toEqual(new Set([1, 2, 3, 4]))
+  const pulls = nodes.flatMap((n) => n.holds.pulls)
+  expect(pulls.some((p) => p.changedSinceRead)).toBe(true)
+  expect(pulls.some((p) => p.conflicts === null)).toBe(true)
+  expect(pulls.some((p) => p.checks.state === 'pending')).toBe(true)
+  expect(pulls.some((p) => p.agent === null)).toBe(true)
+  const exchanges = Object.values(events.activity!).flatMap((a) => a.exchanges)
+  expect(exchanges.some((e) => e.failed)).toBe(true)
+  expect(Object.values(events.spending!.agents).some((a) => (a.week.at(-1)?.cost ?? 0) > 0)).toBe(true)
+}, 30_000)
+
+it('leaves nothing behind when it cannot start', async () => {
+  const temp = join(root, 'temp')
+  mkdirSync(temp)
+  const child = spawn(process.execPath, [program(false), `--demo=${await freePort()}`], {
+    env: { HOME: root, PATH: '', TMPDIR: temp },
+  })
+  expect(await new Promise((resolve) => child.on('close', resolve))).toBe(1)
+  expect(readdirSync(temp)).toEqual([])
+})
+
+it('now and then GitHub does not answer', async () => {
+  const { demo } = await import('./demo.ts')
+  const sources = await demo(4748)
+  const answers = await Promise.allSettled([1, 2, 3].map(() => sources.github([])))
+  expect(answers.map((a) => a.status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+  await sources.end()
+})

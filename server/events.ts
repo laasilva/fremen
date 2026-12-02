@@ -15,6 +15,8 @@ export type HubState = {
   startedAt: string
   /** When the server sent this state, so the page can tell a live stream from a stale one. */
   sentAt: string
+  /** Everything on the page is invented. */
+  demo: boolean
   sources: Source[]
 }
 

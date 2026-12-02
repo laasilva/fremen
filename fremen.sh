@@ -7,6 +7,9 @@ usage() {
 ./fremen.sh            install what is missing, build, start the hub and open its page
 ./fremen.sh --no-open  the same, without opening the page
 ./fremen.sh stop       stop the hub this script started
+./fremen.sh demo       the hub on invented data, reading nothing of yours
+./fremen.sh demo stop  stop the demo
+  --port=4748          with demo, another port
 END
 }
 
@@ -17,9 +20,13 @@ die() {
 
 open_page=yes
 action=start
+demo=no
+demo_port=4748
 for argument in "$@"; do
   case $argument in
     stop) action=stop ;;
+    demo) demo=yes ;;
+    --port=*) demo_port=${argument#--port=} ;;
     --no-open) open_page=no ;;
     -h | --help)
       usage
@@ -34,6 +41,12 @@ done
 
 cd "$(dirname "$0")" || exit 1
 record=local/hub.pid # ignored by git
+stop_with="./fremen.sh stop"
+if [ "$demo" = yes ]; then
+  case $demo_port in '' | *[!0-9]*) die "--port needs a number, as in --port=4748." ;; esac
+  record=local/demo.pid
+  stop_with="./fremen.sh demo stop"
+fi
 
 # When a process started. A process id is reused, so the id alone doesn't say which process it is.
 # Some versions of ps pad it with spaces.
@@ -67,7 +80,7 @@ fi
 
 # A hub this script started is known by its record, whatever port the configuration names now.
 if pid=$(own_hub); then
-  die "Fremen is already running at http://127.0.0.1:$(sed -n 3p "$record"), and ./fremen.sh stop stops it."
+  die "Fremen is already running at http://127.0.0.1:$(sed -n 3p "$record"), and $stop_with stops it."
 fi
 rm -f "$record"
 
@@ -131,15 +144,21 @@ case $npm in
   /mnt/[a-z]/*) die "The only npm this shell finds is the Windows one, which can't install Fremen's packages for this system: install npm for this system and run this again." ;;
 esac
 
-# 2. The configuration.
-if [ ! -f fremen.config.json ]; then
+# 2. The configuration. The demo has its own, so it leaves yours alone.
+if [ "$demo" = no ] && [ ! -f fremen.config.json ]; then
   cp fremen.config.example.json fremen.config.json || exit 1
   echo "Created fremen.config.json from the example, so the page opens now."
   echo "Change its workspaceFolders, repositories and roster to yours, then start Fremen again."
 fi
 
 # 3. The port. This comes before the install, so a second start changes nothing.
-port=$("$node" -p 'JSON.parse(require("fs").readFileSync("fremen.config.json", "utf8")).port' 2>/dev/null)
+if [ "$demo" = yes ]; then
+  port=$demo_port
+  elsewhere="choose another with --port="
+else
+  port=$("$node" -p 'JSON.parse(require("fs").readFileSync("fremen.config.json", "utf8")).port' 2>/dev/null)
+  elsewhere="choose another port in fremen.config.json"
+fi
 case $port in
   '' | *[!0-9]*) port="" ;; # the hub itself says what is wrong with its configuration
   *)
@@ -156,7 +175,7 @@ case $port in
         found=$(ss -ltnpH "sport = :$port" 2>/dev/null | sed -n 's/.*(("\([^"]*\)",pid=\([0-9]*\).*/process \2, \1/p' | head -n 1)
       fi
       [ -n "$found" ] && holder=$found
-      die "Port $port is taken by $holder: stop it yourself, or choose another port in fremen.config.json."
+      die "Port $port is taken by $holder: stop it yourself, or $elsewhere."
     fi
     ;;
 esac
@@ -173,7 +192,11 @@ fi
 # 5. Build, start, and open the page.
 npm run --silent build || die "The page could not be built: the reason is above."
 
-"$node" server/main.ts &
+if [ "$demo" = yes ]; then
+  "$node" server/main.ts --demo="$port" &
+else
+  "$node" server/main.ts &
+fi
 hub=$!
 mkdir -p local
 # Another start can have recorded its hub since this one looked, so the file is made only if new.
