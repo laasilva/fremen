@@ -8,8 +8,8 @@ It reads what Claude Code and GitHub already record. It runs on your machine, li
 machine, and sends nothing anywhere.
 
 **Status:** it shows the open sessions as a tree on a canvas you can pan and zoom: the planner, the
-projects and their agents, each busy, idle or closed, and for how long. It doesn't read GitHub yet.
-See the issues for the first version.
+projects and their agents, each busy, idle or closed, and for how long. From each agent hang its open
+pull requests, with where each stands and when its checks ran. See the issues for the first version.
 
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
@@ -33,7 +33,8 @@ On Windows, run it in a WSL terminal, with a Node installed in WSL. `which node`
 `/mnt/`: that one is the Windows Node, which can't run the hub from a WSL folder. The script looks in
 the usual places of nvm, fnm, Volta, asdf and `~/.local/node*`, and says which Node it used.
 
-The hub reads the sessions through the `claude` command, so that has to be on your `PATH`.
+The hub reads the sessions through the `claude` command and GitHub through `gh`, so both have to be on
+your `PATH`, with `gh` signed in.
 
 By hand, the same is: `npm ci`, copy `fremen.config.example.json` to `fremen.config.json`, then
 `npm start`.
@@ -45,7 +46,8 @@ can read what the page shows.
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
-| `repositories` | The GitHub repositories it watches, as `owner/name` |
+| `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
+| `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name |
 
 `npm test` runs the tests and `npm run typecheck` checks the types.

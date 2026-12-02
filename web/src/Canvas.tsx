@@ -1,9 +1,10 @@
 import { Controls, Handle, Position, ReactFlow, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useMemo } from 'react'
-import type { Status, TreeNode } from '../../server/events.ts'
-import { duration } from './ago.ts'
+import type { OpenPull, Status, TreeNode } from '../../server/events.ts'
+import { ago, duration } from './ago.ts'
 import { layout, type TreeFlowNode } from './layout.ts'
+import { checks, shortName, standing } from './standing.ts'
 import { useNow } from './useHub.ts'
 
 const WORD: Record<Status, string> = {
@@ -14,6 +15,25 @@ const WORD: Record<Status, string> = {
   unknown: 'Not read yet',
 }
 
+export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
+  const failed = pull.checks.state === 'failed'
+  return (
+    <>
+      <a href={pull.url} target="_blank" rel="noreferrer" title={pull.title}>
+        {pull.title}
+      </a>
+      <span>
+        {shortName(pull)} · {standing(pull)}
+      </span>
+      <span>
+        <span className={failed ? 'trouble' : undefined}>{checks(pull, now)}</span>
+        {pull.conflicts && <span className="trouble"> · Conflicts</span>}
+        {` · opened ${ago(pull.openedAt, now)}`}
+      </span>
+    </>
+  )
+}
+
 /** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
 export function shortFolder(path: string): string {
   const parts = path.split('/').filter(Boolean)
@@ -21,6 +41,7 @@ export function shortFolder(path: string): string {
 }
 
 export function NodeText({ node, now }: { node: TreeNode; now: number }) {
+  if (node.pull) return <PullText pull={node.pull} now={now} />
   return (
     <>
       <strong>{node.name}</strong>

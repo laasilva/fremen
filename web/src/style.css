@@ -53,13 +53,23 @@ header ul {
   color: CanvasText;
   font-size: 0.875rem;
 }
-.node strong,
-.node .folder {
+header details {
+  font-size: 0.875rem;
+}
+header details ul {
+  flex-direction: column;
+}
+.node > * {
+  flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.node-project {
+.node .react-flow__handle {
+  overflow: visible;
+}
+.node-project,
+.node-group {
   border-style: dashed;
 }
 .node:has(.status-busy) {
@@ -68,4 +78,7 @@ header ul {
 }
 .node:has(.status-closed) {
   color: GrayText;
+}
+.trouble {
+  font-weight: 600;
 }

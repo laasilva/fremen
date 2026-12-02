@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import { ConfigError, loadConfig } from './config.ts'
 import { readPage } from './files.ts'
+import { parsePulls } from './github/pulls.ts'
+import { askGitHub } from './github/query.ts'
 import { Hub } from './hub.ts'
 import { poll } from './poll.ts'
 import { start } from './server.ts'
@@ -24,13 +26,23 @@ try {
     recorded: (pid: number) => readRecorded(claudeFolder(), pid),
     check: checkProcess,
   }
-  const stopPolling = poll(
-    () => hub.refreshSessions(() => readSessions(folders, readers)),
-    SESSIONS_EVERY_MS,
-  )
+  const polls = [
+    poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
+  ]
+  const repositories = config.repositories.map((r) => r.name)
+  if (repositories.length > 0)
+    polls.push(
+      poll(
+        () =>
+          hub.refreshPulls(async () =>
+            parsePulls(await askGitHub(repositories), repositories),
+          ),
+        config.githubEverySeconds * 1000,
+      ),
+    )
 
   const stop = () => {
-    stopPolling()
+    for (const stopPolling of polls) stopPolling()
     void running.close().then(() => process.exit(0))
   }
   process.once('SIGINT', stop)

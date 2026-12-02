@@ -1,0 +1,255 @@
+import { describe, expect, it } from 'vitest'
+import { parseConfig } from '../config.ts'
+import type { TreeNode } from '../events.ts'
+import { Hub } from '../hub.ts'
+import { agentOf, parsePulls, readLineOf } from './pulls.ts'
+import { buildQuery, startOfDay } from './query.ts'
+
+// Every description, comment and repository here is invented.
+const day = (n: number) => `2030-01-0${n}T10:00:00Z`
+const comment = (body: string, n = 1) => ({ body, createdAt: day(n) })
+const raw = (change: object = {}) => ({
+  number: 7,
+  title: 'Scale a recipe',
+  url: 'https://github.com/example-org/example-app/pull/7',
+  isDraft: true,
+  createdAt: day(1),
+  body: 'Agent: Grace\n\nCloses #3',
+  mergeable: 'MERGEABLE',
+  comments: { nodes: [] },
+  commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
+  ...change,
+})
+const APP = 'example-org/example-app'
+const answer = (open: object[], merged: object[] = [], totalCount = open.length) =>
+  JSON.stringify({
+    data: { r0: { nameWithOwner: APP, open: { totalCount, nodes: open }, merged: { nodes: merged } } },
+  })
+const parse = (json: string, now?: Date) => parsePulls(json, [APP], now)
+const one = (change: object) => parse(answer([raw(change)])).open[0]!
+
+describe('whose a text is', () => {
+  it.each([
+    ['Agent: Grace', 'Grace'],
+    ['\r\nAgent: Grace Hopper  \r\nCloses #3', 'Grace Hopper'],
+    ['Written by **Grace**.', null],
+    ['Closes #3\nAgent: Grace', null],
+    ['**Agent: Grace**', null],
+    ['Agent:', null],
+    ['', null],
+  ])('%o: %s', (text, agent) => expect(agentOf(text)).toBe(agent))
+})
+
+describe("a reader's word", () => {
+  it.each([
+    ['Agent: Ada\nRead: can leave draft.', 'can leave draft'],
+    ['Agent: Ada\r\n\r\nRead: changes asked.\r\n\r\nTwo points.', 'changes asked'],
+    ['Read: can leave draft.', undefined],
+    ['Agent: Ada\nI think it can leave draft.', undefined],
+    ['Agent: Ada\nRead: can leave draft', 'can leave draft'],
+    ['Agent: Ada\nRead: can leave draft, I think.', undefined],
+    ['Agent: Ada\nOne thing first.\nRead: can leave draft.', undefined],
+    ["*Ada's read.* It can leave draft.", undefined],
+    ['Agent: Ada\nRead: can leave draft at 398e8e4.', 'can leave draft'],
+    ['Agent: Ada\nRead: changes asked at 398e8e4a1b2.', 'changes asked'],
+    ['Agent: Ada\nRead: can leave draft at 398e8e4', 'can leave draft'],
+    ['Agent: Ada\nRead: can leave draft at 398e8.', undefined],
+    ['Agent: Ada\nRead: can leave draft at the last commit.', undefined],
+  ])('%o: %s', (body, verdict) => expect(readLineOf(comment(body))?.verdict).toBe(verdict))
+
+  it('is the latest one, and never the author reading their own work', () => {
+    const read = (...nodes: object[]) => one({ comments: { nodes } }).read
+    expect(
+      read(comment('Agent: Ada\nRead: can leave draft.', 3), comment('Agent: Ada\nRead: changes asked.', 2)),
+    ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3), commit: null })
+    expect(read(comment('Agent: Ada\nRead: can leave draft at 398e8e4.'))?.commit).toBe('398e8e4')
+    expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
+  })
+})
+
+describe('whether it changed since it was read', () => {
+  const changed = (line: string, commit: { oid?: string; committedDate: string }) =>
+    one({
+      comments: { nodes: [comment(`Agent: Ada\n${line}`, 3)] },
+      commits: { nodes: [{ commit: { ...commit, statusCheckRollup: null } }] },
+    }).changedSinceRead
+  const head = (start: string) => start.padEnd(40, '0')
+
+  it('compares the named commit with the head, whatever the dates say', () => {
+    const line = 'Read: can leave draft at 398e8e4.'
+    expect(changed(line, { oid: head('398e8e4'), committedDate: day(9) })).toBe(false)
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(1) })).toBe(true)
+  })
+
+  it('compares the dates when the line names no commit', () => {
+    const line = 'Read: can leave draft.'
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(2) })).toBe(false)
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(4) })).toBe(true)
+  })
+
+  it('is false without a read', () => expect(one({}).changedSinceRead).toBe(false))
+})
+
+describe('an open pull request', () => {
+  it('has the date of its last check, whatever kind of check it is', () => {
+    const checks = (state: string) =>
+      one({
+        commits: {
+          nodes: [
+            {
+              commit: {
+                statusCheckRollup: {
+                  state,
+                  contexts: { nodes: [{ completedAt: day(2) }, { createdAt: day(3) }, {}] },
+                },
+              },
+            },
+          ],
+        },
+      }).checks
+    expect(checks('SUCCESS')).toEqual({ state: 'passed', at: day(3), dated: 'check' })
+    expect(checks('FAILURE').state).toBe('failed')
+    expect(checks('ERROR').state).toBe('failed')
+    expect(one({}).checks).toEqual({ state: 'none', at: null, dated: 'check' })
+  })
+
+  it('says a check is pending and since when, however old it is', () => {
+    const checks = (state: string, contexts: object[]) =>
+      one({
+        commits: {
+          nodes: [
+            {
+              commit: {
+                committedDate: day(1),
+                statusCheckRollup: { state, contexts: { nodes: contexts } },
+              },
+            },
+          ],
+        },
+      }).checks
+    expect(checks('PENDING', [{ startedAt: day(4) }, { createdAt: day(3) }])).toEqual({
+      state: 'pending',
+      at: day(3),
+      dated: 'check',
+    })
+    const finished = [
+      { startedAt: day(1), completedAt: day(2) },
+      { createdAt: day(1), state: 'SUCCESS' },
+    ]
+    const waiting = [{ startedAt: day(5), completedAt: null }, { createdAt: day(6), state: 'PENDING' }]
+    expect(checks('PENDING', [...finished, ...waiting]).at).toBe(day(5))
+    expect(checks('PENDING', [...finished, { createdAt: day(6), state: 'EXPECTED' }]).at).toBe(day(6))
+    expect(checks('EXPECTED', [{ startedAt: null }])).toEqual({
+      state: 'pending',
+      at: day(1),
+      dated: 'commit',
+    })
+  })
+
+  it('says it conflicts only when GitHub says so', () => {
+    expect(one({ mergeable: 'CONFLICTING' }).conflicts).toBe(true)
+    expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBe(false)
+  })
+})
+
+describe('what is asked', () => {
+  it('is one request that names every repository itself', () => {
+    const query = buildQuery(['a/b', 'c/d'])
+    expect(query).toContain('r0: repository(owner: "a", name: "b")')
+    expect(query).toContain('r1: repository(owner: "c", name: "d")')
+    expect(query).not.toContain('search(')
+  })
+
+  it('keeps the merged ones of today, newest first, by the clock where the hub runs', () => {
+    const now = new Date(2030, 0, 2, 15, 30)
+    const at = (h: number) => new Date(2030, 0, 2, h).toISOString()
+    const merged = [-1, 9, 12].map((h, i) => ({ ...raw({ number: i }), mergedAt: at(h) }))
+    expect(startOfDay(now)).toEqual(new Date(2030, 0, 2))
+    expect(parse(answer([], merged), now).merged.map((p) => p.number)).toEqual([2, 1])
+  })
+
+  it('shows the others and names the repository when GitHub does not show one', () => {
+    const both = ['example-org/hidden', APP]
+    const partial = JSON.parse(answer([raw()]))
+    const read = parsePulls(JSON.stringify({ data: { r0: null, r1: partial.data.r0 } }), both)
+    expect(read.open).toHaveLength(1)
+    expect(read.problem).toBe("GitHub didn't show example-org/hidden.")
+    expect(parse(answer([raw()], [], 70)).problem).toBe(
+      `Only the oldest 1 open pull requests show for ${APP}.`,
+    )
+  })
+})
+
+describe('the hub', () => {
+  const config = parseConfig(
+    JSON.stringify({
+      port: 4747,
+      workspaceFolders: ['/work/example'],
+      repositories: ['example-org/example-app'],
+      roster: [
+        { name: 'Ada', role: 'Planner', project: 'All', plans: true },
+        { name: 'Grace', role: 'Coder', project: 'Example' },
+      ],
+    }),
+  )
+
+  it('hangs each pull request from the agent it names, and the rest from a branch of their own', async () => {
+    const hub = new Hub(config)
+    const open = [
+      raw(),
+      raw({ number: 8, body: 'Agent: Someone else' }),
+      raw({ number: 9, body: 'No line' }),
+      raw({ number: 10, body: 'Agent: Ada' }),
+    ]
+    await hub.refreshPulls(async () => parse(answer(open)))
+    const ids = (id: string) => {
+      const find = (n = hub.tree()): string[] | undefined =>
+        n.id === id ? n.children.map((c) => c.id) : n.children.map(find).find(Boolean)
+      return find()
+    }
+    const pull = (n: number) => `pull:example-org/example-app#${n}`
+    expect(ids('agent:Grace')).toEqual([pull(7)])
+    expect(ids('unnamed')).toEqual([pull(8), pull(9)])
+    expect(ids('agent:Ada')).toContain(pull(10))
+  })
+
+  it('hangs one without an agent of the roster under its repository\'s project', async () => {
+    const repositories = [{ name: 'Example-Org/Example-App', project: 'Example' }]
+    const open = [raw(), raw({ number: 8, body: 'Agent: Someone else' }), raw({ number: 9, body: '' })]
+    const hub = new Hub({ ...config, repositories })
+    await hub.refreshPulls(async () => parse(answer(open)))
+    const draw = (n: TreeNode): unknown => [n.id, ...n.children.map(draw)]
+    const pull = (n: number) => [`pull:${APP}#${n}`]
+    expect(draw(hub.tree())).toEqual([
+      'agent:Ada',
+      [
+        'project:Example',
+        ['agent:Grace', pull(7)],
+        ['unnamed:Example', pull(9)],
+        ['outside:Example', pull(8)],
+      ],
+    ])
+
+    const elsewhere = new Hub({ ...config, repositories: [{ name: APP, project: 'New' }] })
+    await elsewhere.refreshPulls(async () => parse(answer([raw({ body: '' })])))
+    expect(elsewhere.tree().children.map((c) => c.id)).toEqual(['project:Example', 'project:New'])
+  })
+
+  it('keeps the last reading when GitHub is unreachable, and says so', async () => {
+    const hub = new Hub(config)
+    const merged = { ...raw(), mergedAt: day(2) }
+    await hub.refreshPulls(async () => parse(answer([raw()], [merged]), new Date(day(2))))
+    const source = () => hub.state().sources.find((s) => s.id === 'github')!
+    const lastReadAt = source().lastReadAt
+
+    await hub.refreshPulls(async () => Promise.reject(new Error("GitHub didn't answer in 30 seconds.")))
+    expect(source()).toMatchObject({ problem: "GitHub didn't answer in 30 seconds.", lastReadAt })
+    expect(JSON.stringify(hub.tree())).toContain('Scale a recipe')
+    expect(hub.merged()).toHaveLength(1)
+
+    await hub.refreshPulls(async () => parse('<html>'))
+    expect(source().problem).toContain("wasn't the expected list")
+    await hub.refreshPulls(async () => parse(answer([raw()], [], 70)))
+    expect(source().problem).toContain('Only the oldest 1')
+  })
+})

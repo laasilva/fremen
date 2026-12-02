@@ -19,12 +19,31 @@ describe('the configuration', () => {
     ])
   })
 
+  it('takes a repository with its project, or as plain text with none', () => {
+    const repositories = [{ name: 'a/b', project: 'Example' }, { name: 'c/d' }, 'e/f']
+    expect(parseConfig(changed({ repositories })).repositories).toEqual([
+      { name: 'a/b', project: 'Example' },
+      { name: 'c/d', project: null },
+      { name: 'e/f', project: null },
+    ])
+  })
+
   it.each([
     ['not JSON', '{', "isn't valid JSON"],
     ['no port', changed({ port: undefined }), '"port"'],
     ['no folder', changed({ workspaceFolders: [] }), '"workspaceFolders"'],
     ['a relative folder', changed({ workspaceFolders: ['work'] }), 'must start with / or ~/'],
     ['a repository without its owner', changed({ repositories: ['app'] }), 'owner/name'],
+    [
+      'a repository object without a name',
+      changed({ repositories: [{ project: 'Example' }] }),
+      'owner/name',
+    ],
+    [
+      'a project that is not a name',
+      changed({ repositories: [{ name: 'a/b', project: 3 }] }),
+      'must be a project',
+    ],
     ['an agent without a role', changed({ roster: [{ name: 'Ada', project: 'X' }] }), '"role"'],
     [
       'two agents with one name',

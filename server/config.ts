@@ -6,10 +6,14 @@ export const CONFIG_FILE = 'fremen.config.json'
 
 export type Agent = { name: string; role: string; project: string; plans: boolean }
 
+/** `project` is null when the configuration doesn't tie the repository to one. */
+export type Repository = { name: string; project: string | null }
+
 export type Config = {
   port: number
   workspaceFolders: string[]
-  repositories: string[]
+  repositories: Repository[]
+  githubEverySeconds: number
   roster: Agent[]
 }
 
@@ -54,11 +58,18 @@ export function parseConfig(text: string, home = homedir()): Config {
   const folders = list(raw, 'workspaceFolders')
   if (folders.length === 0) fail('"workspaceFolders" must name at least one folder')
 
-  const repositories = list(raw, 'repositories').map((r) => {
-    if (!isText(r) || !/^[\w.-]+\/[\w.-]+$/.test(r))
-      fail('every entry of "repositories" must read owner/name')
-    return r
+  const repositories = list(raw, 'repositories').map((r): Repository => {
+    const { name, project = null } = isRecord(r) ? r : { name: r }
+    if (!isText(name) || !/^[\w.-]+\/[\w.-]+$/.test(name))
+      fail('every entry of "repositories" must be owner/name, or an object with that as its "name"')
+    if (project !== null && !isText(project))
+      fail(`the "project" of the repository "${name}" must be a project's name`)
+    return { name, project }
   })
+
+  const every = raw.githubEverySeconds ?? 120
+  if (typeof every !== 'number' || !Number.isInteger(every) || every < 60)
+    fail('"githubEverySeconds" must be a whole number, 60 or more')
 
   const roster = list(raw, 'roster').map((a): Agent => {
     if (!isRecord(a) || !isText(a.name) || !isText(a.role) || !isText(a.project))
@@ -72,7 +83,13 @@ export function parseConfig(text: string, home = homedir()): Config {
   if (roster.filter((a) => a.plans).length !== 1)
     fail('exactly one agent in "roster" must have "plans": true')
 
-  return { port, workspaceFolders: folders.map((f) => folder(f, home)), repositories, roster }
+  return {
+    port,
+    workspaceFolders: folders.map((f) => folder(f, home)),
+    repositories,
+    githubEverySeconds: every,
+    roster,
+  }
 }
 
 export function loadConfig(directory: string): Config {

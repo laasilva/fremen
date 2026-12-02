@@ -1,5 +1,5 @@
-import type { Agent } from './config.ts'
-import type { Status, TreeNode } from './events.ts'
+import type { Agent, Repository } from './config.ts'
+import type { OpenPull, Status, TreeNode } from './events.ts'
 import type { OpenSession } from './sessions/read.ts'
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString())
@@ -20,6 +20,21 @@ const sessionNode = (s: OpenSession, agent: Agent | null): TreeNode => ({
   since: iso(s.statusSince),
   startedAt: iso(s.startedAt),
   desktopId: s.desktopId,
+  pull: null,
+  children: [],
+})
+
+const pullNode = (pull: OpenPull): TreeNode => ({
+  id: `pull:${pull.repository}#${pull.number}`,
+  type: 'pull',
+  name: pull.title,
+  role: null,
+  folder: null,
+  status: null,
+  since: null,
+  startedAt: null,
+  desktopId: null,
+  pull,
   children: [],
 })
 
@@ -27,7 +42,11 @@ const sessionNode = (s: OpenSession, agent: Agent | null): TreeNode => ({
 const RANK: Status[] = ['busy', 'open', 'idle']
 const rank = (s: OpenSession) => RANK.indexOf(statusOf(s))
 
-function agentNode(agent: Agent, sessions: OpenSession[] | null): TreeNode {
+function agentNode(
+  agent: Agent,
+  sessions: OpenSession[] | null,
+  pulls: OpenPull[],
+): TreeNode {
   const own = (sessions ?? [])
     .filter((s) => s.name === agent.name)
     .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
@@ -43,13 +62,19 @@ function agentNode(agent: Agent, sessions: OpenSession[] | null): TreeNode {
     since: speaks?.since ?? null,
     startedAt: speaks?.startedAt ?? null,
     desktopId: speaks?.desktopId ?? null,
-    children: own,
+    pull: null,
+    children: [...own, ...pulls.filter((p) => p.agent === agent.name).map(pullNode)],
   }
 }
 
-const projectNode = (id: string, name: string, children: TreeNode[]): TreeNode => ({
+const branch = (
+  type: 'project' | 'group',
+  id: string,
+  name: string,
+  children: TreeNode[],
+): TreeNode => ({
   id,
-  type: 'project',
+  type,
   name,
   role: null,
   folder: null,
@@ -57,30 +82,68 @@ const projectNode = (id: string, name: string, children: TreeNode[]): TreeNode =
   since: null,
   startedAt: null,
   desktopId: null,
+  pull: null,
   children,
 })
 
+/** A group that is there only when it holds something. */
+const group = (id: string, name: string, children: TreeNode[]) =>
+  children.length > 0 ? [branch('group', id, name, children)] : []
+
 /**
  * The planner, then the projects, then each project's agents, from the roster. `sessions` is null
- * until they have been read once: until then nobody can be called closed.
+ * until they have been read once: until then nobody can be called closed. A pull request hangs from
+ * the agent its `Agent:` line names. When that is nobody in the roster it hangs under the project of
+ * its repository, and beside the projects when the configuration gives the repository none.
  */
-export function buildTree(roster: Agent[], sessions: OpenSession[] | null): TreeNode {
+export function buildTree(
+  roster: Agent[],
+  sessions: OpenSession[] | null,
+  pulls: OpenPull[] = [],
+  repositories: Repository[] = [],
+): TreeNode {
   const planner = roster.find((a) => a.plans)
   if (!planner) throw new Error('The roster has no planner.')
   const others = roster.filter((a) => a !== planner)
-  const projects = [...new Set(others.map((a) => a.project))].map((project) =>
-    projectNode(
-      `project:${project}`,
-      project,
-      others.filter((a) => a.project === project).map((a) => agentNode(a, sessions)),
-    ),
-  )
-
   const known = new Set(roster.map((a) => a.name))
-  const strangers = (sessions ?? []).filter((s) => s.name === null || !known.has(s.name))
-  if (strangers.length > 0)
-    projects.push(projectNode('strangers', 'Not in the roster', strangers.map((s) => sessionNode(s, null))))
 
-  const root = agentNode(planner, sessions)
-  return { ...root, children: [...root.children, ...projects] }
+  // GitHub answers with a repository's own letter case, which the configuration may not have.
+  const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
+  const loose = pulls
+    .filter((p) => p.agent === null || !known.has(p.agent))
+    .map((pull) => ({ pull, project: projectOf.get(pull.repository.toLowerCase()) ?? null }))
+
+  const names = new Set([...others.map((a) => a.project), ...loose.flatMap((l) => l.project ?? [])])
+  const projects = [...names].map((project) => {
+    const own = loose.filter((l) => l.project === project).map((l) => l.pull)
+    return branch('project', `project:${project}`, project, [
+      ...others.filter((a) => a.project === project).map((a) => agentNode(a, sessions, pulls)),
+      ...group(
+        `unnamed:${project}`,
+        'Author not named',
+        own.filter((p) => p.agent === null).map(pullNode),
+      ),
+      ...group(
+        `outside:${project}`,
+        'Author not in the roster',
+        own.filter((p) => p.agent !== null).map(pullNode),
+      ),
+    ])
+  })
+
+  const strangers = (sessions ?? []).filter((s) => s.name === null || !known.has(s.name))
+  const root = agentNode(planner, sessions, pulls)
+  return {
+    ...root,
+    children: [
+      ...root.children,
+      ...projects,
+      ...group('strangers', 'Not in the roster', strangers.map((s) => sessionNode(s, null))),
+      ...group(
+        'unnamed',
+        'No agent of the roster named',
+        loose.filter((l) => l.project === null).map((l) => pullNode(l.pull)),
+      ),
+    ],
+  }
 }
