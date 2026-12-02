@@ -62,7 +62,8 @@ describe('the values', () => {
     return [...css.matchAll(/(?<=[{;]\s*)([\w-]+)\s*:\s*([^;{}]+)/g)].flatMap(([line, name, value]) => {
       const words = value!.replace(/var\(--[\w-]+\)/g, '').split(/[\s,]+/).filter(Boolean)
       const hasColour = /^(color|background|fill|stroke|border|outline|box-shadow|text-shadow|accent-color|caret-color)(-(color|top|right|bottom|left|image))*$|-color$/.test(name!)
-      const colour = hasColour && words.some((w) => !PLAIN.test(w))
+      // A colour written as one is caught anywhere, such as in a value of the page's own.
+      const colour = /#[\da-f]{3,8}\b|\b(rgb|hsl|hwb|lab|lch|oklch|oklab)a?\(|\b(light-dark|color-mix|color)\(/i.test(value!) || (hasColour && words.some((w) => !PLAIN.test(w)))
       const face = /^(font(-family|-size|-weight)?|line-height|letter-spacing)$/.test(name!) && words.some((w) => w !== 'inherit')
       const size = words.some((w) => [...w.matchAll(/(\d*\.?\d+)(px|r?em|pt|ch)\b/g)].some(([all, , unit]) => unit !== 'px' || sizes.includes(all)))
       const dimmed = /^(opacity|filter)$/.test(name!) && words.some((w) => w !== '0')
@@ -77,7 +78,7 @@ describe('the values', () => {
 
   it('are never typed by hand in the page\'s own styles', () => {
     expect(typed(own)).toEqual([])
-    for (const bad of ['color: #fff;', 'color: #fff', 'color: yellow;', 'color: rgb(1, 2, 3);', 'background: white;', 'border: 1px solid red;', 'font: 13px sans-serif;', 'font-family: Michroma;', 'font-size: 11px;', 'letter-spacing: 1px;', 'padding: 1px 16px;', 'padding: 1rem;', 'margin: 0 1em', 'opacity: 0.5;', 'stroke: teal'])
+    for (const bad of ['--c: #fff;', '--c: rgb(1, 2, 3)', 'color: #fff;', 'color: #fff', 'color: yellow;', 'color: rgb(1, 2, 3);', 'background: white;', 'border: 1px solid red;', 'font: 13px sans-serif;', 'font-family: Michroma;', 'font-size: 11px;', 'letter-spacing: 1px;', 'padding: 1px 16px;', 'padding: 1rem;', 'margin: 0 1em', 'opacity: 0.5;', 'stroke: teal'])
       expect(typed(`a { ${bad} }`), bad).toHaveLength(1)
     for (const good of ['color: var(--ink);', 'border: 1px solid var(--edge)', 'background: none;', 'top: calc(100% + var(--space-3));'])
       expect(typed(`a { ${good} }`), good).toEqual([])

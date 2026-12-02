@@ -38,7 +38,11 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
   const list = useRef<HTMLDetailsElement>(null)
   /** The list lies over the canvas, so it goes when something in it has been chosen. */
   const choose: Open = (item) => {
-    if (list.current) list.current.open = false
+    if (list.current) {
+      // The panel takes the keyboard when it opens. One that is open already doesn't.
+      list.current.querySelector('summary')?.focus()
+      list.current.open = false
+    }
     open(item)
   }
   const ranks = ([1, 2, 3] as const).filter((r) => needs.some((n) => n.rank === r))
