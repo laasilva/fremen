@@ -116,6 +116,32 @@ describe('the stream', () => {
     ])
   })
 
+  it('never carries the name of a session the roster does not know', async () => {
+    const hub = new Hub(config)
+    const session = { status: 'busy', statusSince: null, startedAt: null, desktopId: null }
+    const typed = 'Please fix the sign-up page before Friday'
+    await hub.refreshSessions(async () => [
+      { ...session, id: '1', name: typed, folder: '/work/example/app' },
+      { ...session, id: '2', name: 'Ada', folder: '/work/example' },
+    ])
+    const own = await start({ port: 0, hub, page, everyMs: 20 })
+    const sent = await new Promise<string>((resolve, reject) => {
+      get({ host: '127.0.0.1', port: own.port, path: '/events' }, (res) => {
+        let text = ''
+        res.on('data', (d) => {
+          text += d
+          if ((text.match(/event: hub/g) ?? []).length < 3) return
+          res.destroy()
+          resolve(text)
+        })
+      }).on('error', reject)
+    })
+    await own.close()
+    expect(sent).toContain('Unnamed session')
+    expect(sent).toContain('/work/example/app')
+    for (const word of [typed, 'sign-up', 'Friday']) expect(sent).not.toContain(word)
+  })
+
   it('is closed when the hub stops', async () => {
     const ended = new Promise((resolve) =>
       get({ host: '127.0.0.1', port: running.port, path: '/events' }, (res) => {

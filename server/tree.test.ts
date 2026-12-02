@@ -20,6 +20,7 @@ const config = parseConfig(
 const open = (id: string, name: string | null, status = 'idle'): OpenSession => ({
   id,
   name,
+  folder: '/work/example/app',
   status,
   statusSince: 2_000,
   startedAt: 1_000,
@@ -55,12 +56,13 @@ describe('the tree', () => {
     expect(grace.children.map((c) => c.id)).toEqual(['session:2', 'session:1'])
   })
 
-  it('shows a session nobody in the roster has the name of', () => {
-    const tree = buildTree(config.roster, [open('1', 'Someone'), open('2', null)])
-    expect(draw(tree.children.at(-1)!)).toEqual([
-      'Not in the roster',
-      ['Someone idle'],
-      ['Unnamed session idle'],
+  it('shows a session outside the roster by its folder, never by its recorded name', () => {
+    const tree = buildTree(config.roster, [open('1', 'Please fix the sign-up page'), open('2', null)])
+    const strangers = tree.children.at(-1)!
+    expect(strangers.name).toBe('Not in the roster')
+    expect(strangers.children.map((c) => [c.name, c.folder])).toEqual([
+      ['Unnamed session', '/work/example/app'],
+      ['Unnamed session', '/work/example/app'],
     ])
   })
 

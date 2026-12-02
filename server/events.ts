@@ -30,6 +30,8 @@ export type TreeNode = {
   type: 'agent' | 'project' | 'session'
   name: string
   role: string | null
+  /** The folder of a session the roster doesn't know. Its recorded name is never sent. */
+  folder: string | null
   status: Status | null
   /** ISO time the status last changed, or null when that isn't recorded. */
   since: string | null

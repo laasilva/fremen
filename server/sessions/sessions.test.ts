@@ -70,6 +70,7 @@ describe('the open sessions', () => {
       {
         id: 'id-1',
         name: 'Ada',
+        folder: '/work/example',
         status: 'busy',
         statusSince: 2_000,
         startedAt: 1_000,
@@ -87,6 +88,12 @@ describe('the open sessions', () => {
       ['id-2', null],
       ['id-3', null],
     ])
+  })
+
+  it('keeps a live session when an earlier process left a file with its process id', async () => {
+    record(1, { sessionId: 'an-earlier-one' })
+    const found = await read([listed(1, 'Ada', '/work/example')], { check: async () => 'other' })
+    expect(found.map((s) => [s.id, s.desktopId])).toEqual([['id-1', null]])
   })
 
   it('drops a session whose process id now belongs to another process', async () => {

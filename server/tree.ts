@@ -8,11 +8,14 @@ const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOStrin
 const statusOf = (s: OpenSession): Status =>
   s.status === 'busy' || s.status === 'idle' ? s.status : 'open'
 
-const sessionNode = (s: OpenSession): TreeNode => ({
+/** `agent` is the roster's agent with the session's name, or null when there is none. */
+const sessionNode = (s: OpenSession, agent: Agent | null): TreeNode => ({
   id: `session:${s.id}`,
   type: 'session',
-  name: s.name ?? 'Unnamed session',
+  // Claude Code can make a name from the first thing typed, so only a name from the roster shows.
+  name: agent?.name ?? 'Unnamed session',
   role: null,
+  folder: agent ? null : s.folder,
   status: statusOf(s),
   since: iso(s.statusSince),
   startedAt: iso(s.startedAt),
@@ -28,13 +31,14 @@ function agentNode(agent: Agent, sessions: OpenSession[] | null): TreeNode {
   const own = (sessions ?? [])
     .filter((s) => s.name === agent.name)
     .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
-    .map(sessionNode)
+    .map((s) => sessionNode(s, agent))
   const speaks = own[0]
   return {
     id: `agent:${agent.name}`,
     type: 'agent',
     name: agent.name,
     role: agent.role,
+    folder: null,
     status: speaks?.status ?? (sessions ? 'closed' : 'unknown'),
     since: speaks?.since ?? null,
     startedAt: speaks?.startedAt ?? null,
@@ -48,6 +52,7 @@ const projectNode = (id: string, name: string, children: TreeNode[]): TreeNode =
   type: 'project',
   name,
   role: null,
+  folder: null,
   status: null,
   since: null,
   startedAt: null,
@@ -74,7 +79,7 @@ export function buildTree(roster: Agent[], sessions: OpenSession[] | null): Tree
   const known = new Set(roster.map((a) => a.name))
   const strangers = (sessions ?? []).filter((s) => s.name === null || !known.has(s.name))
   if (strangers.length > 0)
-    projects.push(projectNode('strangers', 'Not in the roster', strangers.map(sessionNode)))
+    projects.push(projectNode('strangers', 'Not in the roster', strangers.map((s) => sessionNode(s, null))))
 
   const root = agentNode(planner, sessions)
   return { ...root, children: [...root.children, ...projects] }

@@ -53,7 +53,8 @@ header ul {
   color: CanvasText;
   font-size: 0.875rem;
 }
-.node strong {
+.node strong,
+.node .folder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

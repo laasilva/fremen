@@ -42,6 +42,7 @@ const node = (id: string, change: Partial<TreeNode> = {}): TreeNode => ({
   type: 'agent',
   name: id,
   role: null,
+  folder: null,
   status: 'idle',
   since: at,
   startedAt: at,
