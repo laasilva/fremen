@@ -44,13 +44,21 @@ small local server and one page in the browser. Named Fremen by the owner on 202
   She shouldn't have to rely on "Needs you" to find them. Until then a project's panel listed only
   the pull requests that named no agent, and no panel listed an issue unless it waited for her.
 - **An agent's panel says more about the agent** (the owner, 2026-12-02): more detail on the
-  agent, its last or current activity, and any conversation topics she should know about. What
-  may be shown to say that in words is not decided: see "It never shows the text of a prompt"
-  above, which stands, and issue #45.
-- **Proposed, not decided: view options for the tree.** The owner said the tree should be more
-  customisable, "like direction for the tree and stuff like that". Alia is designing a small set
-  (direction, how much a node shows, texture, light); it is Alia's proposal until the owner
-  confirms it.
+  agent, its last or current activity, and any conversation topics she should know about.
+- **The panel may show the agent's own words, one line each** (the owner, 2026-12-02, asked on
+  #45): the agent's one-line description of a command, and the first line of its last reply in
+  its session. Cut to a fixed length, in the panel only, marked as the agent's words. Still never
+  shown: the text of a prompt, a command itself, a file's contents, or what a tool returned.
+  "Worth knowing" is picked by plain rules said on the page, never by a model.
+- **Issues show at the project; at an agent, only what names the agent** (the owner, 2026-12-02,
+  asked on #40): a project's panel shows its issues. An agent's panel shows its pull requests,
+  and an issue only when the issue says so explicitly, with `Agent: <name>` at its beginning.
+  Nothing is inferred: an assigned issue without that line is the project's, not an agent's.
+- **View options for the tree** (the owner, 2026-12-02, confirming all four of Alia's proposal on
+  #29): direction, down or to the right; how much a node shows, full or compact; scan lines on or
+  off; and the light, night, daylight or as the computer. Under one "View" key, kept in the
+  browser, with "Reset view". What a colour means, the words and what the page never shows are
+  never an option.
 
 Not decided: hooks. A session stopped on a permission prompt can't be seen without them, and adding
 them changes a settings file that applies to every session on the machine. The first version is
@@ -130,6 +138,10 @@ page. No database at first: memory, and a small local file of how far each trans
 - **A pull request is a draft until it has been read.** Hayt reads code, Alia reads a screen; each
   comments on the pull request, and it leaves draft only on the reader's word there. The owner
   merges; nobody merges their own or pushes to `main`.
+- **An issue an agent holds starts with a line `Agent: <name>`,** as a pull request's description
+  does: the agent writes it at the top of the issue's description when it takes the issue, and
+  takes it out when it hands the issue back. The hub shows an issue under an agent only by that
+  line.
 - **Every pull request description starts with a line `Agent: <name>`.** A reader's comment starts
   with `Agent: <name>` and then, on its own line, `Read: can leave draft.` or
   `Read: changes asked.` The reader names the commit read when possible,
