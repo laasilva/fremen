@@ -7,22 +7,31 @@
 <!--
   A drawing, not the product. Every agent, repository, pull request, decision, time and
   amount on this page is invented. Open it in a browser. Drag to move, scroll to zoom,
-  click a node. The address takes: ?theme=dark|light  &panel=agent|talk|pull|decision|project
-  &only=you  &state=first|github  &zoom=0.8  &x=0  &y=-380  &merged=1
+  click a node. The address takes: ?theme=dark|light
+  &panel=agent|many|pull|talk|project|decision  &only=you  &merged=1
+  &state=first|github  &zoom=0.8  &x=0  &y=-200
 -->
 <style>
-:root{--bg:#0E1116;--dot:#1B222B;--surface:#161B22;--raised:#1D242D;--line:#2A323D;--line2:#3A4553;--text:#E8E6E1;--text2:#A7AEB8;--text3:#8B93A0;--you:#FFB65A;--you-ink:#2A1700;--you-text:#FFB65A;--you-wash:#2B2114;--work:#4FB6FF;--work-text:#6CC2FF;--bad:#FF8A80;--idle:#5B6470;--shadow:0 8px 24px rgba(0,0,0,.45)}
-:root[data-theme="light"]{--bg:#F6F3EE;--dot:#E4DED3;--surface:#FFFFFF;--raised:#F0ECE4;--line:#DDD6CA;--line2:#C4BBAC;--text:#171A1F;--text2:#4D5561;--text3:#646C78;--you:#FFB65A;--you-ink:#2A1700;--you-text:#9A4B00;--you-wash:#FFF1DC;--work:#1F8FE0;--work-text:#0B62A8;--bad:#B3261E;--idle:#9AA1AB;--shadow:0 8px 24px rgba(40,30,10,.14)}
+:root{--bg:#0E1116;--dot:#1B222B;--surface:#161B22;--raised:#1D242D;--line:#2A323D;--line2:#3A4553;--text:#E8E6E1;--text2:#A7AEB8;--text3:#8B93A0;--work:#4FB6FF;--work-text:#6CC2FF;--idle:#5B6470;
+--pend:#FFB65A;--pend-text:#FFB65A;--pend-wash:#2B2114;--pend-ink:#2A1700;
+--ok:#4FC79A;--ok-text:#6FD3AB;--ok-wash:#12261F;
+--bad:#FF8A80;--bad-text:#FF8A80;--bad-wash:#2D1716;
+--shadow:0 8px 24px rgba(0,0,0,.45)}
+:root[data-theme="light"]{--bg:#F6F3EE;--dot:#E4DED3;--surface:#FFFFFF;--raised:#F0ECE4;--line:#DDD6CA;--line2:#C4BBAC;--text:#171A1F;--text2:#4D5561;--text3:#646C78;--work:#1F8FE0;--work-text:#0B62A8;--idle:#9AA1AB;
+--pend:#F0A23B;--pend-text:#9A4B00;--pend-wash:#FFF1DC;--pend-ink:#2A1700;
+--ok:#1F8A63;--ok-text:#17694B;--ok-wash:#E3F4EC;
+--bad:#C5372D;--bad-text:#B3261E;--bad-wash:#FBE9E7;
+--shadow:0 8px 24px rgba(40,30,10,.14)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:14px/20px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
-#stage{position:relative;flex:1 1 auto;min-height:0}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 a{color:var(--work-text);text-decoration:none}a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--work);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--text2)}.faint{color:var(--text3)}
 .cap{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin:0}
+svg.i{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
 
 /* the bar of totals */
 #bar{flex:none;position:relative;z-index:7;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
@@ -30,14 +39,13 @@ a{color:var(--work-text);text-decoration:none}a:hover{text-decoration:underline}
 .tot{display:flex;align-items:center;gap:7px;color:var(--text2);white-space:nowrap}
 .tot b{color:var(--text);font-weight:650}
 .grow{flex:1 1 auto}
-.you-btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px 0 14px;border-radius:10px;background:var(--you);color:var(--you-ink);font-weight:650}
-.you-btn .mk.you{background:var(--you-ink)}
+.you-btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px 0 14px;border-radius:10px;background:var(--pend);color:var(--pend-ink);font-weight:650}
 .you-btn .step{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:rgba(42,23,0,.14)}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:999px;color:var(--text2)}
 .chip[aria-pressed="true"]{background:var(--raised);color:var(--text);border-color:var(--line2)}
 .chip.none{border-style:dashed;color:var(--text3)}
 .fresh{font-size:13px;color:var(--text3)}
-.bad{color:var(--bad)}
+.trouble{color:var(--bad-text)}
 
 /* state marks: a shape and a word, never colour alone */
 .mk{flex:none;display:inline-block;width:10px;height:10px}
@@ -45,75 +53,75 @@ a{color:var(--work-text);text-decoration:none}a:hover{text-decoration:underline}
 .mk.idle{border-radius:50%;border:2px solid var(--idle)}
 .mk.quiet{border-radius:50%;border:2px solid var(--work)}
 .mk.closed{height:2px;background:var(--idle)}
-.mk.you{width:9px;height:9px;background:var(--you);transform:rotate(45deg)}
+.mk.you{width:9px;height:9px;background:currentColor;transform:rotate(45deg)}
 @media (prefers-reduced-motion:no-preference){.mk.work{animation:pulse 2.4s ease-in-out infinite}}
 @keyframes pulse{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--work) 25%,transparent)}}
 
-/* the canvas */
+/* the stage and the canvas */
+#stage{position:relative;flex:1 1 auto;min-height:0}
 #canvas{position:absolute;inset:0;overflow:hidden;cursor:grab;background-image:radial-gradient(var(--dot) 1.2px,transparent 1.2px);background-size:24px 24px}
 #canvas.drag{cursor:grabbing}
-#world{position:absolute;left:0;top:0;transform-origin:0 0;padding:40px 60px 120px}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;padding:36px 48px 120px}
 .tools{position:absolute;left:20px;bottom:20px;z-index:4;display:flex;gap:2px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .tools button{min-width:44px;height:44px;border-radius:8px;color:var(--text2)}
 .tools button:hover{background:var(--raised);color:var(--text)}
-.map{position:absolute;right:20px;bottom:20px;z-index:3;width:168px;height:104px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.map i{position:absolute;height:5px;border-radius:2px;background:var(--line2)}
-.map i.y{background:var(--you)}
+.map{position:absolute;right:20px;bottom:20px;z-index:3;width:168px;height:104px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.map i{position:absolute;height:6px;border-radius:2px;background:var(--line2)}
+.map i.p{background:var(--pend)}.map i.g{background:var(--ok)}.map i.r{background:var(--bad)}
 .map b{position:absolute;border:1.5px solid var(--work);border-radius:4px}
 body[data-panel] .map{right:460px}
 
-/* the tree: root at the left, children to the right, square connectors */
-.tree,.tree ul{list-style:none;margin:0;padding:0}
-.tree ul{display:flex;flex-direction:column;gap:10px;padding-left:56px;position:relative}
-.tree li{display:flex;align-items:flex-start;position:relative}
-.tree ul>li::before{content:"";position:absolute;left:-28px;top:22px;width:28px;border-top:1.5px solid var(--line2)}
-.tree ul>li::after{content:"";position:absolute;left:-28px;top:-10px;bottom:0;border-left:1.5px solid var(--line2)}
-.tree ul>li:first-child::after{top:22px}
-.tree ul>li:last-child::after{bottom:auto;height:32px}
-.tree ul>li:first-child:last-child::after{display:none}
-.tree li>ul::before{content:"";position:absolute;left:0;top:22px;width:28px;border-top:1.5px solid var(--line2)}
-.tree ul>li.you::before{border-top-color:var(--you);border-top-width:2px}
+/* the tree: the planner on top, the groups side by side, each group's agents in a column */
+.tree{display:flex;flex-direction:column;align-items:center;width:max-content}
+.groups{display:flex;align-items:flex-start;gap:44px;position:relative;margin-top:28px;padding-top:28px}
+.groups::before{content:"";position:absolute;top:0;left:179px;right:179px;border-top:1.5px solid var(--line2)}
+.groups::after{content:"";position:absolute;top:-28px;left:50%;height:28px;border-left:1.5px solid var(--line2)}
+.group{position:relative;width:358px}
+.group::before{content:"";position:absolute;top:-28px;left:50%;height:28px;border-left:1.5px solid var(--line2)}
+.agents{list-style:none;margin:0;padding:14px 0 0 28px;display:flex;flex-direction:column;gap:12px}
+.agents li{position:relative}
+.agents li::before{content:"";position:absolute;left:-14px;top:22px;width:14px;border-top:1.5px solid var(--line2)}
+.agents li::after{content:"";position:absolute;left:-14px;top:-12px;bottom:0;border-left:1.5px solid var(--line2)}
+.agents li:last-child::after{bottom:auto;height:34px}
+.agents li:first-child::after{top:-14px}
+.agents li:first-child:last-child::after{height:36px}
 
-.node{flex:none;display:block;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px}
+.node{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px 12px}
 .node:hover{border-color:var(--line2)}
-.node[aria-pressed="true"]{border-color:var(--work);box-shadow:0 0 0 2px color-mix(in srgb,var(--work) 35%,transparent)}
+.node[aria-pressed="true"]{box-shadow:0 0 0 3px color-mix(in srgb,var(--work) 45%,transparent)}
 .node .top{display:flex;align-items:center;gap:8px;min-height:24px}
 .node .name{font-size:16px;font-weight:650}
 .node .state{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--text2);white-space:nowrap}
 .node p{margin:6px 0 0;color:var(--text2)}
-.root{width:220px}.proj{width:216px}.agent{width:330px}
+.root{width:330px}
+.proj .counts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;color:var(--text2)}
+.proj .counts .y{display:inline-flex;align-items:center;gap:6px;color:var(--pend-text);font-weight:600}
 .agent.closed{background:transparent;border-style:dashed}
 .agent.closed .name{color:var(--text2)}
 .strip{display:flex;height:6px;gap:2px;margin-top:10px}
 .strip i{border-radius:2px;background:var(--line)}.strip i.w{background:var(--work)}.strip i.c{background:transparent;border:1px solid var(--line)}
 .money{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;color:var(--text3)}
+.fold{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 12px;text-align:left;border:1px dashed var(--line);border-radius:10px;color:var(--text2)}
 
-/* what an agent holds: one line each */
-.leaf{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;width:420px;min-height:44px;padding:5px 12px 7px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px}
-.leaf:hover{border-color:var(--line2)}
-.leaf[aria-pressed="true"]{border-color:var(--work);box-shadow:0 0 0 2px color-mix(in srgb,var(--work) 35%,transparent)}
-.leaf .what{grid-column:1/-1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.leaf svg+.what{grid-column:2}
-.leaf .ref{color:var(--text3);font-size:13px}
-.leaf .stage{font-size:13px;color:var(--text2);white-space:nowrap}
-.leaf svg~.stage{grid-column:1/-1}
-.leaf.you{background:var(--you-wash);border-color:var(--you)}
-.leaf.you .stage{color:var(--you-text);font-weight:600}
-.leaf .stage.bad{color:var(--bad)}
-.leaf .trouble{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--bad)}
-.leaf.fold{display:flex;width:auto;border-style:dashed;color:var(--text2)}
-.leaf svg{flex:none}
-.note{align-self:center;margin-left:14px;font-size:13px;color:var(--text3)}
+/* the colour that sums up an agent's pull requests, always with a mark and words */
+.prs{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-weight:600}
+.s-bad{border-color:var(--bad);background:var(--bad-wash)}.s-bad .prs{color:var(--bad-text);border-top-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.s-pend{border-color:var(--pend);background:var(--pend-wash)}.s-pend .prs{color:var(--pend-text);border-top-color:color-mix(in srgb,var(--pend) 35%,transparent)}
+.s-ok{border-color:var(--ok);background:var(--ok-wash)}.s-ok .prs{color:var(--ok-text);border-top-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.agent.closed.s-bad,.agent.closed.s-pend{border-style:dashed}
+.s-none .prs{color:var(--text3);font-weight:400}
+.prs .fy{color:var(--pend-text);white-space:nowrap}.prs .fy .mk{margin:0 7px 1px 2px}
 
-/* only what needs you: everything else folds away */
-body[data-only="you"] .tree li:not(.you):not(.keep){display:none}
+/* only what needs you */
+body[data-only="you"] .agents li:not(.you),body[data-only="you"] .group:not(.you){display:none}
 body[data-only="you"] .strip,body[data-only="you"] .money{display:none}
 
 /* the panel */
 #panel{position:absolute;right:0;top:0;bottom:0;z-index:6;width:440px;display:none;flex-direction:column;background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow)}
 body[data-panel] #panel{display:flex}
 #panel section{display:none;flex-direction:column;gap:18px;padding:18px 22px 28px;overflow:auto}
-body[data-panel="agent"] #p-agent,body[data-panel="talk"] #p-talk,body[data-panel="pull"] #p-pull,body[data-panel="decision"] #p-decision,body[data-panel="project"] #p-project{display:flex}
+#panel section>*{flex:none}
+body[data-panel="agent"] #p-agent,body[data-panel="many"] #p-many,body[data-panel="talk"] #p-talk,body[data-panel="pull"] #p-pull,body[data-panel="decision"] #p-decision,body[data-panel="project"] #p-project{display:flex}
 .phead{display:flex;align-items:flex-start;gap:10px}
 .phead h2{margin:0;font-size:22px;line-height:28px}
 .x{margin-left:auto;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:8px;color:var(--text2)}
@@ -121,8 +129,20 @@ body[data-panel="agent"] #p-agent,body[data-panel="talk"] #p-talk,body[data-pane
 .box{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .row{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
-button.row{width:100%;text-align:left}button.row:hover{background:var(--raised)}
-.facts{display:grid;grid-template-columns:128px minmax(0,1fr);gap:6px 12px;color:var(--text2)}
+button.row,a.row{width:100%;text-align:left;color:var(--text)}button.row:hover,a.row:hover{background:var(--raised);text-decoration:none}
+.pr{display:flex;align-items:stretch;border-top:1px solid var(--line)}
+.pr:first-child{border-top:0}
+.pr>button{flex:1 1 auto;min-width:0;text-align:left;padding:10px 6px 10px 14px}
+.pr>button:hover,.pr>a:hover{background:var(--raised);text-decoration:none}
+.pr>a{flex:none;display:grid;place-items:center;width:44px;color:var(--text3)}
+.pr .t{display:flex;align-items:center;gap:8px}
+.pr .t span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr .s,.pr .tr{display:block;font-size:13px;color:var(--text3)}
+.pr.you .t{font-weight:600}.pr.you .mk{color:var(--pend-text)}
+.pr .tr{font-weight:600;color:var(--bad-text)}
+.sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:600}
+.sum .y{display:inline-flex;align-items:center;gap:6px;color:var(--pend-text)}.sum .b{color:var(--bad-text)}.sum .g{color:var(--ok-text)}.sum .o{color:var(--text2);font-weight:400}
+.facts{display:grid;grid-template-columns:128px minmax(0,1fr);gap:6px 12px;color:var(--text2);margin:0}
 .facts dt{color:var(--text3)}.facts dd{margin:0}
 .bars{display:flex;align-items:flex-end;gap:6px;height:44px}
 .bars i{flex:1;border-radius:3px 3px 0 0;background:var(--line2)}.bars i.t{background:var(--work)}
@@ -132,20 +152,18 @@ button.row{width:100%;text-align:left}button.row:hover{background:var(--raised)}
 .said.me{align-self:flex-end;background:color-mix(in srgb,var(--work) 16%,var(--surface))}
 .said small{display:block;color:var(--text3);margin-bottom:2px}
 
-#mergedlist{display:none;position:absolute;right:20px;top:8px;z-index:6;width:400px;padding:14px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+#mergedlist{display:none;position:absolute;right:20px;top:8px;z-index:8;width:400px;padding:14px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 #mergedlist .cap{padding:0 14px 8px}
-#mergedlist a.row{color:var(--text)}
 body[data-merged] #mergedlist{display:block}
-/* faces for a page with nothing to show */
-#face{position:absolute;inset:0;z-index:4;display:none;place-items:center;padding:24px;background:var(--bg)}
+#face{position:absolute;inset:0;z-index:5;display:none;place-items:center;padding:24px;background:var(--bg)}
 body[data-state="first"] #face{display:grid}
 body[data-state="first"] .tools,body[data-state="first"] .map{display:none}
 #face div{max-width:520px}
 #face h2{margin:0 0 8px;font-size:22px;line-height:28px}
 #face code{padding:1px 6px;border-radius:6px;background:var(--raised)}
 #stale{display:none;position:absolute;left:0;right:0;top:0;z-index:5;padding:10px 20px;border-bottom:1px solid var(--bad);background:var(--surface)}
-body[data-state="github"] #canvas{top:41px}
 body[data-state="github"] #stale{display:block}
+body[data-state="github"] #canvas{top:41px}
 body[data-state="github"] .gh-ok{display:none}
 body:not([data-state="github"]) .gh-down{display:none}
 @media (max-width:1400px){.hide-narrow{display:none}}
@@ -154,149 +172,150 @@ body:not([data-state="github"]) .gh-down{display:none}
 </head>
 <body>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M5.2 8.2l1.9 1.9 3.7-4"/></symbol>
+  <symbol id="i-pend" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.6"/></symbol>
+  <symbol id="i-out" viewBox="0 0 16 16"><path d="M6.5 3.5H3.5v9h9v-3M9 3.5h3.5V7M12.5 3.5 7.5 8.5"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 16 16"><path d="M8 2.2 14.3 13H1.7Z"/><path d="M8 6.4v3.2M8 11.3v.2"/></symbol>
+</svg>
+
 <header id="bar">
   <h1>Fremen</h1>
-  <button class="you-btn" data-open="decision" aria-label="6 things need you: 4 to merge and 2 decisions. Go to the next one." title="4 to merge · 2 decisions">
-    <span class="mk you" aria-hidden="true"></span><span>Needs you <span class="num">6</span></span>
+  <button class="you-btn" data-open="decision" aria-label="11 things need you: 9 pull requests and 2 decisions. Go to the next one." title="9 pull requests · 2 decisions">
+    <span class="mk you" aria-hidden="true"></span><span>Needs you <span class="num">11</span></span>
     <span class="step" aria-hidden="true">›</span>
   </button>
-  <span class="tot faint hide-mid">4 to merge · 2 decisions</span>
+  <span class="tot faint hide-mid">9 pull requests · 2 decisions</span>
   <button class="chip" id="only" aria-pressed="false">Only what needs you</button>
-  <span class="chip none" title="Fremen cannot see a permission prompt without hooks, and hooks are not set up.">Stopped on a prompt: not shown without hooks</span>
+  <span class="chip none hide-narrow" title="Fremen cannot see a permission prompt without hooks, and hooks are not set up.">Stopped on a prompt: not shown without hooks</span>
   <span class="grow"></span>
-  <button class="chip" id="merged" aria-expanded="false" aria-controls="mergedlist">Merged today <b class="num" style="color:var(--text)">3</b></button>
+  <button class="chip" id="merged" aria-expanded="false" aria-controls="mergedlist">Merged today <b class="num" style="color:var(--text)">8</b></button>
   <span class="tot"><span class="mk work" aria-hidden="true"></span><b class="num">3</b> working</span>
   <span class="tot"><span class="mk quiet" aria-hidden="true"></span><b class="num">1</b> quiet</span>
-  <span class="tot"><span class="mk idle" aria-hidden="true"></span><b class="num">2</b> idle</span>
+  <span class="tot"><span class="mk idle" aria-hidden="true"></span><b class="num">3</b> idle</span>
   <span class="tot"><span class="mk closed" aria-hidden="true"></span><b class="num">2</b> closed</span>
-  <span class="tot hide-narrow">Today <b class="num">$41.20</b></span>
-  <span class="fresh">Sessions live · activity 4 s ago · <span class="gh-ok">GitHub 40 s ago</span><span class="gh-down bad">GitHub not answering since 16:40</span></span>
+  <span class="tot hide-narrow">Today <b class="num">$45.30</b></span>
+  <span class="fresh">Sessions live · activity 4 s ago · <span class="gh-ok">GitHub 40 s ago</span><span class="gh-down trouble">GitHub not answering since 16:40</span></span>
   <button class="chip" id="theme" aria-label="Switch between light and dark">Light</button>
 </header>
 
 <div id="stage">
+<div id="stale" role="status">GitHub has not answered since 16:40. Each agent's pull requests and colour are shown as they were then. Sessions are still live.</div>
 <div id="mergedlist" role="region" aria-label="Merged today">
-  <p class="cap">Merged today</p>
+  <p class="cap">Merged today · 8</p>
   <a class="row" href="#"><span>Rotate the backup key<br><span class="faint">lantern-infra#4 · Sefa</span></span><span class="faint num">2 h ago</span></a>
-  <a class="row" href="#"><span>A recipe's photo keeps its shape<br><span class="faint">orchard-web#55 · Ines</span></span><span class="faint num">4 h ago</span></a>
-  <a class="row" href="#"><span>Search recipes by ingredient<br><span class="faint">orchard-api#37 · no agent named</span></span><span class="faint num">6 h ago</span></a>
+  <a class="row" href="#"><span>A recipe's photo keeps its shape<br><span class="faint">orchard-web#55 · Tomas</span></span><span class="faint num">4 h ago</span></a>
+  <a class="row" href="#"><span>Share an article as a link<br><span class="faint">lantern-app#14 · Juno</span></span><span class="faint num">6 h ago</span></a>
+  <a class="row" href="#" style="color:var(--work-text)"><span>5 more</span></a>
 </div>
-<div id="stale" role="status">GitHub has not answered since 16:40. Pull requests and decisions are shown as they were then. Sessions are still live.</div>
 
 <main id="canvas" aria-label="The team as a tree. Drag to move, scroll to zoom.">
 <div id="world">
-<ul class="tree">
-<li class="you keep">
-  <button class="node root" data-open="project">
-    <span class="top"><span class="name">Mara</span><span class="state"><span class="mk idle" aria-hidden="true"></span>Idle · 4 min</span></span>
-    <p>Planner</p>
-    <span class="money"><span>Everyone, today</span><span class="num">$41.20 · 13.9M</span></span>
+<div class="tree">
+
+  <button class="node root s-none" data-open="project">
+    <span class="top"><span class="name">Mara</span><span class="faint">Planner</span><span class="state"><span class="mk idle" aria-hidden="true"></span>Idle · 4 min</span></span>
+    <p>Last wrote to Tomas at 16:31.</p>
+    <span class="money"><span>Everyone, today</span><span class="num">$45.30 · 15.1M</span></span>
+    <span class="prs">No pull requests open or merged today</span>
   </button>
-  <ul>
 
-  <li class="you keep">
-    <button class="node proj" data-open="project">
-      <span class="top"><span class="name">Orchard</span></span>
-      <p>3 agents · 4 pull requests</p>
-      <span class="money"><span>Today</span><span class="num">$22.90 · 7.6M</span></span>
-    </button>
-    <ul>
-      <li class="you">
-        <button class="leaf you" data-open="decision">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8 14.2 8 8 14.2 1.8 8Z"/><path d="M8 5v3.4M8 10.6v.2"/></svg>
-          <span class="what">How long is a shared recipe link valid?</span><span class="stage">A decision · 6 days</span>
-        </button>
-      </li>
-      <li class="you keep">
-        <button class="node agent" data-open="agent" aria-pressed="false">
-          <span class="top"><span class="name">Tomas</span><span class="faint">Coder</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 22 min</span></span>
-          <p>Running Bash for 2 min. Claimed: orchard-api#44.</p>
-          <span class="strip" role="img" aria-label="Today: worked from 09:10 with two short breaks"><i class="w" style="flex:6"></i><i style="flex:1"></i><i class="w" style="flex:5"></i><i style="flex:1"></i><i class="w" style="flex:3"></i></span>
-          <span class="money"><span>Today</span><span class="num">$9.80 · 3.1M</span></span>
-        </button>
-        <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Recipes scale to a number of servings</span><span class="ref">orchard-api#41</span><span class="stage">Out of draft · read by Ines</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Scale a recipe from its page</span><span class="ref">orchard-web#58</span><span class="stage">Draft · changes asked by Odile</span></button></li>
-          <li><button class="leaf fold" data-open="agent">1 helper running · 3 finished today</button></li>
-        </ul>
-      </li>
-      <li>
-        <button class="node agent" data-open="agent">
-          <span class="top"><span class="name">Ines</span><span class="faint">Coder</span><span class="state"><span class="mk idle" aria-hidden="true"></span>Idle · 40 min</span></span>
-          <p>Last wrote to Odile at 16:10. Nothing back since.</p>
-          <span class="strip" role="img" aria-label="Today: worked until 16:10, idle since"><i class="w" style="flex:7"></i><i style="flex:1"></i><i class="w" style="flex:4"></i><i style="flex:2"></i></span>
-          <span class="money"><span>Today</span><span class="num">$6.10 · 2.0M</span></span>
-        </button>
-        <ul>
-          <li><button class="leaf" data-open="pull"><span class="what">Convert units on a recipe's page</span><span class="ref">orchard-web#60</span><span class="stage">Draft · read by Tomas · changed since</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Units convert between metric and cups</span><span class="ref">orchard-api#43</span><span class="stage">Out of draft · read by Tomas</span><span class="trouble">Checks failed 2 h ago</span></button></li>
-        </ul>
-      </li>
-      <li>
-        <button class="node agent" data-open="agent">
-          <span class="top"><span class="name">Odile</span><span class="faint">Designer</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 9 min</span></span>
-          <p>Last tool: Edit, 16:49. Claimed: orchard-web#57.</p>
-          <span class="strip" role="img" aria-label="Today: opened at 14:20, working since"><i class="c" style="flex:9"></i><i class="w" style="flex:5"></i></span>
-          <span class="money"><span>Today</span><span class="num">$7.00 · 2.5M</span></span>
-        </button>
-      </li>
-    </ul>
-  </li>
+  <div class="groups">
 
-  <li class="you keep">
-    <button class="node proj" data-open="project">
-      <span class="top"><span class="name">Lantern</span></span>
-      <p>4 agents · 6 pull requests</p>
-      <span class="money"><span>Today</span><span class="num">$12.10 · 4.2M</span></span>
-    </button>
-    <ul>
-      <li class="you">
-        <button class="leaf you" data-open="decision">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1.8 14.2 8 8 14.2 1.8 8Z"/><path d="M8 5v3.4M8 10.6v.2"/></svg>
-          <span class="what">Which sign-in providers at launch?</span><span class="stage">A decision · 2 days</span>
-        </button>
-      </li>
-      <li class="you keep">
-        <button class="node agent" data-open="agent">
-          <span class="top"><span class="name">Bram</span><span class="faint">Coder</span><span class="state" style="color:var(--work-text)"><span class="mk quiet" aria-hidden="true"></span>Quiet · 12 min</span></span>
-          <p>In a turn, with no tool call for 12 minutes and none running.</p>
-          <span class="strip" role="img" aria-label="Today: worked from 10:00, quiet for 12 minutes"><i class="c" style="flex:2"></i><i class="w" style="flex:9"></i><i style="flex:1"></i></span>
-          <span class="money"><span>Today</span><span class="num">$5.40 · 1.9M</span></span>
-        </button>
-        <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">A reading list that works offline</span><span class="ref">lantern-app#17</span><span class="stage">Out of draft · read by Sefa</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Sort the reading list by date saved</span><span class="ref">lantern-app#19</span><span class="stage">Draft · no read yet</span></button></li>
-        </ul>
-      </li>
-      <li>
-        <button class="node agent" data-open="agent">
-          <span class="top"><span class="name">Sefa</span><span class="faint">Operations</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 3 min</span></span>
-          <p>Last tool: Read, 16:52. Claimed: lantern-infra#5.</p>
-          <span class="strip" role="img" aria-label="Today: worked in three stretches"><i class="w" style="flex:3"></i><i style="flex:3"></i><i class="w" style="flex:4"></i><i style="flex:2"></i><i class="w" style="flex:2"></i></span>
-          <span class="money"><span>Today</span><span class="num">$6.70 · 2.3M</span></span>
-        </button>
-        <ul>
-          <li><button class="leaf" data-open="pull"><span class="what">Back up the database every night</span><span class="ref">lantern-infra#6</span><span class="stage">Out of draft · no Read line</span></button></li>
-        </ul>
-      </li>
-      <li class="you keep">
-        <button class="node agent closed" data-open="agent">
-          <span class="top"><span class="name">Kei</span><span class="faint">Coder</span><span class="state"><span class="mk closed" aria-hidden="true"></span>Closed · 6 days</span></span>
-          <p>No session is open. It holds 3 pull requests.</p>
-        </button>
-        <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Save an article from the share menu</span><span class="ref">lantern-app#12</span><span class="stage">Out of draft · read by Bram</span></button></li>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Highlights stay after an update</span><span class="ref">lantern-app#14</span><span class="stage">Out of draft · read by Bram</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Larger text in the reader</span><span class="ref">lantern-app#15</span><span class="stage">Draft · no read yet</span><span class="trouble">Conflicts</span></button></li>
-        </ul>
-      </li>
-      <li><button class="leaf fold" data-open="agent"><span class="mk closed" aria-hidden="true"></span>Noor · Designer · closed 3 days · holds nothing</button></li>
-    </ul>
-  </li>
+    <div class="group">
+      <button class="node proj" data-open="project">
+        <span class="top"><span class="name">Across every project</span></span>
+        <span class="counts"><span>2 agents</span></span>
+        <span class="money"><span>Today</span><span class="num">$13.70 · 4.8M</span></span>
+      </button>
+      <ul class="agents">
+        <li>
+          <button class="node agent s-pend" data-open="agent">
+            <span class="top"><span class="name">Odile</span><span class="faint">Designer</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 9 min</span></span>
+            <p>Last tool: Edit, 16:49.</p>
+            <span class="strip" role="img" aria-label="Today: opened at 14:20, working since"><i class="c" style="flex:9"></i><i class="w" style="flex:5"></i></span>
+            <span class="money"><span>Today</span><span class="num">$7.00 · 2.5M</span></span>
+            <span class="prs"><svg class="i" aria-hidden="true"><use href="#i-pend"/></svg>1 open · 1 merged today</span>
+          </button>
+        </li>
+        <li>
+          <button class="node agent s-ok" data-open="agent">
+            <span class="top"><span class="name">Sefa</span><span class="faint">Operations</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 3 min</span></span>
+            <p>Last tool: Read, 16:52.</p>
+            <span class="strip" role="img" aria-label="Today: worked in three stretches"><i class="w" style="flex:3"></i><i style="flex:3"></i><i class="w" style="flex:4"></i><i style="flex:2"></i><i class="w" style="flex:2"></i></span>
+            <span class="money"><span>Today</span><span class="num">$6.70 · 2.3M</span></span>
+            <span class="prs"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>2 merged today</span>
+          </button>
+        </li>
+      </ul>
+    </div>
 
-  </ul>
-</li>
-</ul>
+    <div class="group you">
+      <button class="node proj" id="n-orchard" data-open="project">
+        <span class="top"><span class="name">Orchard</span></span>
+        <span class="counts"><span>3 agents</span><span class="y"><span class="mk you" aria-hidden="true"></span>1 decision for you</span><span>1 pull request with no author named</span></span>
+        <span class="money"><span>Today</span><span class="num">$15.90 · 5.1M</span></span>
+      </button>
+      <ul class="agents">
+        <li class="you">
+          <button class="node agent s-pend" id="n-tomas" data-open="agent">
+            <span class="top"><span class="name">Tomas</span><span class="faint">Coder</span><span class="state" style="color:var(--work-text)"><span class="mk work" aria-hidden="true"></span>Working · 22 min</span></span>
+            <p>Running Bash for 2 min. 2 sessions.</p>
+            <span class="strip" role="img" aria-label="Today: worked from 09:10 with two short breaks"><i class="w" style="flex:6"></i><i style="flex:1"></i><i class="w" style="flex:5"></i><i style="flex:1"></i><i class="w" style="flex:3"></i></span>
+            <span class="money"><span>Today</span><span class="num">$9.80 · 3.1M</span></span>
+            <span class="prs"><span class="mk you" aria-hidden="true"></span>1 for you · 1 more open · 2 merged today</span>
+          </button>
+        </li>
+        <li>
+          <button class="node agent s-bad" data-open="agent">
+            <span class="top"><span class="name">Ines</span><span class="faint">Coder</span><span class="state"><span class="mk idle" aria-hidden="true"></span>Idle · 40 min</span></span>
+            <p>Last wrote to Odile at 16:10. Nothing back since.</p>
+            <span class="strip" role="img" aria-label="Today: worked until 16:10, idle since"><i class="w" style="flex:7"></i><i style="flex:1"></i><i class="w" style="flex:4"></i><i style="flex:2"></i></span>
+            <span class="money"><span>Today</span><span class="num">$6.10 · 2.0M</span></span>
+            <span class="prs"><svg class="i" aria-hidden="true"><use href="#i-bad"/></svg>1 in trouble · 1 more open</span>
+          </button>
+        </li>
+        <li><button class="fold" data-open="agent"><span class="mk closed" aria-hidden="true"></span>Noor · Designer · closed 3 days</button></li>
+      </ul>
+    </div>
+
+    <div class="group you">
+      <button class="node proj" data-open="project">
+        <span class="top"><span class="name">Lantern</span></span>
+        <span class="counts"><span>3 agents</span><span class="y"><span class="mk you" aria-hidden="true"></span>1 decision for you</span></span>
+        <span class="money"><span>Today</span><span class="num">$9.50 · 3.2M</span></span>
+      </button>
+      <ul class="agents">
+        <li class="you">
+          <button class="node agent s-bad" id="n-bram" data-open="many">
+            <span class="top"><span class="name">Bram</span><span class="faint">Coder</span><span class="state" style="color:var(--work-text)"><span class="mk quiet" aria-hidden="true"></span>Quiet · 12 min</span></span>
+            <p>In a turn, with no tool call for 12 minutes and none running.</p>
+            <span class="strip" role="img" aria-label="Today: worked from 10:00, quiet for 12 minutes"><i class="c" style="flex:2"></i><i class="w" style="flex:9"></i><i style="flex:1"></i></span>
+            <span class="money"><span>Today</span><span class="num">$5.40 · 1.9M</span></span>
+            <span class="prs"><svg class="i" aria-hidden="true"><use href="#i-bad"/></svg><span>2 in trouble · <span class="fy"><span class="mk you" aria-hidden="true"></span>6 for you</span> · 9 more open</span></span>
+          </button>
+        </li>
+        <li class="you">
+          <button class="node agent closed s-pend" data-open="agent">
+            <span class="top"><span class="name">Kei</span><span class="faint">Coder</span><span class="state"><span class="mk closed" aria-hidden="true"></span>Closed · 6 days</span></span>
+            <p>No session is open.</p>
+            <span class="prs"><span class="mk you" aria-hidden="true"></span>2 for you · 1 more open</span>
+          </button>
+        </li>
+        <li>
+          <button class="node agent s-ok" data-open="agent">
+            <span class="top"><span class="name">Juno</span><span class="faint">Coder</span><span class="state"><span class="mk idle" aria-hidden="true"></span>Idle · 15 min</span></span>
+            <p>Last tool: Bash, 16:38.</p>
+            <span class="strip" role="img" aria-label="Today: worked most of the day, idle for 15 minutes"><i class="w" style="flex:10"></i><i style="flex:1"></i></span>
+            <span class="money"><span>Today</span><span class="num">$4.10 · 1.3M</span></span>
+            <span class="prs"><svg class="i" aria-hidden="true"><use href="#i-ok"/></svg>3 merged today</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+  </div>
+</div>
 </div>
 </main>
 
@@ -307,13 +326,12 @@ body:not([data-state="github"]) .gh-down{display:none}
   <button id="fit" aria-label="Fit the whole tree">Fit</button>
 </div>
 <div class="map" aria-hidden="true">
-  <i style="left:10px;top:44px;width:18px"></i>
-  <i style="left:36px;top:22px;width:20px"></i><i style="left:36px;top:66px;width:20px"></i>
-  <i style="left:64px;top:12px;width:30px"></i><i style="left:64px;top:26px;width:30px"></i><i style="left:64px;top:36px;width:30px"></i>
-  <i style="left:64px;top:56px;width:30px"></i><i style="left:64px;top:68px;width:30px"></i><i style="left:64px;top:80px;width:30px"></i><i style="left:64px;top:90px;width:30px"></i>
-  <i class="y" style="left:102px;top:10px;width:40px"></i><i style="left:102px;top:18px;width:40px"></i><i style="left:102px;top:26px;width:40px"></i>
-  <i class="y" style="left:102px;top:54px;width:40px"></i><i style="left:102px;top:62px;width:40px"></i><i class="y" style="left:102px;top:78px;width:40px"></i><i class="y" style="left:102px;top:86px;width:40px"></i>
-  <b style="left:6px;top:6px;width:150px;height:70px"></b>
+  <i style="left:66px;top:12px;width:36px"></i>
+  <i style="left:16px;top:34px;width:36px"></i><i style="left:66px;top:34px;width:36px"></i><i style="left:116px;top:34px;width:36px"></i>
+  <i class="p" style="left:22px;top:48px;width:30px"></i><i class="g" style="left:22px;top:60px;width:30px"></i>
+  <i class="p" style="left:72px;top:48px;width:30px"></i><i class="r" style="left:72px;top:60px;width:30px"></i><i style="left:72px;top:72px;width:30px"></i>
+  <i class="r" style="left:122px;top:48px;width:30px"></i><i class="p" style="left:122px;top:60px;width:30px"></i><i class="g" style="left:122px;top:72px;width:30px"></i>
+  <b style="left:6px;top:6px;width:156px;height:92px"></b>
 </div>
 
 <aside id="panel" aria-label="Details">
@@ -326,12 +344,24 @@ body:not([data-state="github"]) .gh-down{display:none}
       <div style="margin-top:10px"><a class="btn" href="#">Open session</a> <button class="back" style="margin-left:8px">Copy its name</button></div>
     </div>
     <div>
+      <p class="cap">Pull requests</p>
+      <div class="sum" style="margin-top:8px"><span class="y"><span class="mk you" aria-hidden="true"></span>1 for you</span><span class="o">1 more open</span><span class="g">2 merged today</span></div>
+      <div class="box" style="margin-top:8px">
+        <div class="pr you"><button data-open="pull"><span class="t"><span class="mk you" aria-hidden="true"></span><span>Recipes scale to a number of servings</span></span><span class="s">orchard-api#41 · Out of draft · read by Ines at 3f2a91c</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+        <div class="pr"><button data-open="pull"><span class="t"><span>Scale a recipe from its page</span></span><span class="s">orchard-web#58 · Draft · changes asked by Odile</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+      </div>
+      <p class="cap" style="margin-top:14px">Merged today</p>
+      <div class="box" style="margin-top:8px">
+        <a class="row" href="#"><span>A recipe's photo keeps its shape<br><span class="faint">orchard-web#55</span></span><span class="faint num">4 h ago</span></a>
+        <a class="row" href="#"><span>Units on a recipe's page<br><span class="faint">orchard-web#54</span></span><span class="faint num">7 h ago</span></a>
+      </div>
+    </div>
+    <div>
       <p class="cap">Activity · tool names and times only</p>
       <div class="box" style="margin-top:8px">
         <div class="row"><span>Bash</span><span class="faint num">16:53 · running 2 min</span></div>
         <div class="row"><span>Edit</span><span class="faint num">16:51</span></div>
         <div class="row"><span>Read</span><span class="faint num">16:50</span></div>
-        <div class="row"><span>Grep</span><span class="faint num">16:48</span></div>
         <div class="row"><span class="muted">In the last hour: 42 tool calls</span><span class="faint">Bash 18 · Edit 12 · Read 9 · Grep 3</span></div>
       </div>
     </div>
@@ -339,9 +369,8 @@ body:not([data-state="github"]) .gh-down{display:none}
       <p class="cap">Messages with other agents</p>
       <div class="box" style="margin-top:8px">
         <button class="row" data-open="talk"><span><span class="faint">With Ines · last at 15:42</span><br>orchard-api#41 is out of draft on your read.</span><span aria-hidden="true">›</span></button>
-        <button class="row" data-open="talk"><span><span class="faint">With Mara · last at 11:05</span><br>Next for you: orchard-api#44, a recipe's notes.</span><span aria-hidden="true">›</span></button>
+        <button class="row" data-open="talk"><span><span class="faint">With Mara · last at 16:31</span><br>Next for you: orchard-api#44, a recipe's notes.</span><span aria-hidden="true">›</span></button>
       </div>
-      <div class="faint" style="font-size:13px;margin-top:6px">The first line of the last message. Open one to read the conversation.</div>
     </div>
     <div>
       <p class="cap">Spending</p>
@@ -352,14 +381,50 @@ body:not([data-state="github"]) .gh-down{display:none}
       <div class="faint" style="font-size:13px;margin-top:8px">$48.30 in seven days. An estimate: tokens counted from this machine's records, at list prices.</div>
     </div>
     <div>
-      <p class="cap">This session</p>
-      <dl class="facts" style="margin:8px 0 0">
+      <p class="cap">Sessions</p>
+      <dl class="facts" style="margin-top:8px">
+        <dt>Open</dt><dd>2 · the busier one is shown above</dd>
         <dt>Claimed</dt><dd>orchard-api#44</dd>
-        <dt>Branch</dt><dd>ixw-0044_recipe_notes</dd>
         <dt>Permissions</dt><dd>Asks before running commands</dd>
         <dt>Helpers</dt><dd>1 running, 3 finished today</dd>
       </dl>
     </div>
+  </section>
+
+  <section id="p-many">
+    <div class="phead"><div><h2>Bram</h2><div class="muted">Coder · Lantern</div></div><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="box" style="padding:12px 14px;background:var(--raised);border:0">
+      <div style="display:flex;align-items:center;gap:8px;font-weight:650"><span class="mk quiet" aria-hidden="true"></span>Quiet · 12 min</div>
+      <div class="muted" style="margin-top:4px">In a turn, with no tool call for 12 minutes and none running.</div>
+    </div>
+    <div>
+      <p class="cap">Pull requests · 17 open</p>
+      <div class="sum" style="margin-top:8px"><span class="b">2 in trouble</span><span class="y"><span class="mk you" aria-hidden="true"></span>6 for you</span><span class="o">9 more open</span></div>
+      <p class="cap" style="margin-top:14px">For you · 6</p>
+      <div class="box" id="many-you" style="margin-top:8px"></div>
+      <p class="cap" style="margin-top:14px">In trouble · 2</p>
+      <div class="box" style="margin-top:8px">
+        <div class="pr"><button data-open="pull"><span class="t"><span>Larger text in the reader</span></span><span class="s">lantern-app#15 · Draft · no read yet</span><span class="tr">Conflicts</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+        <div class="pr"><button data-open="pull"><span class="t"><span>Highlights sync between devices</span></span><span class="s">lantern-app#31 · Out of draft · read by Juno at 9c04e1b</span><span class="tr">Checks failed 2 h ago</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+      </div>
+      <p class="cap" style="margin-top:14px">Other open · 9</p>
+      <div class="box" id="many-open" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <section id="p-pull">
+    <div class="phead"><div><button class="back" data-open="agent">‹ Tomas</button><div class="faint">orchard-api#41</div><h2>Recipes scale to a number of servings</h2></div><button class="x" data-close aria-label="Close">✕</button></div>
+    <div><a class="btn" href="#">Open on GitHub</a> <button class="back" style="margin-left:8px">Next thing for you ›</button></div>
+    <dl class="facts">
+      <dt>Agent</dt><dd>Tomas <span class="faint">· from the line "Agent: Tomas"</span></dd>
+      <dt>Draft</dt><dd>Out of draft since 15:42</dd>
+      <dt>Read</dt><dd>"Read: can leave draft at 3f2a91c." <span class="faint">· Ines, 15:40</span></dd>
+      <dt>Head commit</dt><dd>3f2a91c <span class="faint">· the one that was read</span></dd>
+      <dt>Checks</dt><dd>Passed <span class="faint">· 1 h ago</span></dd>
+      <dt>Conflicts</dt><dd>None</dd>
+      <dt>Closes</dt><dd>orchard-api#38</dd>
+    </dl>
+    <div class="faint" style="font-size:13px">3 of 11 things that need you. Fremen shows what GitHub records. This one is "for you" because it is out of draft, it was read at the commit it is on now, and it has no failed check and no conflict. Fremen does not merge.</div>
   </section>
 
   <section id="p-talk">
@@ -373,24 +438,35 @@ body:not([data-state="github"]) .gh-down{display:none}
     <div class="faint" style="font-size:13px">These are messages one agent sent another. Nothing a person typed to an agent appears here or anywhere else.</div>
   </section>
 
-  <section id="p-pull">
-    <div class="phead"><div><div class="faint">orchard-api#41</div><h2>Recipes scale to a number of servings</h2></div><button class="x" data-close aria-label="Close">✕</button></div>
-    <div><a class="btn" href="#">Open on GitHub</a></div>
-    <dl class="facts" style="margin:0">
-      <dt>Agent</dt><dd>Tomas <span class="faint">· from the line "Agent: Tomas"</span></dd>
-      <dt>Draft</dt><dd>Out of draft since 15:42</dd>
-      <dt>Read</dt><dd>"Read: can leave draft." <span class="faint">· Ines, 15:40</span></dd>
-      <dt>Last push</dt><dd>15:36 <span class="faint">· before the read</span></dd>
-      <dt>Checks</dt><dd>Green <span class="faint">· last run today, 15:02</span></dd>
-      <dt>Conflicts</dt><dd>None</dd>
-      <dt>Closes</dt><dd>orchard-api#38</dd>
-      <dt>Needs first</dt><dd>Nothing</dd>
-    </dl>
-    <div class="faint" style="font-size:13px">Fremen shows what GitHub records. It marks this for you because it is out of draft, its last "Read: can leave draft." line is newer than its last push, and it has no failed check and no conflict. It does not merge.</div>
+  <section id="p-project">
+    <div class="phead"><div><h2>Orchard</h2><div class="muted">3 agents · 5 pull requests open</div></div><button class="x" data-close aria-label="Close">✕</button></div>
+    <div>
+      <p class="cap">Decisions asked of you · 1</p>
+      <div class="box" style="margin-top:8px">
+        <div class="pr you"><button data-open="decision"><span class="t"><span class="mk you" aria-hidden="true"></span><span>How long is a shared recipe link valid?</span></span><span class="s">orchard-api#40 · 6 days · holds up 2 issues</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">Pull requests with no author named · 1</p>
+      <div class="box" style="margin-top:8px">
+        <div class="pr"><button data-open="pull"><span class="t"><span>A shopping list from a recipe</span></span><span class="s">orchard-web#61 · Draft · no read yet</span></button><a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>
+      </div>
+      <div class="faint" style="font-size:13px;margin-top:6px">Its description has no "Agent:" line, so it belongs to no agent's node.</div>
+    </div>
+    <div>
+      <p class="cap">Spending today</p>
+      <div class="num" style="font-size:22px;line-height:28px;font-weight:650;margin-top:6px">$15.90 <span class="faint" style="font-size:14px;font-weight:400">· 5.1M tokens · 35% of everyone's</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+        <div><div style="display:flex;justify-content:space-between"><span>Tomas</span><span class="num muted">$9.80</span></div><div class="meter"><i style="width:62%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span>Ines</span><span class="num muted">$6.10</span></div><div class="meter"><i style="width:38%"></i></div></div>
+        <div><div style="display:flex;justify-content:space-between"><span>Noor</span><span class="num muted">$0.00</span></div><div class="meter"><i style="width:0"></i></div></div>
+      </div>
+      <div class="faint" style="font-size:13px;margin-top:10px">An estimate: tokens counted from this machine's records, at list prices. A plan with a flat fee is not billed this way.</div>
+    </div>
   </section>
 
   <section id="p-decision">
-    <div class="phead"><div><div class="faint">Orchard · a decision asked of you · 6 days</div><h2>How long is a shared recipe link valid?</h2></div><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="phead"><div><button class="back" data-open="project">‹ Orchard</button><div class="faint">A decision asked of you · 6 days</div><h2>How long is a shared recipe link valid?</h2></div><button class="x" data-close aria-label="Close">✕</button></div>
     <div><a class="btn" href="#">Open the issue on GitHub</a> <button class="back" style="margin-left:8px">Next thing for you ›</button></div>
     <div>
       <p class="cap">Recommendation</p>
@@ -404,30 +480,7 @@ body:not([data-state="github"]) .gh-down{display:none}
         <div class="row"><span>orchard-web#52 · The share sheet</span><span class="faint">blocked by this</span></div>
       </div>
     </div>
-    <div class="faint" style="font-size:13px">From the issue's label for the owner and its "blocked by" links. 1 of 6 things that need you, in this order: decisions that hold up work, then pull requests out of draft and read, oldest first.</div>
-  </section>
-
-  <section id="p-project">
-    <div class="phead"><div><h2>Orchard</h2><div class="muted">3 agents · 4 pull requests · 1 decision</div></div><button class="x" data-close aria-label="Close">✕</button></div>
-    <div>
-      <p class="cap">Spending today</p>
-      <div class="num" style="font-size:22px;line-height:28px;font-weight:650;margin-top:6px">$22.90 <span class="faint" style="font-size:14px;font-weight:400">· 7.6M tokens · 56% of everyone's</span></div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
-        <div><div style="display:flex;justify-content:space-between"><span>Tomas</span><span class="num muted">$9.80</span></div><div class="meter"><i style="width:43%"></i></div></div>
-        <div><div style="display:flex;justify-content:space-between"><span>Odile</span><span class="num muted">$7.00</span></div><div class="meter"><i style="width:31%"></i></div></div>
-        <div><div style="display:flex;justify-content:space-between"><span>Ines</span><span class="num muted">$6.10</span></div><div class="meter"><i style="width:27%"></i></div></div>
-      </div>
-      <div class="faint" style="font-size:13px;margin-top:10px">$131.40 in seven days. An estimate: tokens counted from this machine's records, at list prices. A plan with a flat fee is not billed this way.</div>
-    </div>
-    <div>
-      <p class="cap">Pull requests</p>
-      <div class="box" style="margin-top:8px">
-        <div class="row"><span>Out of draft · read</span><span class="num">1</span></div>
-        <div class="row"><span>Out of draft · checks failed</span><span class="num">1</span></div>
-        <div class="row"><span>Draft · changes asked</span><span class="num">1</span></div>
-        <div class="row"><span>Draft · read, changed since</span><span class="num">1</span></div>
-      </div>
-    </div>
+    <div class="faint" style="font-size:13px">1 of 11 things that need you. The order: decisions that hold up work, then pull requests, oldest first.</div>
   </section>
 </aside>
 
@@ -444,6 +497,21 @@ body:not([data-state="github"]) .gh-down{display:none}
   var q = new URLSearchParams(location.search), root = document.documentElement, body = document.body;
   var world = document.getElementById('world'), canvas = document.getElementById('canvas');
   var z = parseFloat(q.get('zoom')) || 1, x = parseFloat(q.get('x')) || 0, y = parseFloat(q.get('y')) || 0;
+  // the long list in one agent's panel: invented titles, drawn from two short arrays
+  function rows(id, items, you) {
+    document.getElementById(id).innerHTML = items.map(function (it) {
+      return '<div class="pr' + (you ? ' you' : '') + '"><button data-open="pull"><span class="t">' + (you ? '<span class="mk you" aria-hidden="true"></span>' : '') +
+        '<span>' + it[1] + '</span></span><span class="s">lantern-app#' + it[0] + ' · ' + it[2] + '</span></button>' +
+        '<a href="#" aria-label="Open on GitHub" title="Open on GitHub"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg></a></div>';
+    }).join('');
+  }
+  rows('many-you', [[17, 'A reading list that works offline', 'Out of draft · read by Juno at 51b7d02'], [18, 'Save an article from the share menu', 'Out of draft · read by Juno at a04c9e7'],
+    [21, 'Highlights stay after an update', 'Out of draft · read by Juno at 7e11f3a'], [22, 'A night theme for the reader', 'Out of draft · read by Odile at c92d4b8'],
+    [24, 'Remember the place in a long article', 'Out of draft · read by Juno at 0d6a5c1'], [26, 'Open a saved article from a notification', 'Out of draft · read by Juno at e3b8a90']], true);
+  rows('many-open', [[19, 'Sort the reading list by date saved', 'Draft · no read yet'], [20, 'Tags on a saved article', 'Draft · changes asked by Juno'],
+    [23, 'Search inside saved articles', 'Draft · read by Juno · changed since'], [25, 'Export highlights as text', 'Out of draft · no Read line'],
+    [27, 'A widget with the next article', 'Draft · no read yet'], [28, 'Share a highlight as a picture', 'Draft · no read yet'],
+    [29, 'Estimated reading time', 'Draft · read by Juno at 4a7c2e9'], [30, 'Archive an article with one swipe', 'Draft · no read yet'], [32, 'Fonts to choose from in the reader', 'Draft · no read yet']], false);
   function theme(t) { root.dataset.theme = t; document.getElementById('theme').textContent = t === 'light' ? 'Dark' : 'Light'; }
   theme(q.get('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   document.getElementById('theme').onclick = function () { theme(root.dataset.theme === 'light' ? 'dark' : 'light'); };
@@ -454,24 +522,30 @@ body:not([data-state="github"]) .gh-down{display:none}
     document.getElementById('zreset').textContent = Math.round(z * 100) + '%';
   }
   function zoom(f) { z = Math.min(2, Math.max(0.3, z * f)); paint(); }
+  function centre() { x = Math.max(0, Math.round((canvas.clientWidth - (body.dataset.panel ? 440 : 0) - world.offsetWidth * z) / 2)); }
   document.getElementById('zin').onclick = function () { zoom(1.2); };
   document.getElementById('zout').onclick = function () { zoom(1 / 1.2); };
-  document.getElementById('zreset').onclick = function () { z = 1; x = y = 0; paint(); };
+  document.getElementById('zreset').onclick = function () { z = 1; y = 0; centre(); paint(); };
   document.getElementById('fit').onclick = function () {
-    z = 1; var w = world.scrollWidth, h = world.scrollHeight;
-    z = Math.min(1, canvas.clientWidth / w, canvas.clientHeight / h); x = y = 0; paint();
+    z = Math.min(1, (canvas.clientWidth - (body.dataset.panel ? 440 : 0)) / world.offsetWidth, canvas.clientHeight / world.offsetHeight); y = 0; centre(); paint();
   };
   canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
   var from = null;
   canvas.addEventListener('pointerdown', function (e) { if (e.target.closest('button,a')) return; from = [e.clientX - x, e.clientY - y]; canvas.classList.add('drag'); canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', function (e) { if (!from) return; x = e.clientX - from[0]; y = e.clientY - from[1]; paint(); });
   canvas.addEventListener('pointerup', function () { from = null; canvas.classList.remove('drag'); });
-  function panel(p) { if (p) body.dataset.panel = p; else delete body.dataset.panel; }
+  var BACK = { pull: 'agent', talk: 'agent', decision: 'project' };
+  var NODE = { agent: 'n-tomas', pull: 'n-tomas', talk: 'n-tomas', many: 'n-bram', project: 'n-orchard', decision: 'n-orchard' };
+  function panel(p) {
+    if (p) body.dataset.panel = p; else delete body.dataset.panel;
+    document.querySelectorAll('.node[aria-pressed]').forEach(function (n) { n.removeAttribute('aria-pressed'); });
+    if (p && NODE[p]) document.getElementById(NODE[p]).setAttribute('aria-pressed', 'true');
+  }
   document.addEventListener('click', function (e) {
     var o = e.target.closest('[data-open]'), c = e.target.closest('[data-close]');
     if (o) panel(o.dataset.open); else if (c) panel(null);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') panel(body.dataset.panel === 'talk' ? 'agent' : null); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') panel(BACK[body.dataset.panel] || null); });
   var only = document.getElementById('only');
   function setOnly(on) { if (on) body.dataset.only = 'you'; else delete body.dataset.only; only.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   only.onclick = function () { setOnly(body.dataset.only !== 'you'); };
@@ -482,6 +556,7 @@ body:not([data-state="github"]) .gh-down{display:none}
   setMerged(q.get('merged') === '1');
   panel(q.get('panel'));
   if (q.get('state')) body.dataset.state = q.get('state');
+  if (!q.get('x')) centre();
   paint();
 })();
 </script>
