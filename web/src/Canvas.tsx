@@ -8,10 +8,10 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { createContext, useContext, useEffect, useMemo } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
 import type { Need, Status, TreeNode } from '../../server/events.ts'
 import { duration } from './ago.ts'
-import { groupWords, shortFolder, summaryWords } from './holding.ts'
+import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
 import { useNow } from './useHub.ts'
 
@@ -23,24 +23,35 @@ export const WORD: Record<Status, string> = {
   unknown: 'Not read yet',
 }
 
+export const Words = ({ parts }: { parts: Part[] }) =>
+  parts.map((p, i) => (
+    <Fragment key={p.text}>
+      {i > 0 && ' · '}
+      {p.forYou && <span className="for-you">◆ </span>}
+      {p.text}
+    </Fragment>
+  ))
+
+/** Four lines at most: who and how, its sessions or folder, and what it holds in words. */
 export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; now: number }) {
   return (
     <>
-      <strong>{node.name}</strong>
-      {node.role && <span>{node.role}</span>}
-      {node.status && (
-        <span className={`status status-${node.status}`}>
-          {WORD[node.status]}
-          {node.since && ` for ${duration(node.since, now)}`}
-        </span>
-      )}
+      <div className="top">
+        <strong>{node.name}</strong>
+        {node.role && <span className="role">{node.role}</span>}
+        {node.status && (
+          <span className={`status status-${node.status}`}>
+            {WORD[node.status]}
+            {node.since && ` for ${duration(node.since, now)}`}
+          </span>
+        )}
+      </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
       {node.type === 'agent' && node.holds.sessions.length > 1 && (
         <span>{node.holds.sessions.length} sessions</span>
       )}
       <span className="words">
-        {needs > 0 && <span className="for-you">◆ </span>}
-        {node.summary ? summaryWords(node.summary, needs) : groupWords(node)}
+        <Words parts={partsOf(node, needs)} />
       </span>
     </>
   )

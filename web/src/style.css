@@ -109,27 +109,49 @@ header details ul {
   border-width: 2px;
   border-color: CanvasText;
 }
-.node:has(.status-closed) {
+.node .top {
+  display: flex;
+  gap: 0.5rem;
+}
+.node .role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node .status {
+  flex: none;
+  margin-left: auto;
+}
+/* Only who it is goes quiet. What a closed agent holds for the owner must not. */
+.node:has(.status-closed) .top {
   color: GrayText;
 }
 .trouble {
   font-weight: 600;
 }
-/* Plain values until the design's colours land: green, warning and trouble sum up pull requests. */
-.node.sum-merged {
-  background: color-mix(in srgb, light-dark(#15803d, #4ade80) 8%, Canvas);
-  border: 2px solid light-dark(#15803d, #4ade80);
-}
+/* The designer's colours, from #19: pending, merged and trouble sum up an agent's pull requests. */
 .node.sum-pending {
-  background: color-mix(in srgb, light-dark(#b45309, #fbb040) 8%, Canvas);
-  border: 2px solid light-dark(#b45309, #fbb040);
+  border: 2px solid light-dark(#f0a23b, #ffb65a);
+  background: light-dark(#fff1dc, #2b2114);
+}
+.node.sum-pending .words {
+  color: light-dark(#9a4b00, #ffb65a);
+}
+.node.sum-merged {
+  border: 2px solid light-dark(#1f8a63, #4fc79a);
+  background: light-dark(#e3f4ec, #12261f);
+}
+.node.sum-merged .words {
+  color: light-dark(#17694b, #6fd3ab);
 }
 .node.sum-trouble {
-  background: color-mix(in srgb, light-dark(#b91c1c, #f87171) 8%, Canvas);
-  border: 3px solid light-dark(#b91c1c, #f87171);
+  border: 2px solid light-dark(#c5372d, #ff8a80);
+  background: light-dark(#fbe9e7, #2d1716);
+}
+.node.sum-trouble .words {
+  color: light-dark(#b3261e, #ff8a80);
 }
 .for-you {
-  color: light-dark(#b45309, #fbb040);
+  color: light-dark(#9a4b00, #ffb65a);
 }
 header .needs {
   border-left: 3px solid light-dark(#b45309, #fbb040);

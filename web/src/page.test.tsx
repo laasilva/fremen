@@ -4,7 +4,7 @@ import type { Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server
 import { TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ago } from './ago.ts'
-import { holderOf, inPanelOrder, needsIn, shortFolder, summaryWords } from './holding.ts'
+import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
 
@@ -62,17 +62,23 @@ describe('the tree on the canvas', () => {
   })
 
   it.each([
-    [{ open: 6, trouble: 1, merged: 2 }, 2, '1 in trouble · 2 for you · 3 open · 2 merged today'],
+    [{ open: 6, trouble: 1, merged: 2 }, 2, '1 in trouble · 2 for you · 3 more open · 2 merged today'],
     [{ open: 1, trouble: 0, merged: 2 }, 0, '1 open · 2 merged today'],
     [{ open: 0, trouble: 0, merged: 3 }, 0, '3 merged today'],
     [{ open: 0, trouble: 0, merged: 0 }, 0, ''],
   ])('sums up %o with %i for the owner as "%s"', (counts, forYou, words) =>
-    expect(summaryWords({ state: 'none', ...counts } as Summary, forYou)).toBe(words),
+    expect(
+      summaryParts({ state: 'none', ...counts } as Summary, forYou)
+        .map((p) => p.text)
+        .join(' · '),
+    ).toBe(words),
   )
 
   it('marks a node that holds something for the owner, and counts several sessions', () => {
     const summary: Summary = { state: 'pending', open: 1, trouble: 0, merged: 0 }
-    expect(text(node('Ada', { summary }), 1)).toContain('◆')
+    const plain = (n: TreeNode, needs: number) => text(n, needs).replace(/<[^>]+>/g, '')
+    const troubled = { ...summary, open: 3, trouble: 1 }
+    expect(plain(node('Ada', { summary: troubled }), 1)).toContain('1 in trouble · ◆ 1 for you · 1 more open')
     expect(text(node('Ada', { summary }))).not.toContain('◆')
     const session = { id: '1', status: 'idle' as const, since: at, startedAt: at, desktopId: null, folder: null }
     const two = node('Ada', { holds: { ...node('x').holds, sessions: [session, session] } })
@@ -83,8 +89,9 @@ describe('the tree on the canvas', () => {
     const project = node('Example', { type: 'project', status: null, children: [node('Grace')] })
     const issue = { decides: true, repository: pull.repository, number: 1 } as OwnerIssue
     const holds = { ...project.holds, pulls: [{ ...pull, agent: null }], issues: [issue, { ...issue, decides: false }] }
-    expect(text({ ...project, holds })).toContain(
-      '1 agent · 1 decision for you · 1 thing only you can do · 1 pull request with no author named',
+    const plain = text({ ...project, holds }).replace(/<[^>]+>/g, '')
+    expect(plain).toContain(
+      '1 agent · ◆ 1 decision for you · ◆ 1 thing only you can do · 1 pull request with no author named',
     )
     const outside = { ...holds, issues: [], pulls: [pull] }
     expect(text({ ...project, holds: outside })).toContain('1 pull request with no author in the roster')

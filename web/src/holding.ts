@@ -22,39 +22,49 @@ export function needsIn(node: TreeNode, needs: Need[]): number {
   return needs.filter((n) => own.has(n.item)).length
 }
 
+/** A piece of a node's words. The diamond stands before the ones that are the owner's turn. */
+export type Part = { text: string; forYou?: boolean }
+
+const some = (parts: (Part | false)[]) => parts.filter((p) => p !== false)
+
 /**
  * An agent's pull requests in words, the most pressing first, leaving out what is zero:
- * "1 in trouble · 2 for you · 3 open · 2 merged today". Open counts the rest.
+ * "1 in trouble · 2 for you · 3 more open · 2 merged today". "Open" counts the rest.
  */
-export function summaryWords({ open, trouble, merged }: Summary, forYou: number): string {
+export function summaryParts({ open, trouble, merged }: Summary, forYou: number): Part[] {
   const rest = open - trouble - forYou
-  return [
-    trouble > 0 && `${trouble} in trouble`,
-    forYou > 0 && `${forYou} for you`,
-    rest > 0 && `${rest} open`,
-    merged > 0 && `${merged} merged today`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return some([
+    trouble > 0 && { text: `${trouble} in trouble` },
+    forYou > 0 && { text: `${forYou} for you`, forYou: true },
+    rest > 0 && { text: trouble + forYou > 0 ? `${rest} more open` : `${rest} open` },
+    merged > 0 && { text: `${merged} merged today` },
+  ])
 }
 
+/** What a project's or a group's pull requests with no agent lack. */
+export const noAuthor = ({ holds }: TreeNode) =>
+  `with no author ${holds.pulls.some((p) => p.agent !== null) ? 'in the roster' : 'named'}`
+
 /** A project's or a group's second line: its agents, and what its own panel lists. */
-export function groupWords({ children, holds }: TreeNode): string {
+export function groupParts(node: TreeNode): Part[] {
+  const { children, holds } = node
   const decisions = holds.issues.filter((i) => i.decides).length
   const things = holds.issues.length - decisions
   const agents = children.filter((c) => c.type === 'agent').length
   const sessions = children.filter((c) => c.type === 'session').length
-  const author = holds.pulls.some((p) => p.agent !== null) ? 'in the roster' : 'named'
-  return [
-    agents > 0 && count(agents, 'agent'),
-    sessions > 0 && count(sessions, 'session'),
-    decisions > 0 && `${count(decisions, 'decision')} for you`,
-    things > 0 && `${count(things, 'thing')} only you can do`,
-    holds.pulls.length > 0 && `${count(holds.pulls.length, 'pull request')} with no author ${author}`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return some([
+    agents > 0 && { text: count(agents, 'agent') },
+    sessions > 0 && { text: count(sessions, 'session') },
+    decisions > 0 && { text: `${count(decisions, 'decision')} for you`, forYou: true },
+    things > 0 && { text: `${count(things, 'thing')} only you can do`, forYou: true },
+    holds.pulls.length > 0 && {
+      text: `${count(holds.pulls.length, 'pull request')} ${noAuthor(node)}`,
+    },
+  ])
 }
+
+export const partsOf = (node: TreeNode, needs: number): Part[] =>
+  node.summary ? summaryParts(node.summary, needs) : groupParts(node)
 
 const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
 
