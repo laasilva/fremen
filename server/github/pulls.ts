@@ -1,9 +1,10 @@
-import type { MergedPull, OpenPull, ReadLine } from '../events.ts'
+import type { MergedPull, OpenPull, OwnerIssue, ReadLine } from '../events.ts'
 import { startOfDay } from './query.ts'
 
 export type Pulls = {
   open: OpenPull[]
   merged: MergedPull[]
+  issues: OwnerIssue[]
   /** What the reading leaves out, in one sentence, or null when it is whole. */
   problem: string | null
 }
@@ -56,6 +57,12 @@ function checksOf(rollup: Rollup): OpenPull['checks'] {
   return { state, ranAt: times.toSorted().at(-1) ?? null }
 }
 
+/** The pull requests a description names in `needs #N first`, as `owner/name#N`. */
+export function needsFirst(text: string, repository: string): string[] {
+  const found = text.matchAll(/\bneeds ([\w.-]+\/[\w.-]+)?#(\d+) first\b/gi)
+  return [...new Set([...found].map((m) => `${m[1] ?? repository}#${m[2]}`))]
+}
+
 type RawPull = { number: number; title: string; url: string; body: string }
 type RawRepository = {
   nameWithOwner: string
@@ -70,7 +77,40 @@ type RawRepository = {
     })[]
   }
   merged: { nodes: (RawPull & { mergedAt: string })[] }
+  issues: {
+    totalCount: number
+    nodes: (RawPull & {
+      createdAt: string
+      blocking: {
+        nodes: {
+          number: number
+          state: string
+          repository: { nameWithOwner: string }
+          assignees: { totalCount: number }
+          closedByPullRequestsReferences: { nodes: { state: string }[] }
+        }[]
+      }
+    })[]
+  }
 }
+
+const ownerIssue = (repository: string, i: RawRepository['issues']['nodes'][number]): OwnerIssue => ({
+  repository,
+  number: i.number,
+  title: i.title,
+  url: i.url,
+  openedAt: i.createdAt,
+  decides: /^#+\s*decide first\b/im.test(i.body),
+  recommendations: lines(i.body).filter((l) => l.startsWith('Recommendation:')),
+  holdsUp: i.blocking.nodes
+    .filter(
+      (b) =>
+        b.state === 'OPEN' &&
+        (b.assignees.totalCount > 0 ||
+          b.closedByPullRequestsReferences.nodes.some((p) => p.state === 'OPEN')),
+    )
+    .map((b) => `${b.repository.nameWithOwner}#${b.number}`),
+})
 
 const shared = (repository: string, p: RawPull) => ({
   repository,
@@ -93,10 +133,13 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
   const read = repositories.flatMap((_, i) => data[`r${i}`] ?? [])
   const unseen = repositories.filter((_, i) => !data[`r${i}`])
   const cut = read.filter((r) => r.open.totalCount > r.open.nodes.length)
+  const cutIssues = read.filter((r) => r.issues.totalCount > r.issues.nodes.length)
   const problems = [
     unseen.length > 0 && `GitHub didn't show ${unseen.join(', ')}.`,
     cut.length > 0 &&
       `Only the oldest ${cut[0]!.open.nodes.length} open pull requests show for ${cut.map((r) => r.nameWithOwner).join(', ')}.`,
+    cutIssues.length > 0 &&
+      `Only the oldest ${cutIssues[0]!.issues.nodes.length} issues for the owner show for ${cutIssues.map((r) => r.nameWithOwner).join(', ')}.`,
   ].filter((p) => p !== false)
 
   return {
@@ -110,8 +153,12 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
           read: latestRead(agentOf(p.body), p.comments.nodes),
           checks: checksOf(p.commits.nodes[0]?.commit.statusCheckRollup ?? null),
           conflicts: p.mergeable === 'CONFLICTING',
+          needsFirst: needsFirst(p.body, r.nameWithOwner),
         })),
       )
+      .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
+    issues: read
+      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i)))
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     merged: read
       .flatMap((r) =>

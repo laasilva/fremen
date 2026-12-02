@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process'
 
+/** The label on an issue that waits for the owner. */
+export const OWNER_LABEL = 'needs: owner'
+
 /**
  * One request for every watched repository, each asked directly. GitHub's search would take fewer
  * points, but it can leave a repository out without saying so.
@@ -28,6 +31,18 @@ fragment pulls on Repository {
   }
   merged: pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
     nodes { number title url mergedAt body }
+  }
+  issues(states: OPEN, first: 50, labels: ["${OWNER_LABEL}"], orderBy: {field: CREATED_AT, direction: ASC}) {
+    totalCount
+    nodes {
+      number title url createdAt body
+      blocking(first: 20) { nodes {
+        number state
+        repository { nameWithOwner }
+        assignees(first: 1) { totalCount }
+        closedByPullRequestsReferences(first: 5) { nodes { state } }
+      } }
+    }
   }
 }`
 }
