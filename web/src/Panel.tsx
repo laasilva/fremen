@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation } from './Activity.tsx'
 import { ago, duration } from './ago.ts'
@@ -99,7 +99,29 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
   const [talk, setTalk] = useState<string | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const shown = useRef<HTMLLIElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  /** Where the panel was, and which button opened what it shows now. */
+  const left = useRef<{ scroll: number; opens: string } | null>(null)
+  const leave = (opens: string) => {
+    left.current = { scroll: panel.current?.scrollTop ?? 0, opens }
+  }
+  // Back from a conversation or a pull request's facts, to the same place and the same button.
+  useLayoutEffect(() => {
+    if (!panel.current || !left.current) return
+    if (facts || talk) {
+      panel.current.scrollTop = 0
+      panel.current.querySelector('button')?.focus()
+      return
+    }
+    const { scroll, opens } = left.current
+    left.current = null
+    panel.current.scrollTop = scroll
+    const buttons = panel.current.querySelectorAll<HTMLElement>('[data-opens]')
+    const button = [...buttons].find((b) => b.dataset.opens === opens)
+    button?.focus({ preventScroll: true })
+  }, [facts, talk])
   useEffect(() => {
+    left.current = null
     setFacts(null)
     setTalk(null)
     heading.current?.focus()
@@ -121,7 +143,7 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
   }, [close, facts, talk])
   if (pull)
     return (
-      <aside className="panel" aria-label={pull.title}>
+      <aside ref={panel} className="panel" aria-label={pull.title}>
         <button type="button" onClick={() => setFacts(null)}>
           Back to {node.name}
         </button>
@@ -130,7 +152,7 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
     )
   if (talk)
     return (
-      <aside className="panel" aria-label={`${node.name} and ${talk}`}>
+      <aside ref={panel} className="panel" aria-label={`${node.name} and ${talk}`}>
         <button type="button" onClick={() => setTalk(null)}>
           Back to {node.name}
         </button>
@@ -152,7 +174,7 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
     className: waits.has(id) ? 'needs-you' : undefined,
   })
   return (
-    <aside className="panel" aria-label={node.name}>
+    <aside ref={panel} className="panel" aria-label={node.name}>
       <button type="button" onClick={close}>
         Close
       </button>
@@ -191,7 +213,14 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
             {inPanelOrder(pulls, needs).map((p) => (
               <li key={p.url} {...at(itemOf('pull', p))}>
                 {waits.has(itemOf('pull', p)) && <span className="for-you">◆ for you</span>}{' '}
-                <button type="button" onClick={() => setFacts(itemOf('pull', p))}>
+                <button
+                  type="button"
+                  data-opens={itemOf('pull', p)}
+                  onClick={() => {
+                    leave(itemOf('pull', p))
+                    setFacts(itemOf('pull', p))
+                  }}
+                >
                   {p.title}
                 </button>
                 <PullText pull={p} now={now} />
@@ -231,7 +260,16 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
           </ul>
         </section>
       )}
-      {activity && <ActivitySection activity={activity} now={now} talk={setTalk} />}
+      {activity && (
+        <ActivitySection
+          activity={activity}
+          now={now}
+          talk={(other) => {
+            leave(other)
+            setTalk(other)
+          }}
+        />
+      )}
     </aside>
   )
 }
