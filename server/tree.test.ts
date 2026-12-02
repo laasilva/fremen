@@ -75,6 +75,17 @@ const held = (tree: TreeNode, name: string) => {
 }
 
 describe('the tree', () => {
+  it('says since when a closed agent has been closed, and only a closed one', () => {
+    const at = '2030-01-01T10:00:00.000Z'
+    const since = (sessions: OpenSession[] | null, known: Map<string, string>) =>
+      every(buildTree(config.roster, sessions, undefined, [], known)).find((n) => n.name === 'Grace')!.since
+    const known = new Map([['Grace', at]])
+    expect(since([], known)).toBe(at)
+    expect(since([], new Map())).toBeNull()
+    expect(since(null, known)).toBeNull()
+    expect(since([open('1', 'Grace')], known)).not.toBe(at)
+  })
+
   it('is the planner, the projects and their agents, and shows a closed agent', () => {
     expect(draw(buildTree(config.roster, [open('1', 'Ada'), open('2', 'Grace', 'busy')]))).toEqual([
       'Ada idle',

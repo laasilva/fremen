@@ -28,7 +28,7 @@ import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode }
 import { still } from './light.ts'
 import { ForYou, Mark } from './Mark.tsx'
 import { figure, today } from './Spending.tsx'
-import { Lamp, State } from './State.tsx'
+import { Lamp, State, stateWords } from './State.tsx'
 import { useNow } from './useHub.ts'
 
 const TINT = { trouble: 'fr-w-bad', pending: 'fr-w-pend', merged: 'fr-w-ok' }
@@ -63,7 +63,7 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
     return (
       <>
         <Lamp of="closed" />
-        {[node.name, node.role, 'Closed'].filter(Boolean).join(' · ')}
+        {[node.name, node.role, stateWords({ status: 'closed', since: node.since, now })].filter(Boolean).join(' · ')}
       </>
     )
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''

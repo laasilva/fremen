@@ -47,6 +47,7 @@ try {
           const owned = sessions.map((s) => ({
             id: s.id,
             owner: s.name !== null && names.has(s.name) ? s.name : null,
+            since: s.statusSince,
           }))
           digests = await transcripts.read(owned)
           const contexts = new Map<string, number>()
@@ -56,6 +57,7 @@ try {
           return {
             activity: await activities(names, sessions, digests, textOf),
             spending: spendings(names, transcripts.used(), contexts, config.prices),
+            lastOpen: transcripts.lastOpen(),
           }
         }),
       SESSIONS_EVERY_MS,
@@ -78,7 +80,7 @@ try {
     if (stopping) return
     stopping = true
     for (const stopPolling of polls) stopPolling()
-    void Promise.all([running.close(), transcripts.save().catch(() => {})])
+    void Promise.all([running.close(), transcripts.stop().catch(() => {})])
       .then(end)
       .finally(() => process.exit(0))
   }
