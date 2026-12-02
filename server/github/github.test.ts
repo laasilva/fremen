@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
-import { agentOf, parsePulls, readLineOf } from './pulls.ts'
+import { canMerge } from '../needs.ts'
+import { agentOf, needsFirst, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
@@ -16,14 +17,29 @@ const raw = (change: object = {}) => ({
   createdAt: day(1),
   body: 'Agent: Grace\n\nCloses #3',
   mergeable: 'MERGEABLE',
+  closingIssuesReferences: { nodes: [] },
   comments: { nodes: [] },
   commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...change,
 })
 const APP = 'example-org/example-app'
-const answer = (open: object[], merged: object[] = [], totalCount = open.length) =>
+const answer = (
+  open: object[],
+  merged: object[] = [],
+  totalCount = open.length,
+  issues: object[] = [],
+  assigned: number[] = [],
+) =>
   JSON.stringify({
-    data: { r0: { nameWithOwner: APP, open: { totalCount, nodes: open }, merged: { nodes: merged } } },
+    data: {
+      r0: {
+        nameWithOwner: APP,
+        open: { totalCount, nodes: open },
+        merged: { nodes: merged },
+        issues: { totalCount: issues.length, nodes: issues },
+        assigned: { nodes: assigned.map((number) => ({ number })) },
+      },
+    },
   })
 const parse = (json: string, now?: Date) => parsePulls(json, [APP], now)
 const one = (change: object) => parse(answer([raw(change)])).open[0]!
@@ -67,6 +83,22 @@ describe("a reader's word", () => {
   })
 })
 
+describe('a read older than the last commit', () => {
+  const pushed = (committed: number, read: number) =>
+    one({
+      isDraft: false,
+      comments: { nodes: [comment('Agent: Ada\nRead: can leave draft.', read)] },
+      commits: { nodes: [{ commit: { committedDate: day(committed), statusCheckRollup: null } }] },
+    })
+
+  it('does not mark a pull request pushed to after its read, until it is read again', () => {
+    expect(pushed(2, 3)).toMatchObject({ changedSinceRead: false })
+    expect(canMerge(pushed(2, 3))).toBe(true)
+    expect(pushed(4, 3)).toMatchObject({ changedSinceRead: true })
+    expect(canMerge(pushed(4, 3))).toBe(false)
+  })
+})
+
 describe('whether it changed since it was read', () => {
   const changed = (line: string, commit: { oid?: string; committedDate: string }) =>
     one({
@@ -88,6 +120,27 @@ describe('whether it changed since it was read', () => {
   })
 
   it('is false without a read', () => expect(one({}).changedSinceRead).toBe(false))
+})
+
+describe('with several readers', () => {
+  const read = (...nodes: object[]) => one({ isDraft: false, comments: { nodes } })
+  const says = (by: string, word: string, n: number) => comment(`Agent: ${by}\nRead: ${word}.`, n)
+
+  it('is held back while the latest line of any of them asks for changes, and says who', () => {
+    const held = read(says('Ada', 'changes asked', 2), says('Alan', 'can leave draft', 3))
+    expect(held.read).toMatchObject({ by: 'Ada', verdict: 'changes asked' })
+    expect(canMerge(held)).toBe(false)
+  })
+
+  it('is let go when that reader has said otherwise since', () => {
+    const free = read(
+      says('Ada', 'changes asked', 2),
+      says('Alan', 'can leave draft', 3),
+      says('Ada', 'can leave draft', 4),
+    )
+    expect(free.read).toMatchObject({ by: 'Ada', verdict: 'can leave draft', at: day(4) })
+    expect(canMerge(free)).toBe(true)
+  })
 })
 
 describe('an open pull request', () => {
@@ -148,8 +201,50 @@ describe('an open pull request', () => {
 
   it('says it conflicts only when GitHub says so', () => {
     expect(one({ mergeable: 'CONFLICTING' }).conflicts).toBe(true)
-    expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBe(false)
+    expect(one({ mergeable: 'MERGEABLE' }).conflicts).toBe(false)
+    expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBeNull()
   })
+})
+
+describe('an issue for the owner', () => {
+  const ref = (number: number, state = 'OPEN') => ({ number, state, repository: { nameWithOwner: APP } })
+  const issue = (body: string, blocking: object[] = [], open: object[] = [], assigned: number[] = []) =>
+    parse(
+      answer(
+        open,
+        [],
+        open.length,
+        [{ ...raw({ number: 20 }), body, blocking: { nodes: blocking } }],
+        assigned,
+      ),
+    ).issues[0]!
+
+  it('is a decision when it has a "Decide first" section, with its own recommendation lines', () => {
+    const body = '## Decide first\n\n- How long?\n\nRecommendation: 30 days.\r\n\nA Recommendation: not one'
+    expect(issue(body)).toMatchObject({ decides: true, recommendations: ['Recommendation: 30 days.'] })
+    const indented = '## Decide first\n\n- **How long?**\n  Recommendation: 30 days.\n'
+    expect(issue(indented).recommendations).toEqual(['Recommendation: 30 days.'])
+    expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
+  })
+
+  it('holds up only open issues that are assigned or that an open pull request closes', () => {
+    const closes = raw({ closingIssuesReferences: { nodes: [ref(2)] } })
+    const blocking = [ref(1), ref(2), ref(3), ref(4, 'CLOSED')]
+    expect(issue('', blocking, [closes], [1, 4]).holdsUp).toEqual([`${APP}#1`, `${APP}#2`])
+  })
+})
+
+describe('what a description says must merge first', () => {
+  it.each([
+    ['Needs #10 first.', [`${APP}#10`]],
+    ['needs other-org/api#3 first, and needs #4 first', ['other-org/api#3', `${APP}#4`]],
+    ['Needs #38 and #40 first.', [`${APP}#38`, `${APP}#40`]],
+    ['Needs #62, other-org/api#63 and #64 first', [`${APP}#62`, 'other-org/api#63', `${APP}#64`]],
+    ['needs #1, #2, and\n#3 first', [`${APP}#1`, `${APP}#2`, `${APP}#3`]],
+    ['Needs #10 and a review first', []],
+    ['Needs #10.', []],
+    ['Part of #10', []],
+  ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))
 })
 
 describe('what is asked', () => {
@@ -193,7 +288,12 @@ describe('the hub', () => {
     }),
   )
 
-  it('hangs each pull request from the agent it names, and the rest from a branch of their own', async () => {
+  const heldBy = (hub: Hub) => {
+    const every = (n: TreeNode): TreeNode[] => [n, ...n.children.flatMap(every)]
+    return Object.fromEntries(every(hub.tree()).map((n) => [n.id, n.holds.pulls.map((p) => p.number)]))
+  }
+
+  it('gives each pull request to the agent it names, and the rest to a group beside the projects', async () => {
     const hub = new Hub(config)
     const open = [
       raw(),
@@ -202,33 +302,20 @@ describe('the hub', () => {
       raw({ number: 10, body: 'Agent: Ada' }),
     ]
     await hub.refreshPulls(async () => parse(answer(open)))
-    const ids = (id: string) => {
-      const find = (n = hub.tree()): string[] | undefined =>
-        n.id === id ? n.children.map((c) => c.id) : n.children.map(find).find(Boolean)
-      return find()
-    }
-    const pull = (n: number) => `pull:example-org/example-app#${n}`
-    expect(ids('agent:Grace')).toEqual([pull(7)])
-    expect(ids('unnamed')).toEqual([pull(8), pull(9)])
-    expect(ids('agent:Ada')).toContain(pull(10))
+    expect(heldBy(hub)).toEqual({
+      'agent:Ada': [10],
+      'project:Example': [],
+      'agent:Grace': [7],
+      noproject: [8, 9],
+    })
   })
 
-  it('hangs one without an agent of the roster under its repository\'s project', async () => {
+  it("gives one without an agent of the roster to its repository's project", async () => {
     const repositories = [{ name: 'Example-Org/Example-App', project: 'Example' }]
     const open = [raw(), raw({ number: 8, body: 'Agent: Someone else' }), raw({ number: 9, body: '' })]
     const hub = new Hub({ ...config, repositories })
     await hub.refreshPulls(async () => parse(answer(open)))
-    const draw = (n: TreeNode): unknown => [n.id, ...n.children.map(draw)]
-    const pull = (n: number) => [`pull:${APP}#${n}`]
-    expect(draw(hub.tree())).toEqual([
-      'agent:Ada',
-      [
-        'project:Example',
-        ['agent:Grace', pull(7)],
-        ['unnamed:Example', pull(9)],
-        ['outside:Example', pull(8)],
-      ],
-    ])
+    expect(heldBy(hub)).toEqual({ 'agent:Ada': [], 'project:Example': [8, 9], 'agent:Grace': [7] })
 
     const elsewhere = new Hub({ ...config, repositories: [{ name: APP, project: 'New' }] })
     await elsewhere.refreshPulls(async () => parse(answer([raw({ body: '' })])))

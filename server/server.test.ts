@@ -137,7 +137,6 @@ describe('the stream', () => {
       }).on('error', reject)
     })
     await own.close()
-    expect(sent).toContain('Unnamed session')
     expect(sent).toContain('/work/example/app')
     for (const word of [typed, 'sign-up', 'Friday']) expect(sent).not.toContain(word)
   })

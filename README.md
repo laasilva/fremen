@@ -7,9 +7,9 @@ what each is on, the pull requests they opened, and what is waiting for you.
 It reads what Claude Code and GitHub already record. It runs on your machine, listens only on your
 machine, and sends nothing anywhere.
 
-**Status:** it shows the open sessions as a tree on a canvas you can pan and zoom: the planner, the
-projects and their agents, each busy, idle or closed, and for how long. From each agent hang its open
-pull requests, with where each stands and when its checks ran. See the issues for the first version.
+**Status:** it shows your agents on a canvas you can pan and zoom: the planner, its groups and their
+agents, each busy, idle or closed. An agent's colour sums up its pull requests, and a click opens a
+panel with them. See the issues for the first version.
 
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
@@ -48,7 +48,39 @@ can read what the page shows.
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
-| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
+
+### An agent's colour
+
+It comes from the agent's open pull requests and those merged today, the first that fits:
+
+- **Red, a triangle:** an open one has a failed check or a conflict.
+- **Amber, a clock:** one is open, a draft too.
+- **Green, a check in a circle:** none is open and at least one merged today, since midnight on this
+  machine.
+- **No highlight:** none of these. One closed without merging doesn't count.
+
+What waits for you is solid amber with a diamond, on a node of any colour. An amber outline with a
+clock waits on someone else. The colours were chosen to be told apart without red and green:
+`design/README.md` has the measurements.
+
+The node says the same in words, such as "1 in trouble · 2 for you · 3 more open · 2 merged today".
+
+### What needs you
+
+"Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
+or the project that holds it, and "Next thing for you" goes on to the next.
+
+1. **Decisions that hold up work:** an issue labelled `needs: owner` that blocks an open issue somebody
+   has been assigned, or that an open pull request closes.
+2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` on its last
+   commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no conflict. Any reader whose latest line asks
+   for changes holds it back. A repository with no checks says "No
+   checks" and still counts. One whose description says `needs #N first` (or `needs #N and #M first`) comes after those.
+3. **Only you can do:** an issue labelled `needs: owner` with no "Decide first" section.
+4. **Other decisions,** folded to one line.
+
+An issue's own lines that start with `Recommendation:` show under it.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
 

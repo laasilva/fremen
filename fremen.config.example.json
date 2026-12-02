@@ -4,7 +4,8 @@
   "repositories": [{ "name": "example-org/example-app", "project": "Example" }],
   "githubEverySeconds": 120,
   "roster": [
-    { "name": "Ada", "role": "Planner", "project": "Example", "plans": true },
-    { "name": "Grace", "role": "Coder", "project": "Example" }
+    { "name": "Ada", "role": "Planner", "plans": true },
+    { "name": "Grace", "role": "Coder", "project": "Example" },
+    { "name": "Edsger", "role": "Operations" }
   ]
 }

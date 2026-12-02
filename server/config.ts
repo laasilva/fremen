@@ -4,7 +4,8 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 export const CONFIG_FILE = 'fremen.config.json'
 
-export type Agent = { name: string; role: string; project: string; plans: boolean }
+/** `project` is null for an agent who works across every project, and for the planner. */
+export type Agent = { name: string; role: string; project: string | null; plans: boolean }
 
 /** `project` is null when the configuration doesn't tie the repository to one. */
 export type Repository = { name: string; project: string | null }
@@ -72,11 +73,14 @@ export function parseConfig(text: string, home = homedir()): Config {
     fail('"githubEverySeconds" must be a whole number, 60 or more')
 
   const roster = list(raw, 'roster').map((a): Agent => {
-    if (!isRecord(a) || !isText(a.name) || !isText(a.role) || !isText(a.project))
-      fail('every agent in "roster" needs a "name", a "role" and a "project"')
+    if (!isRecord(a) || !isText(a.name) || !isText(a.role))
+      fail('every agent in "roster" needs a "name" and a "role"')
+    const { project = null } = a
+    if (project !== null && !isText(project))
+      fail(`the "project" of the agent "${a.name}" must be a project's name, or left out`)
     if (a.plans !== undefined && typeof a.plans !== 'boolean')
       fail(`"plans" of the agent "${a.name}" must be true or false`)
-    return { name: a.name, role: a.role, project: a.project, plans: a.plans === true }
+    return { name: a.name, role: a.role, project, plans: a.plans === true }
   })
   if (new Set(roster.map((a) => a.name)).size !== roster.length)
     fail('two agents in "roster" have the same name')

@@ -13,9 +13,10 @@ describe('the configuration', () => {
   it('accepts the committed example, and reads ~ as the home folder', () => {
     const config = parseConfig(example, '/home/ada')
     expect(config.workspaceFolders).toEqual(['/home/ada/work/example'])
-    expect(config.roster.map((a) => [a.name, a.plans])).toEqual([
-      ['Ada', true],
-      ['Grace', false],
+    expect(config.roster.map((a) => [a.name, a.project, a.plans])).toEqual([
+      ['Ada', null, true],
+      ['Grace', 'Example', false],
+      ['Edsger', null, false],
     ])
   })
 
@@ -43,6 +44,11 @@ describe('the configuration', () => {
       'a project that is not a name',
       changed({ repositories: [{ name: 'a/b', project: 3 }] }),
       'must be a project',
+    ],
+    [
+      'a project that is not a name in the roster',
+      changed({ roster: [{ name: 'Ada', role: 'Planner', project: 3, plans: true }] }),
+      "project\" of the agent",
     ],
     ['an agent without a role', changed({ roster: [{ name: 'Ada', project: 'X' }] }), '"role"'],
     [

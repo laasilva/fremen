@@ -1,8 +1,12 @@
 import { execFile } from 'node:child_process'
 
+/** The label on an issue that waits for the owner. */
+export const OWNER_LABEL = 'needs: owner'
+
 /**
  * One request for every watched repository, each asked directly. GitHub's search would take fewer
- * points, but it can leave a repository out without saying so.
+ * points, but it can leave a repository out without saying so. GitHub charges for every list inside
+ * a list, so what is in progress comes from two flat lists, not from each blocked issue.
  */
 export function buildQuery(repositories: string[]): string {
   const asked = repositories.map((r, i) => {
@@ -17,6 +21,7 @@ fragment pulls on Repository {
     nodes {
       number title url isDraft createdAt body mergeable
       comments(last: 50) { nodes { body createdAt } }
+      closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
       commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup {
         state
         contexts(first: 20) { nodes {
@@ -29,6 +34,14 @@ fragment pulls on Repository {
   merged: pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
     nodes { number title url mergedAt body }
   }
+  issues(states: OPEN, first: 50, labels: ["${OWNER_LABEL}"], orderBy: {field: CREATED_AT, direction: ASC}) {
+    totalCount
+    nodes {
+      number title url createdAt body
+      blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
+    }
+  }
+  assigned: issues(states: OPEN, first: 100, filterBy: {assignee: "*"}) { nodes { number } }
 }`
 }
 

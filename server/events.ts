@@ -36,7 +36,7 @@ export type OpenPull = {
   agent: string | null
   draft: boolean
   openedAt: string
-  /** The latest comment with a reader's `Read:` line, or null without one. */
+  /** The reader's word that counts, of the latest line of each reader, or null without one. */
   read: ReadLine | null
   /**
    * `at` is when the last check ended, or when the first one not yet finished was recorded. With no
@@ -47,12 +47,43 @@ export type OpenPull = {
     at: string | null
     dated: 'check' | 'commit'
   }
-  conflicts: boolean
+  /** Null while GitHub has not worked it out, often right after a merge. */
+  conflicts: boolean | null
   /**
    * The last commit is not the one that was read. GitHub no longer gives when a commit was pushed:
    * when the reader names no commit, one made before the read and pushed after it is missed.
    */
   changedSinceRead: boolean
+  /** What its description says must merge first: `needs #N first`. */
+  needsFirst: string[]
+}
+
+/** An open issue labelled for the owner. */
+export type OwnerIssue = {
+  repository: string
+  number: number
+  title: string
+  url: string
+  openedAt: string
+  /** The issue has a "Decide first" section. Without one, it asks for something only she can do. */
+  decides: boolean
+  /** Its own lines that start with `Recommendation:`. */
+  recommendations: string[]
+  /** The open issues it blocks that are assigned or have an open pull request. */
+  holdsUp: string[]
+}
+
+/** One thing that waits for the owner. `rank` is the order of issue #4, 1 first. */
+export type Need = {
+  rank: 1 | 2 | 3 | 4
+  /** `pull:owner/name#N` or `issue:owner/name#N`, as the panels know it. */
+  item: string
+  name: string
+  title: string
+  url: string
+  since: string
+  recommendations: string[]
+  holdsUp: string[]
 }
 
 export type MergedPull = {
@@ -70,23 +101,54 @@ export type MergedPull = {
  */
 export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
 
-/** One node of the tree the page draws. */
-export type TreeNode = {
+export type SessionInfo = {
   id: string
-  type: 'agent' | 'project' | 'group' | 'session' | 'pull'
-  name: string
-  role: string | null
-  /** The folder of a session the roster doesn't know. Its recorded name is never sent. */
-  folder: string | null
-  status: Status | null
-  /** ISO time the status last changed, or null when that isn't recorded. */
+  status: Status
   since: string | null
   startedAt: string | null
   /** The desktop app's own id for the session. */
   desktopId: string | null
-  /** Set on a `pull` node only. */
-  pull: OpenPull | null
+  /** Set only for a session the roster doesn't know. Its recorded name is never sent. */
+  folder: string | null
+}
+
+/**
+ * An agent's pull requests in one word, from its open ones and those merged today: `trouble` when an
+ * open one has a failed check or a conflict, `pending` while any is open, `merged` when none is open
+ * and one merged today, `none` with neither.
+ */
+export type Summary = {
+  state: 'trouble' | 'pending' | 'merged' | 'none'
+  open: number
+  trouble: number
+  merged: number
+}
+
+/** What a node holds. It shows in the side panel and is never a node of its own. */
+export type Holds = {
+  sessions: SessionInfo[]
+  pulls: OpenPull[]
+  merged: MergedPull[]
+  issues: OwnerIssue[]
+}
+
+/**
+ * One node of the tree: the planner, an agent, a project, a group beside the projects, or a session
+ * the roster doesn't know.
+ */
+export type TreeNode = {
+  id: string
+  type: 'agent' | 'project' | 'group' | 'session'
+  name: string
+  role: string | null
+  /** An agent's only. With several sessions, the busiest one speaks for it. */
+  status: Status | null
+  /** ISO time the status last changed, or null when that isn't recorded. */
+  since: string | null
+  /** An agent's only. */
+  summary: Summary | null
+  holds: Holds
   children: TreeNode[]
 }
 
-export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[] }
+export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[] }

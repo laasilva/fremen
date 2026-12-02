@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
+import { ago, duration } from './ago.ts'
+import { WORD, Words } from './Canvas.tsx'
+import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
+import { checks, shortName, standing } from './standing.ts'
+
+const Link = ({ url }: { url: string }) => (
+  <a href={url} target="_blank" rel="noreferrer">
+    Open on GitHub
+  </a>
+)
+
+export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
+  const failed = pull.checks.state === 'failed'
+  return (
+    <>
+      <div>
+        {shortName(pull)} · {standing(pull)}
+      </div>
+      <div>
+        {!failed && `${checks(pull, now)} · `}
+        opened {ago(pull.openedAt, now)}
+        {pull.conflicts === null && ' · Conflicts not known yet'}
+      </div>
+      {failed && <div className="trouble">{checks(pull, now)}</div>}
+      {pull.conflicts && <div className="trouble">Conflicts</div>}
+    </>
+  )
+}
+
+/** One pull request's facts, each from GitHub or from a fixed line. */
+export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
+  return (
+    <>
+      <h3>{pull.title}</h3>
+      <PullText pull={pull} now={now} />
+      {pull.read && (
+        <div>
+          Read by {pull.read.by} {ago(pull.read.at, now)}
+          {pull.read.commit && `, at ${pull.read.commit}`}
+        </div>
+      )}
+      <div>{pull.agent ? `Agent: ${pull.agent}` : 'Author not named'}</div>
+      {pull.needsFirst.length > 0 && <div>Needs {pull.needsFirst.join(', ')} first</div>}
+      <Link url={pull.url} />
+    </>
+  )
+}
+
+function IssueText({ issue, now }: { issue: OwnerIssue; now: number }) {
+  return (
+    <>
+      <a href={issue.url} target="_blank" rel="noreferrer">
+        {issue.title}
+      </a>
+      <div>
+        {shortName(issue)} · {issue.decides ? 'A decision' : 'Only you can do'} ·{' '}
+        {ago(issue.openedAt, now)}
+      </div>
+      {issue.holdsUp.length > 0 && (
+        <div>Holds up {issue.holdsUp.map((h) => h.split('/').at(-1)).join(', ')}</div>
+      )}
+      {issue.recommendations.map((line) => (
+        <div key={line}>{line}</div>
+      ))}
+    </>
+  )
+}
+
+function SessionText({ session, now }: { session: SessionInfo; now: number }) {
+  return (
+    <>
+      <span title={session.folder ?? undefined}>
+        {session.folder ? `Unnamed session · ${shortFolder(session.folder)}` : 'Session'}
+      </span>{' '}
+      · {WORD[session.status]}
+      {session.since && ` for ${duration(session.since, now)}`}
+    </>
+  )
+}
+
+type Props = {
+  node: TreeNode
+  needs: Need[]
+  /** The item to show, when "Needs you" opened the panel. */
+  item: string | null
+  now: number
+  close: () => void
+  next: (() => void) | null
+}
+
+/** What an agent, a project or a group holds. It shows and links, and changes nothing. */
+export function Panel({ node, needs, item, now, close, next }: Props) {
+  const { sessions, pulls, merged, issues } = node.holds
+  const [facts, setFacts] = useState<string | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const shown = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    setFacts(null)
+    heading.current?.focus()
+  }, [node.id, item])
+  const pull = pulls.find((p) => itemOf('pull', p) === facts)
+  // Braces, because Chrome returns a promise here and React would call it as a clean-up.
+  useEffect(() => {
+    shown.current?.scrollIntoView({ block: 'center' })
+  }, [item])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (facts) setFacts(null)
+      else close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [close, facts])
+  if (pull)
+    return (
+      <aside className="panel" aria-label={pull.title}>
+        <button type="button" onClick={() => setFacts(null)}>
+          Back to {node.name}
+        </button>
+        <PullFacts pull={pull} now={now} />
+      </aside>
+    )
+  const waits = new Set(needs.map((n) => n.item))
+  const at = (id: string) => ({
+    ref: id === item ? shown : undefined,
+    'aria-current': id === item || undefined,
+    className: waits.has(id) ? 'needs-you' : undefined,
+  })
+  return (
+    <aside className="panel" aria-label={node.name}>
+      <button type="button" onClick={close}>
+        Close
+      </button>
+      <h2 ref={heading} tabIndex={-1}>
+        {node.name}
+      </h2>
+      <p>{node.role ?? ''}</p>
+      <p>
+        {node.summary?.state === 'none' ? (
+          'No pull requests open or merged today'
+        ) : (
+          <Words parts={partsOf(node, needsIn(node, needs))} />
+        )}
+      </p>
+      {next && (
+        <button type="button" onClick={next}>
+          Next thing for you
+        </button>
+      )}
+      {issues.length > 0 && (
+        <section>
+          <h3>Decisions and things only you can do</h3>
+          <ul>
+            {issues.map((i) => (
+              <li key={i.url} {...at(itemOf('issue', i))}>
+                <IssueText issue={i} now={now} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {pulls.length > 0 && (
+        <section>
+          <h3>{node.type === 'agent' ? 'Open pull requests' : `Pull requests ${noAuthor(node)}`}</h3>
+          <ul>
+            {inPanelOrder(pulls, needs).map((p) => (
+              <li key={p.url} {...at(itemOf('pull', p))}>
+                {waits.has(itemOf('pull', p)) && <span className="for-you">◆ for you</span>}{' '}
+                <button type="button" onClick={() => setFacts(itemOf('pull', p))}>
+                  {p.title}
+                </button>
+                <PullText pull={p} now={now} />
+                <Link url={p.url} />
+                {node.type !== 'agent' && (
+                  <div>{p.agent ? `${p.agent}, not in the roster` : 'Author not named'}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {merged.length > 0 && (
+        <section>
+          <h3>Merged today</h3>
+          <ul>
+            {merged.map((p) => (
+              <li key={p.url}>
+                <a href={p.url} target="_blank" rel="noreferrer">
+                  {p.title}
+                </a>{' '}
+                {shortName(p)} · {ago(p.mergedAt, now)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {(node.type === 'session' || sessions.length > 1) && (
+        <section>
+          <h3>Sessions</h3>
+          <ul>
+            {sessions.map((s) => (
+              <li key={s.id}>
+                <SessionText session={s} now={now} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </aside>
+  )
+}

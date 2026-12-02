@@ -1,6 +1,19 @@
 /* Readable only. The look comes with the design issue. */
 :root {
   color-scheme: light dark;
+  --bad: light-dark(#a3180f, #ef5350);
+  --bad-text: light-dark(#96150d, #ff8f8a);
+  --bad-wash: light-dark(#fbe4e1, #351a1c);
+  --pend: light-dark(#c27a00, #ffc04a);
+  --pend-text: light-dark(#8a4b00, #ffc966);
+  --pend-wash: light-dark(#ffefcf, #2f2612);
+  --pend-fill: light-dark(#f0a23b, #ffc04a);
+  --ok: light-dark(#0f7c74, #35c9ba);
+  --ok-text: light-dark(#0b625c, #69dccf);
+  --ok-wash: light-dark(#daf2f0, #0f292b);
+  --work: light-dark(#1f8fe0, #4fb6ff);
+  --idle: light-dark(#9aa1ab, #5b6470);
+  --pend-ink: #2a1700;
   font: 16px/1.4 system-ui, sans-serif;
 }
 body {
@@ -35,11 +48,41 @@ header ul {
   list-style: none;
   font-size: 0.875rem;
 }
-.canvas {
+.below {
+  display: flex;
   flex: 1;
   min-height: 0;
 }
+.canvas {
+  flex: 1;
+  min-width: 0;
+}
+.panel {
+  box-sizing: border-box;
+  width: 26rem;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-size: 0.875rem;
+}
+.node[aria-pressed='true'] {
+  outline: 2px solid;
+  outline-offset: 3px;
+}
+.panel ul {
+  padding-left: 1.25rem;
+}
+.panel li {
+  margin-bottom: 0.75rem;
+}
+.panel li[aria-current] {
+  outline: 2px solid;
+  outline-offset: 0.25rem;
+}
 .node {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -65,20 +108,110 @@ header details ul {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.node .react-flow__handle {
-  overflow: visible;
+.node .words {
+  white-space: normal;
 }
-.node-project,
-.node-group {
-  border-style: dashed;
+.node .react-flow__handle {
+  opacity: 0;
 }
 .node:has(.status-busy) {
   border-width: 2px;
   border-color: CanvasText;
 }
-.node:has(.status-closed) {
+.node .top {
+  display: flex;
+  gap: 0.5rem;
+}
+.node .role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node .status {
+  flex: none;
+  margin-left: auto;
+}
+/* Only who it is goes quiet. What a closed agent holds for the owner must not. */
+.node:has(.status-closed) .top {
   color: GrayText;
 }
 .trouble {
   font-weight: 600;
+  color: var(--bad-text);
+}
+/* The colours are the designer's, measured: design/README.md says how. */
+.node.sum-pending {
+  border: 2px solid var(--pend);
+  background: var(--pend-wash);
+}
+.node.sum-pending .words {
+  color: var(--pend-text);
+}
+.node.sum-merged {
+  border: 2px solid var(--ok);
+  background: var(--ok-wash);
+}
+.node.sum-merged .words {
+  color: var(--ok-text);
+}
+.node.sum-trouble {
+  border: 2px solid var(--bad);
+  background: var(--bad-wash);
+}
+.node.sum-trouble .words {
+  color: var(--bad-text);
+}
+.mark {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.none {
+  opacity: 0.75;
+}
+/* Solid amber is the owner's turn, and nothing else on the page is solid amber. */
+.for-you {
+  display: inline-block;
+}
+.for-you,
+header .needs > summary {
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: var(--pend-fill);
+  color: var(--pend-ink);
+  white-space: nowrap;
+}
+.status::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border: 2px solid var(--idle);
+  border-radius: 50%;
+}
+.status-busy::before {
+  border-color: var(--work);
+  background: var(--work);
+}
+.status-closed::before {
+  height: 0;
+  border-width: 0 0 2px;
+  border-radius: 0;
+  vertical-align: 3px;
+}
+.node:has(.status-closed) {
+  border-style: dashed;
+}
+header .needs {
+  max-height: 50vh;
+  overflow: auto;
+}
+header .needs h2 {
+  font-size: 0.875rem;
+  margin: 0.5rem 0 0;
 }

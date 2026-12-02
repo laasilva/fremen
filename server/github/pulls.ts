@@ -1,9 +1,10 @@
-import type { MergedPull, OpenPull, ReadLine } from '../events.ts'
+import type { MergedPull, OpenPull, OwnerIssue, ReadLine } from '../events.ts'
 import { startOfDay } from './query.ts'
 
 export type Pulls = {
   open: OpenPull[]
   merged: MergedPull[]
+  issues: OwnerIssue[]
   /** What the reading leaves out, in one sentence, or null when it is whole. */
   problem: string | null
 }
@@ -40,15 +41,23 @@ function changedSince(read: ReadLine | null, last: Commit | undefined): boolean 
   return Date.parse(last.committedDate ?? '') > Date.parse(read.at)
 }
 
-/** The latest reader's word. The author's own comment is never a read of their own work. */
-function latestRead(author: string | null, comments: { body: string; createdAt: string }[]) {
-  return (
-    comments
-      .flatMap((c) => readLineOf(c) ?? [])
-      .filter((r) => r.by !== author)
-      .toSorted((a, b) => a.at.localeCompare(b.at))
-      .at(-1) ?? null
+/**
+ * The word that counts: the latest line of each reader is kept, and while any of those asks for
+ * changes the latest such one decides. Otherwise the latest line does. The author's own comment is
+ * never a read of their own work.
+ */
+function decidingRead(
+  author: string | null,
+  comments: { body: string; createdAt: string }[],
+): ReadLine | null {
+  const inOrder = comments
+    .flatMap((c) => readLineOf(c) ?? [])
+    .filter((r) => r.by !== author)
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+  const latest = [...new Map(inOrder.map((r) => [r.by, r])).values()].toSorted((a, b) =>
+    a.at.localeCompare(b.at),
   )
+  return latest.findLast((r) => r.verdict === 'changes asked') ?? latest.at(-1) ?? null
 }
 
 type Commit = {
@@ -88,7 +97,25 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
   }
 }
 
+const REF = /([\w.-]+\/[\w.-]+)?#(\d+)/
+const LIST = new RegExp(
+  `\\bneeds\\s+(${REF.source}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${REF.source})*)\\s+first\\b`,
+  'gi',
+)
+
+/**
+ * The pull requests a description names in `needs #N first`, as `owner/name#N`. Several can be named
+ * at once, joined by commas and "and".
+ */
+export function needsFirst(text: string, repository: string): string[] {
+  const refs = [...text.matchAll(LIST)].flatMap((m) => [...m[1]!.matchAll(new RegExp(REF, 'g'))])
+  return [...new Set(refs.map((m) => `${m[1] ?? repository}#${m[2]}`))]
+}
+
 type RawPull = { number: number; title: string; url: string; body: string }
+type IssueRef = { number: number; repository: { nameWithOwner: string } }
+const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
+
 type RawRepository = {
   nameWithOwner: string
   open: {
@@ -97,12 +124,40 @@ type RawRepository = {
       isDraft: boolean
       createdAt: string
       mergeable: string
+      closingIssuesReferences: { nodes: IssueRef[] }
       comments: { nodes: { body: string; createdAt: string }[] }
       commits: { nodes: { commit: Commit }[] }
     })[]
   }
   merged: { nodes: (RawPull & { mergedAt: string })[] }
+  issues: {
+    totalCount: number
+    nodes: (RawPull & {
+      createdAt: string
+      blocking: { nodes: (IssueRef & { state: string })[] }
+    })[]
+  }
+  assigned: { nodes: { number: number }[] }
 }
+
+/** `inProgress` holds the issues that are assigned, or that an open pull request closes. */
+const ownerIssue = (
+  repository: string,
+  i: RawRepository['issues']['nodes'][number],
+  inProgress: Set<string>,
+): OwnerIssue => ({
+  repository,
+  number: i.number,
+  title: i.title,
+  url: i.url,
+  openedAt: i.createdAt,
+  decides: /^#+\s*decide first\b/im.test(i.body),
+  recommendations: lines(i.body).filter((l) => l.startsWith('Recommendation:')),
+  holdsUp: i.blocking.nodes
+    .filter((b) => b.state === 'OPEN')
+    .map(refOf)
+    .filter((b) => inProgress.has(b)),
+})
 
 const shared = (repository: string, p: RawPull) => ({
   repository,
@@ -125,10 +180,19 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
   const read = repositories.flatMap((_, i) => data[`r${i}`] ?? [])
   const unseen = repositories.filter((_, i) => !data[`r${i}`])
   const cut = read.filter((r) => r.open.totalCount > r.open.nodes.length)
+  const cutIssues = read.filter((r) => r.issues.totalCount > r.issues.nodes.length)
+  const inProgress = new Set(
+    read.flatMap((r) => [
+      ...r.assigned.nodes.map((i) => `${r.nameWithOwner}#${i.number}`),
+      ...r.open.nodes.flatMap((p) => p.closingIssuesReferences.nodes.map(refOf)),
+    ]),
+  )
   const problems = [
     unseen.length > 0 && `GitHub didn't show ${unseen.join(', ')}.`,
     cut.length > 0 &&
       `Only the oldest ${cut[0]!.open.nodes.length} open pull requests show for ${cut.map((r) => r.nameWithOwner).join(', ')}.`,
+    cutIssues.length > 0 &&
+      `Only the oldest ${cutIssues[0]!.issues.nodes.length} issues for the owner show for ${cutIssues.map((r) => r.nameWithOwner).join(', ')}.`,
   ].filter((p) => p !== false)
 
   return {
@@ -137,7 +201,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
       .flatMap((r) =>
         r.open.nodes.map((p) => {
           const commit = p.commits.nodes[0]?.commit
-          const read = latestRead(agentOf(p.body), p.comments.nodes)
+          const read = decidingRead(agentOf(p.body), p.comments.nodes)
           return {
             ...shared(r.nameWithOwner, p),
             draft: p.isDraft,
@@ -145,10 +209,14 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             read,
             changedSinceRead: changedSince(read, commit),
             checks: checksOf(commit),
-            conflicts: p.mergeable === 'CONFLICTING',
+            conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
+            needsFirst: needsFirst(p.body, r.nameWithOwner),
           }
         }),
       )
+      .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
+    issues: read
+      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i, inProgress)))
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     merged: read
       .flatMap((r) =>

@@ -1,23 +1,78 @@
-import type { HubState, MergedPull } from '../../server/events.ts'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { HubState, MergedPull, TreeNode } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
+import { allNodes, holderOf } from './holding.ts'
+import { NeedsList, SinceLine } from './Needs.tsx'
+import { Panel } from './Panel.tsx'
 import { shortName } from './standing.ts'
 import { useHub, useNow } from './useHub.ts'
+import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
-  const { hub, tree, merged, connected } = useHub()
+  const { hub, tree, merged, needs, connected } = useHub()
+  const now = useNow()
+  const [shown, setShown] = useState<{ node: string; item: string | null } | null>(null)
+  const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
+  const close = useCallback(() => setShown(null), [])
+  const open = (item: string) => {
+    const holder = tree && holderOf(tree, item)
+    if (!holder) return
+    setShown({ node: holder.id, item })
+    setMoveTo({ node: holder.id })
+  }
+  const node = (tree && shown && allNodes(tree).find((n) => n.id === shown.node)) ?? null
+  const place = needs.findIndex((n) => n.item === shown?.item)
+  const following = place >= 0 ? needs[place + 1] : undefined
   return (
     <main>
-      <TopBar hub={hub} merged={merged} connected={connected} now={useNow()} />
-      <div className="canvas">{tree && <Canvas tree={tree} />}</div>
+      <TopBar hub={hub} merged={merged} connected={connected} now={now}>
+        <NeedsList needs={needs} now={now} open={open} />
+        <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
+      </TopBar>
+      <div className="below">
+        <div className="canvas">
+          {tree && (
+            <Canvas
+              tree={tree}
+              needs={needs}
+              selected={shown?.node ?? null}
+              moveTo={moveTo}
+              select={(id) => setShown({ node: id, item: null })}
+            />
+          )}
+        </div>
+        {node && (
+          <Panel
+            node={node}
+            needs={needs}
+            item={shown?.item ?? null}
+            now={now}
+            close={close}
+            next={following ? () => open(following.item) : null}
+          />
+        )}
+      </div>
     </main>
   )
+}
+
+/** Compares with what this browser saw before this page opened, once GitHub has been read whole. */
+function LastVisit({ hub, tree, merged, now }: Omit<Props, 'connected'> & { tree: TreeNode | null }) {
+  const [last] = useState(() => readVisit(localStorage))
+  const github = hub?.sources.find((s) => s.id === 'github')
+  const whole = tree !== null && github?.lastReadAt != null && github.problem === null
+  const open = useMemo(() => (tree ? openPulls(tree) : []), [tree])
+  useEffect(() => {
+    if (whole) keepVisit(localStorage, open, new Date().toISOString())
+  }, [whole, open])
+  return whole && last ? <SinceLine since={since(last, open, merged)} now={now} /> : null
 }
 
 type Props = { hub: HubState | null; merged: MergedPull[]; connected: boolean; now: number }
 
 /** The hub's own state: whether it answers, and how fresh each source is. */
-export function TopBar({ hub, merged, connected, now }: Props) {
+export function TopBar({ hub, merged, connected, now, children }: Props & { children?: ReactNode }) {
   return (
     <header>
       <h1>Fremen</h1>
@@ -35,6 +90,7 @@ export function TopBar({ hub, merged, connected, now }: Props) {
           ))}
         </ul>
       )}
+      {children}
       <details>
         <summary>Merged today: {merged.length}</summary>
         <ul>
