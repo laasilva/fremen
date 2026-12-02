@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { ConfigError } from './config.ts'
 import { demo, DEMO_PORT } from './demo.ts'
 import { readPage } from './files.ts'
+import { parseIssues } from './github/issues.ts'
 import { parsePulls } from './github/pulls.ts'
 import { Hub } from './hub.ts'
 import { poll } from './poll.ts'
@@ -14,6 +15,8 @@ import type { Digest } from './transcripts/digest.ts'
 import { Transcripts } from './transcripts/follow.ts'
 
 const SESSIONS_EVERY_MS = 3000
+/** How many readings of the pull requests go by for one of the issues, which costs more. */
+const ISSUES_EVERY = 5
 
 const demoPort = process.argv.find((a) => a.startsWith('--demo'))?.split('=')
 
@@ -22,7 +25,7 @@ try {
   sources = demoPort
     ? await demo(Number(demoPort[1] ?? DEMO_PORT))
     : machine(process.cwd())
-  const { config, sessions: readers, github, githubEveryMs, end } = sources
+  const { config, sessions: readers, github, issues, githubEveryMs, end } = sources
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
   const hub = new Hub(config, sources.demo)
   const names = new Set(config.roster.map((a) => a.name))
@@ -70,6 +73,10 @@ try {
             parsePulls(await github(repositories), repositories),
           ),
         githubEveryMs,
+      ),
+      poll(
+        () => hub.refreshIssues(async () => parseIssues(await issues(repositories), repositories)),
+        githubEveryMs * ISSUES_EVERY,
       ),
     )
 

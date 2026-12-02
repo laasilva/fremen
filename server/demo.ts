@@ -50,6 +50,7 @@ type Pull = {
   checks?: 'SUCCESS' | 'FAILURE' | 'PENDING'
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   days?: number
+  closes?: number
 }
 
 /** What GitHub would answer, in the shape `gh` prints it. */
@@ -65,7 +66,9 @@ function github(start: number): string {
       createdAt: ago((p.days ?? 2) * DAY),
       body: `${p.agent ? `Agent: ${p.agent}` : 'No line that names an agent'}\n\nInvented.`,
       mergeable: p.mergeable ?? 'MERGEABLE',
-      closingIssuesReferences: { nodes: [] },
+      closingIssuesReferences: {
+        nodes: p.closes ? [{ number: p.closes, repository: { nameWithOwner: repository } }] : [],
+      },
       comments: {
         nodes: (p.reads ?? []).map(([by, verdict, commit], n) => ({
           body: `Agent: ${by}\nRead: ${verdict} at ${commit}.`,
@@ -139,7 +142,7 @@ function github(start: number): string {
           { agent: 'Tomas', title: 'Recipes scale to a number of servings', reads: read('Ines'), days: 4 },
           { agent: 'Tomas', title: 'Print a recipe', reads: read('Ines') },
           { agent: 'Tomas', title: 'Convert units on a recipe', checks: 'FAILURE' },
-          { agent: 'Tomas', title: 'Share a recipe by link', mergeable: 'CONFLICTING' },
+          { agent: 'Tomas', title: 'Share a recipe by link', mergeable: 'CONFLICTING', closes: 61 },
           ...drafts,
           {
             title: 'A list that sorts by date',
@@ -183,6 +186,76 @@ function github(start: number): string {
         [],
         [],
       ),
+    },
+  })
+}
+
+type Issue = {
+  number: number
+  title: string
+  for?: string
+  by?: string
+  assigned?: boolean
+  after?: [number: number, title: string][]
+  milestone?: 1 | 2
+}
+
+/** What GitHub would answer of every open issue. The ones for the owner are in the other answer too. */
+function openIssues(start: number): string {
+  const ago = (ms: number) => new Date(start - ms).toISOString()
+  const milestones = {
+    1: { title: 'First release', number: 1, dueOn: null },
+    2: { title: 'After the release', number: 2, dueOn: null },
+  }
+  const whole = (repository: string, issues: Issue[]) => ({
+    nameWithOwner: repository,
+    issues: {
+      totalCount: issues.length,
+      nodes: issues.map((i) => ({
+        number: i.number,
+        title: i.title,
+        url: `https://github.com/${repository}/issues/${i.number}`,
+        createdAt: ago(6 * DAY),
+        body: i.for ?? 'Invented.',
+        milestone: i.milestone ? milestones[i.milestone] : null,
+        labels: { nodes: i.for ? [{ name: 'needs: owner' }] : [] },
+        assignees: { nodes: i.assigned || i.by ? [{ login: 'example-account' }] : [] },
+        blockedBy: {
+          nodes: (i.after ?? []).map(([number, title]) => ({
+            number,
+            title,
+            state: 'OPEN',
+            repository: { nameWithOwner: repository },
+          })),
+        },
+        comments: {
+          nodes: i.by ? [{ body: `Agent: ${i.by}\nClaimed.`, createdAt: ago(DAY) }] : [],
+        },
+      })),
+    },
+  })
+  const later = [
+    'Scale by weight', 'A shopping list', 'Recipes by season', 'Import from a photo', 'A cook mode',
+    'Timers in a step', 'Notes on a recipe', 'Two units side by side', 'A weekly plan', 'Leftovers',
+  ]
+  const link = 'How long is a shared recipe link valid?'
+  return JSON.stringify({
+    data: {
+      r0: whole(APP, [
+        { number: 60, title: link, for: '## Decide first\n\n- For how long?\n  Recommendation: 30 days.' },
+        { number: 61, title: 'Recipes can be shared', assigned: true, after: [[60, link]], milestone: 1 },
+        { number: 62, title: 'Type the key for the mail provider', for: 'One step, on the provider’s page.' },
+        { number: 63, title: 'Which colours for the labels?', for: '## Decide first\n\nAny order.' },
+        { number: 64, title: 'Recipes print on one page', by: 'Tomas', milestone: 1 },
+        { number: 65, title: 'Search finds an ingredient', by: 'Ines', milestone: 1 },
+        { number: 66, title: 'Photos keep their shape', assigned: true, milestone: 1 },
+        { number: 67, title: 'A link can be taken back', after: [[61, 'Recipes can be shared']], milestone: 1 },
+        ...later.map((title, n): Issue => ({ number: 70 + n, title, milestone: n < 4 ? 1 : 2 })),
+      ]),
+      r1: whole(SITE, [
+        { number: 20, title: 'Reading works without a network', by: 'Bram', milestone: 1 },
+        { number: 21, title: 'Highlights can be exported' },
+      ]),
     },
   })
 }
@@ -305,6 +378,7 @@ export async function demo(port: number, now = Date.now()): Promise<Sources> {
       if (++asked % 3 === 0) throw new Error("GitHub didn't answer in 30 seconds.")
       return answer
     },
+    issues: async () => openIssues(now),
     githubEveryMs: GITHUB_EVERY_MS,
     transcripts: home,
     record: join(home, 'transcripts.json'),

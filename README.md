@@ -117,6 +117,19 @@ agents.
 - Your plan's limits aren't shown. Claude Code gives them only to `/usage` and to a status line
   command, which is a setting the hub doesn't change.
 
+### Which agent has an issue
+
+GitHub's assignee can't say it when the agents share one account, so the hub reads two things, in this
+order:
+
+1. The open pull request that closes the issue, by that pull request's `Agent:` line.
+2. The newest comment on the issue that starts with `Agent: <name>` and has `Claimed.` on a line of its
+   own. `Released.` in the same form gives it back.
+
+With neither, an assigned issue has no agent named, and the hub doesn't guess. This is proposed, not
+decided. Every open issue is asked for at every fifth look at GitHub, because each such question costs
+about four points of the hourly limit for a repository.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent

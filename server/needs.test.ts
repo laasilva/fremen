@@ -16,6 +16,7 @@ const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   checks: { state: 'passed', at: null, dated: 'check' },
   conflicts: false,
   needsFirst: [],
+  closes: [],
   ...change,
 })
 const issue = (number: number, change: Partial<OwnerIssue> = {}): OwnerIssue => ({

@@ -136,6 +136,7 @@ describe('the stream', () => {
       ['configuration', '1 agent in the roster', true],
       ['sessions', '1 workspace folder', false],
       ['github', '0 repositories', false],
+      ['issues', '0 repositories', false],
       ['activity', '1 workspace folder', false],
     ])
   })

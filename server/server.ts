@@ -56,6 +56,7 @@ export async function start({
       send('tree', hub.tree())
       send('merged', hub.merged())
       send('needs', hub.needs())
+      send('pending', hub.pending())
       send('activity', hub.activity())
       send('spending', hub.spending())
       const unsubscribe = hub.subscribe(send)

@@ -1,5 +1,6 @@
 import { loadConfig, type Config } from './config.ts'
-import { askGitHub } from './github/query.ts'
+import { issuesQuery } from './github/issues.ts'
+import { askGitHub, buildQuery } from './github/query.ts'
 import { listSessions } from './sessions/command.ts'
 import { checkProcess } from './sessions/process.ts'
 import type { Readers } from './sessions/read.ts'
@@ -11,6 +12,8 @@ export type Sources = {
   demo: boolean
   sessions: Readers
   github: (repositories: string[]) => Promise<string>
+  /** Every open issue, which costs more and is asked less often. */
+  issues: (repositories: string[]) => Promise<string>
   githubEveryMs: number
   /** The folder that holds `projects/`, with the transcripts. */
   transcripts: string
@@ -31,7 +34,8 @@ export function machine(directory: string): Sources {
       recorded: (pid) => readRecorded(claudeFolder(), pid),
       check: checkProcess,
     },
-    github: askGitHub,
+    github: (repositories) => askGitHub(buildQuery(repositories)),
+    issues: (repositories) => askGitHub(issuesQuery(repositories)),
     githubEveryMs: config.githubEverySeconds * 1000,
     transcripts: claudeFolder(),
     record: 'local/transcripts.json',
