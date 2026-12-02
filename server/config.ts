@@ -1,0 +1,88 @@
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, resolve } from 'node:path'
+
+export const CONFIG_FILE = 'fremen.config.json'
+
+export type Agent = { name: string; role: string; project: string; plans: boolean }
+
+export type Config = {
+  port: number
+  workspaceFolders: string[]
+  repositories: string[]
+  roster: Agent[]
+}
+
+/** A problem the person starting the hub can fix. Its message is one sentence, shown as it is. */
+export class ConfigError extends Error {}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== ''
+
+function fail(what: string): never {
+  throw new ConfigError(`${CONFIG_FILE}: ${what}.`)
+}
+
+function list(raw: Record<string, unknown>, key: string): unknown[] {
+  const value = raw[key]
+  if (!Array.isArray(value)) fail(`"${key}" is missing or isn't a list`)
+  return value
+}
+
+function folder(value: unknown, home: string): string {
+  if (!isText(value)) fail('every entry of "workspaceFolders" must be a folder path')
+  const path = value === '~' ? home : value.startsWith('~/') ? join(home, value.slice(2)) : value
+  if (!isAbsolute(path)) fail(`the workspace folder "${value}" must start with / or ~/`)
+  return resolve(path)
+}
+
+export function parseConfig(text: string, home = homedir()): Config {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    fail("the file isn't valid JSON")
+  }
+  if (!isRecord(raw)) fail('the file must hold one JSON object')
+
+  const port = raw.port
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1024 || port > 65535)
+    fail('"port" must be a whole number from 1024 to 65535')
+
+  const folders = list(raw, 'workspaceFolders')
+  if (folders.length === 0) fail('"workspaceFolders" must name at least one folder')
+
+  const repositories = list(raw, 'repositories').map((r) => {
+    if (!isText(r) || !/^[\w.-]+\/[\w.-]+$/.test(r))
+      fail('every entry of "repositories" must read owner/name')
+    return r
+  })
+
+  const roster = list(raw, 'roster').map((a): Agent => {
+    if (!isRecord(a) || !isText(a.name) || !isText(a.role) || !isText(a.project))
+      fail('every agent in "roster" needs a "name", a "role" and a "project"')
+    if (a.plans !== undefined && typeof a.plans !== 'boolean')
+      fail(`"plans" of the agent "${a.name}" must be true or false`)
+    return { name: a.name, role: a.role, project: a.project, plans: a.plans === true }
+  })
+  if (new Set(roster.map((a) => a.name)).size !== roster.length)
+    fail('two agents in "roster" have the same name')
+
+  return { port, workspaceFolders: folders.map((f) => folder(f, home)), repositories, roster }
+}
+
+export function loadConfig(directory: string): Config {
+  let text: string
+  try {
+    text = readFileSync(join(directory, CONFIG_FILE), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      throw new ConfigError(
+        `Fremen needs a configuration: create ${CONFIG_FILE} in this folder by copying fremen.config.example.json and changing its values.`,
+      )
+    throw new ConfigError(`${CONFIG_FILE} is there but can't be read.`)
+  }
+  return parseConfig(text)
+}

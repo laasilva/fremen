@@ -7,11 +7,32 @@ what each is on, the pull requests they opened, and what is waiting for you.
 It reads what Claude Code and GitHub already record. It runs on your machine, listens only on your
 machine, and sends nothing anywhere.
 
-**Status:** being planned. Nothing runs yet. See the issues for the first version.
+**Status:** the skeleton. It starts, and its page shows the hub's own state: when it started, which
+sources are configured and how fresh each is. It doesn't read sessions or GitHub yet. See the issues
+for the first version.
 
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
 - Read-only: it shows, it doesn't steer.
 - It never shows the text of your prompts or what a tool returned.
+
+## Run it
+
+You need Node 22.18 or later.
+
+1. Install the packages, once: `npm install`
+2. Copy `fremen.config.example.json` to `fremen.config.json` and change its values. Git ignores your
+   copy.
+3. Start it: `npm start`. It prints the address to open, and Ctrl+C stops it. With
+   the hub in WSL and the browser on Windows, the address can need a second to answer.
+
+| In `fremen.config.json` | What it is |
+| --- | --- |
+| `port` | The port on 127.0.0.1, from 1024 to 65535 |
+| `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
+| `repositories` | The GitHub repositories it watches, as `owner/name` |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for the one who plans |
+
+`npm test` runs the tests and `npm run typecheck` checks the types.
 
 `CLAUDE.md` is the guide for the agents who build it.
