@@ -9,7 +9,7 @@ The information design and the drawings for the first version. By Alia, the desi
 - `screens/fremen.html` is the drawing. Open it in a browser. It needs no server and loads nothing from the network. Drag to move, scroll to zoom, click a node.
 - `renders/` holds pictures of it, taken with headless Chrome on 2026-12-02, for reading on GitHub.
 
-The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `many`, `pull`, `talk`, `project` or `decision`; `&only=you`; `&merged=1`; `&state=first` or `github`; `&zoom=0.8`; `&x=` and `&y=` to start moved.
+The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `many`, `pull`, `talk`, `project` or `decision`; `&only=you`; `&merged=1`; `&state=first` or `github`; `&zoom=0.8`; `&x=` and `&y=` to start moved; `&see=deutan` or `protan`.
 
 | Picture | What it shows |
 | --- | --- |
@@ -21,6 +21,7 @@ The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=ag
 | `project-panel.png` | A project's panel: its decisions, its pull requests with no author named, its spending |
 | `decision.png` | A decision asked of the owner, opened from the project's panel |
 | `conversation.png` | A conversation between two agents, opened in the panel |
+| `canvas-without-red-green-dark.png`, `canvas-without-red-green-light.png` | The canvas as someone who does not tell red from green sees it |
 | `only-what-needs-you.png` | "Only what needs you" |
 | `merged-today.png` | "Merged today" opened from the bar |
 | `first-run.png` | Started, with no folder listed yet |
@@ -74,40 +75,82 @@ The owner's words: "If the agent opened 3 PRs, 2 are merged and 1 is pending, it
 
 An agent's colour comes from its open pull requests and the ones merged today. The first row that applies wins.
 
-| Colour | Mark | When | Token |
-| --- | --- | --- | --- |
-| Red, "in trouble" | Triangle | At least one open pull request has a failed check or a conflict | `--bad` |
-| Amber, "pending" | Diamond when at least one is for the owner, a clock when none is | At least one pull request is open | `--pend` |
-| Green, "merged" | Check in a circle | None is open, and at least one merged today | `--ok` |
-| None | None | None open, none merged today | `--line` |
+| Colour | Mark | When |
+| --- | --- | --- |
+| Red, "in trouble" | Triangle | At least one open pull request has a failed check or a conflict |
+| Amber, "pending" | Clock, unless something in it is for her; then the solid "for you" leads the line | At least one pull request is open |
+| Green, "merged" | Check in a circle | None is open, and at least one merged today |
+| None | None | None open, none merged today |
 
 The colour is the node's border and a light wash behind it. It is never alone: the mark and the line of words at the foot of the node say the same thing, so the page reads without colour.
 
-Her two examples: two merged and one pending is amber, "1 open · 2 merged today". Three merged is green, "3 merged today".
+Her two examples are fixed points: two merged and one pending is amber, "1 open · 2 merged today". Three merged is green, "3 merged today".
 
-**Two things are proposed here, not decided.** Both are questions for the owner on #18.
+### Two questions the owner left to the designer
 
-- *Which pull requests count.* Drawn: the open ones, and the ones merged today, where today starts at midnight on the machine. So a green node goes back to no colour the next morning, and green means "landed today", not "has merged something once". Recommendation: this.
-- *Whether trouble has its own colour.* Drawn: yes, red, above amber. A failed check is not the owner's to wait on in the way a pending merge is, and amber for both would hide it. Recommendation: its own colour. If she says no, red becomes amber with the triangle and the words kept.
+On 2026-12-02 the owner asked that the designer settle the colours and both questions on #18. These are the designer's answers.
 
-### The tokens
+**Which pull requests count: the open ones, and the ones merged today.** Today starts at midnight on the machine.
 
-| Token | Dark | Light | Used for |
+- Every open one counts, a draft too: in her example "pending" is everything not merged yet.
+- A closed one that was not merged does not count.
+- Merged ones count for the day they merged. The owner merges every pull request herself, so green is not news to her: it confirms that what she merged today left nothing behind for that agent. The next morning the node is plain again.
+- Without a limit in time, every agent that ever merged anything would be green for good, green would mean only "not amber", and the canvas would be coloured all over. With it, a plain node is the resting state and each colour is something to look at.
+- It is also what the page already asks GitHub for "Merged today", so the colour and the count in the bar can never disagree.
+
+**Trouble has its own colour: red, above amber.**
+
+- A failed check or a conflict is the agent's to fix. A pending pull request waits on a reader or on her. Those are different people's turns, and one colour for both would hide the one that is stuck.
+- It wins over amber and over green, because one stuck pull request matters more than several that are moving.
+- An agent in trouble can still hold something for her. The solid "for you" mark below shows on a red node as it does on an amber one.
+
+### One amber, and what is the owner's
+
+The first drawing used amber for "needs you" and nothing else. The owner's "warning colour" is for "pending". They are one colour now, with one meaning: **amber is pending.** What is her turn is pending by definition, so it sits inside the same colour and is told apart by weight and by a mark, not by a second hue:
+
+- **Solid amber with a diamond is hers.** The "Needs you" button in the bar is solid amber. So is every "for you" on the canvas and in a panel: "◆ 1 for you", "◆ 1 decision for you". One look finds every place where it is her turn, on a node of any colour.
+- An amber **outline** with a clock is pending on someone else.
+- Nothing else on the page is solid amber.
+
+### The colours, and how they were chosen
+
+A colour for each thing a node can say. Blue and grey say what the agent is doing, top right. Red, amber and green say where its pull requests stand, as the node's border, wash and last line.
+
+| Status | Mark | Dark: border, words, wash | Light: border, words, wash |
 | --- | --- | --- | --- |
-| `--pend` / `--pend-text` / `--pend-wash` | `#FFB65A` / `#FFB65A` / `#2B2114` | `#F0A23B` / `#9A4B00` / `#FFF1DC` | Border and fill; words; the node's wash |
-| `--ok` / `--ok-text` / `--ok-wash` | `#4FC79A` / `#6FD3AB` / `#12261F` | `#1F8A63` / `#17694B` / `#E3F4EC` | The same, for green |
-| `--bad` / `--bad-text` / `--bad-wash` | `#FF8A80` / `#FF8A80` / `#2D1716` | `#C5372D` / `#B3261E` / `#FBE9E7` | The same, for red |
-| `--pend-ink` | `#2A1700` | `#2A1700` | Words on the amber button |
+| In trouble | Triangle | `#EF5350` `#FF8F8A` `#351A1C` | `#A3180F` `#96150D` `#FBE4E1` |
+| Pending | Clock | `#FFC04A` `#FFC966` `#2F2612` | `#C27A00` `#8A4B00` `#FFEFCF` |
+| For you | Diamond, solid | fill `#FFC04A`, ink `#2A1700` | fill `#F0A23B`, ink `#2A1700` |
+| Merged today | Check in a circle | `#35C9BA` `#69DCCF` `#0F292B` | `#0F7C74` `#0B625C` `#DAF2F0` |
+| Working | Filled dot | `#4FB6FF` | `#1F8FE0` |
+| Quiet | Ring | `#4FB6FF` | `#1F8FE0` |
+| Idle | Grey ring | `#5B6470` | `#9AA1AB` |
+| Closed | Dash, and a dashed border | `#5B6470` | `#9AA1AB` |
 
-Working stays blue (`--work`). Blue is what an agent is doing; amber, green and red are where its pull requests stand. The two never share a place on the node: the state is top right, the pull requests are the foot.
+In the stylesheet they are `--bad`, `--pend`, `--ok` (each with `-text` and `-wash`), `--pend-fill`, `--pend-ink`, `--work` and `--idle`.
 
-### One amber, and the diamond
+**For someone who does not tell red from green.** About one man in twelve doesn't, so the three colours were chosen by measuring, not by eye:
 
-The first drawing used amber for "needs you". The owner's "warning colour" is for "pending". They are one colour now, with one meaning: **amber is pending**. What is the owner's turn is pending by definition, so it is amber too, and it is told apart by a mark and by words, not by a second colour:
+- Each colour was passed through a simulation of the two common kinds (the matrices of Machado, Oliveira and Fernandes, 2009), and the distance between every pair was taken in OKLab, where 100 is black to white.
+- The first set drawn failed: its red and its green came out 5.5 apart in dark and 7.5 in light, close to one colour. Its amber border in light had a contrast of 1.9 to 1 against the page.
+- The green was moved toward blue and the red made deeper, because what such a reader keeps is light against dark and blue against yellow. Amber is the light yellow one, red the dark one, green the blue one.
 
-- **The diamond means "your turn".** It appears on the "Needs you" button, before "for you" on a node, on a row in a panel, and before "1 decision for you" on a group.
-- An amber node with a clock is waiting on someone else. An amber node with a diamond has something she can act on.
-- A red node can still hold something for her. Then the diamond stands before "for you" inside the line: "2 in trouble · ◆ 6 for you · 9 more open".
+| Pair of borders | Dark: full sight, protan, deutan | Light: full sight, protan, deutan |
+| --- | --- | --- |
+| Red and amber | 25.0, 26.8, 19.4 | 21.2, 23.8, 18.1 |
+| Red and green | 32.7, 24.7, 14.3 | 26.8, 20.6, 12.6 |
+| Amber and green | 23.3, 14.4, 19.7 | 22.7, 12.8, 19.7 |
+
+The smallest is 12.6, against 5.5 before. `canvas-without-red-green-dark.png` and `-light.png` show the page through the simulation; `&see=deutan` or `&see=protan` in the address does the same in the drawing. Red and amber are then both yellowish and differ in how light they are, which is why the triangle and the words are part of the design and not an extra.
+
+**Contrast,** by the measures of WCAG 2.2:
+
+- Every border is at least 3 to 1 against the page: 5.4, 11.6 and 9.2 in dark; 7.0, 3.1 and 4.6 in light.
+- The coloured words are at least 4.5 to 1 on their wash: 7.3, 9.8 and 9.3 in dark; 7.2, 6.0 and 6.2 in light.
+- The ink on solid amber is 10.6 to 1 in dark and 8.1 in light.
+- On a coloured node the quiet lines use the second ink, not the third, which falls just under 4.5 on a wash.
+
+One border width for every node. A thicker border for trouble would change the node's size beside its neighbours.
 
 ## What the node says in words
 
@@ -166,7 +209,7 @@ In this order:
 5. Spending.
 6. Sessions: how many are open, what it has claimed, permissions, helpers as counts.
 
-**A row** is the title, then one line: the number and where it stands. A row for her starts with the diamond and is heavier. Trouble is a third line in red. Pressing the row opens the pull request's facts in the panel. The arrow at the row's right opens it on GitHub directly.
+**A row** is the title, then one line: the number and where it stands. A row for her starts with the diamond and is heavier, and the count above the lists says "for you" in solid amber. Trouble is a third line in red. Pressing the row opens the pull request's facts in the panel. The arrow at the row's right opens it on GitHub directly.
 
 **Seventeen pull requests** are seventeen rows in one scrolling panel and one node on the canvas, as in `agent-many-pull-requests.png`. The heading and the line of counts come before the lists, so the sum is seen first.
 
@@ -202,7 +245,7 @@ A project's node says, in words, what of the project belongs to no agent: "1 dec
 2. **Pull requests with no author named.** The agent is the name on the description's first line, `Agent: <name>`. Without that line, the pull request belongs to its repository's project and is listed here, under "no author named". With a name the roster does not have, it is listed under "no author in the roster".
 3. Spending today, by agent.
 
-A group's node has no colour of its own. The diamond and the words carry what is for her; a project's pull requests are summed on its agents.
+A group's node has no colour of its own. The solid amber "for you" carries what is hers; a project's pull requests are summed on its agents.
 
 ### A decision
 
@@ -273,7 +316,7 @@ Started with no folder listed: one sentence on why nothing shows, what to add an
 - **Laptop:** the tree at 80%, and the panel over the right side of the canvas.
 - **Light and dark** are one design with the ground and the ink exchanged. It follows the system and has a switch.
 - **Type:** the system's own face, because the page loads nothing from the network.
-- **Colour:** ink and paper; blue for working; amber, green and red for where an agent's pull requests stand, always with a mark and words.
+- **Colour:** ink and paper; blue for working; red, amber and green for where an agent's pull requests stand, always with a mark and words; solid amber for what is the owner's turn.
 - **Movement:** a slow pulse on a working dot, off when the system asks for less motion. Nothing else moves by itself.
 
 ## Which screen each issue builds from
@@ -289,7 +332,6 @@ Started with no folder listed: one sentence on why nothing shows, what to add an
 
 ## Open
 
-- **Which pull requests count, and whether trouble has its own colour.** The two questions under "The colour of an agent", for the owner on #18.
 - **Hooks.** Until they are decided, "Stopped on a prompt" stays an empty place.
 - **"Open session".** Whether a page in the browser can open a session in the desktop app has not been tried. "Copy its name" is drawn beside it for that reason.
 - **A long column.** A group with many agents is a tall column. Nothing folds an open agent today. If a project grows past what a screen holds at 80%, the first thing to try is folding idle agents with no pull requests to one line, as closed ones are.
