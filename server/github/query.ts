@@ -21,7 +21,7 @@ fragment pulls on Repository {
         state
         contexts(first: 20) { nodes {
           ... on CheckRun { startedAt completedAt }
-          ... on StatusContext { createdAt }
+          ... on StatusContext { state createdAt }
         } }
       } } } }
     }

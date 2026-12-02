@@ -102,6 +102,13 @@ describe('an open pull request', () => {
       at: day(3),
       dated: 'check',
     })
+    const finished = [
+      { startedAt: day(1), completedAt: day(2) },
+      { createdAt: day(1), state: 'SUCCESS' },
+    ]
+    const waiting = [{ startedAt: day(5), completedAt: null }, { createdAt: day(6), state: 'PENDING' }]
+    expect(checks('PENDING', [...finished, ...waiting]).at).toBe(day(5))
+    expect(checks('PENDING', [...finished, { createdAt: day(6), state: 'EXPECTED' }]).at).toBe(day(6))
     expect(checks('EXPECTED', [{ startedAt: null }])).toEqual({
       state: 'pending',
       at: day(1),

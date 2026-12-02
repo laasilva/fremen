@@ -44,7 +44,13 @@ type Commit = {
   statusCheckRollup: {
     state: string
     contexts: {
-      nodes: { startedAt?: string | null; completedAt?: string | null; createdAt?: string | null }[]
+      nodes: {
+        startedAt?: string | null
+        completedAt?: string | null
+        createdAt?: string | null
+        /** Only a status has one. A check run is unfinished while it has no `completedAt`. */
+        state?: string
+      }[]
     }
   } | null
 }
@@ -58,7 +64,10 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
     const state = rollup.state === 'SUCCESS' ? 'passed' : 'failed'
     return { state, at: ended.toSorted().at(-1) ?? null, dated: 'check' }
   }
-  const first = checks.flatMap((c) => c.startedAt ?? c.createdAt ?? []).toSorted()[0]
+  const unfinished = checks.filter((c) =>
+    c.state ? c.state === 'PENDING' || c.state === 'EXPECTED' : !c.completedAt,
+  )
+  const first = unfinished.flatMap((c) => c.startedAt ?? c.createdAt ?? []).toSorted()[0]
   return {
     state: 'pending',
     at: first ?? commit.committedDate ?? null,
