@@ -254,6 +254,11 @@ describe('a pull request', () => {
     )
   })
 
+  it('has a title of its own size, as a sentence', () => {
+    const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
+    expect(html).toContain('<h3 class="fr-item-title">Scale a recipe</h3>')
+  })
+
   it('links to GitHub', () => {
     const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
     expect(html).toContain('href="https://github.com/example-org/example-app/pull/7"')

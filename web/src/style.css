@@ -242,10 +242,6 @@ section {
   box-sizing: border-box;
   background: var(--glass);
 }
-.fr-fold.selected {
-  outline: 1px solid var(--ink);
-  outline-offset: var(--space-2);
-}
 .fr-role {
   min-width: 0;
   overflow: hidden;
@@ -285,8 +281,8 @@ section {
   gap: var(--space-2);
   align-items: center;
 }
-.pull-title {
-  font: var(--type-strong);
+.fr-item-title {
+  font: var(--type-item-title);
 }
 button.fr-row-title {
   padding: 0;

@@ -26,7 +26,7 @@ describe('the values', () => {
 
   /** Where the parts' file writes each type style. It writes them out, so a changed token must change there too. */
   const WRITTEN: Record<string, string> = {
-    wordmark: '.fr-wordmark', title: '.fr-title', name: '.fr-name', body: '.fr', strong: '.fr-you', small: '.fr-state',
+    wordmark: '.fr-wordmark', title: '.fr-title', name: '.fr-name', body: '.fr', strong: '.fr-you', 'item-title': '.fr-item-title', small: '.fr-state',
     figure: '.fr-mono', 'figure-big': '.fr-big', label: '.fr-label', key: '.fr-key',
   }
   /** What a rule says of its type, on top of the body's. */
@@ -242,10 +242,9 @@ describe('a node', () => {
 
   it('has the same frame when it is selected, folded or not', () => {
     const frame = (css: string, selector: string) => css.match(new RegExp(`\\${selector}\\.selected \\{([^}]*)\\}`))?.[1]!.replace(/[\s;]+/g, ' ').trim()
-        .replace(/var\(--(space-\d)\)/g, (_, name) => tokens.spacing.tokens.find((t) => t.name === name)!.value)
     expect(nodeClass(node({ status: 'closed', summary: summary('none') }), true)).toBe('fr-fold static selected')
-    expect(frame(own, '.fr-fold')).toBe(frame(parts, '.fr-node'))
-    expect(frame(own, '.fr-fold')).toContain('outline')
+    expect(frame(parts, '.fr-fold')).toBe(frame(parts, '.fr-node'))
+    expect(frame(parts, '.fr-fold')).toContain('outline')
   })
 
   it('stands under the one above it however high that is', () => {

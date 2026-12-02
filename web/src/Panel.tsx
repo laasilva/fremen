@@ -41,7 +41,7 @@ const Trouble = ({ children }: { children: string }) => (
 export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
   return (
     <>
-      <h3 className="pull-title">{pull.title}</h3>
+      <h3 className="fr-item-title">{pull.title}</h3>
       <div>
         <PullText pull={pull} now={now} />
         {pull.read && (
