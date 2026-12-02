@@ -75,8 +75,8 @@ export type OwnerIssue = {
 /** One thing that waits for the owner. `rank` is the order of issue #4, 1 first. */
 export type Need = {
   rank: 1 | 2 | 3 | 4
-  /** The id of its node in the tree. */
-  node: string
+  /** `pull:owner/name#N` or `issue:owner/name#N`, as the panels know it. */
+  item: string
   name: string
   title: string
   url: string
@@ -100,26 +100,53 @@ export type MergedPull = {
  */
 export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
 
-/** One node of the tree the page draws. */
-export type TreeNode = {
+export type SessionInfo = {
   id: string
-  type: 'agent' | 'project' | 'group' | 'session' | 'pull' | 'issue'
-  name: string
-  role: string | null
-  /** The folder of a session the roster doesn't know. Its recorded name is never sent. */
-  folder: string | null
-  status: Status | null
-  /** ISO time the status last changed, or null when that isn't recorded. */
+  status: Status
   since: string | null
   startedAt: string | null
   /** The desktop app's own id for the session. */
   desktopId: string | null
-  /** Set on a `pull` node only. */
-  pull: OpenPull | null
-  /** Set on an `issue` node only. */
-  issue: OwnerIssue | null
-  /** It waits for the owner, as its source says in so many words. */
-  needsYou: boolean
+  /** Set only for a session the roster doesn't know. Its recorded name is never sent. */
+  folder: string | null
+}
+
+/**
+ * An agent's pull requests in one word, from its open ones and those merged today: `trouble` when an
+ * open one has a failed check or a conflict, `pending` while any is open, `merged` when none is open
+ * and one merged today, `none` with neither.
+ */
+export type Summary = {
+  state: 'trouble' | 'pending' | 'merged' | 'none'
+  open: number
+  trouble: number
+  merged: number
+}
+
+/** What a node holds. It shows in the side panel and is never a node of its own. */
+export type Holds = {
+  sessions: SessionInfo[]
+  pulls: OpenPull[]
+  merged: MergedPull[]
+  issues: OwnerIssue[]
+}
+
+/**
+ * One node of the tree: the planner, an agent, a project, a group beside the projects, or a session
+ * the roster doesn't know.
+ */
+export type TreeNode = {
+  id: string
+  type: 'agent' | 'project' | 'group' | 'session'
+  name: string
+  role: string | null
+  /** An agent's only. With several sessions, the busiest one speaks for it. */
+  status: Status | null
+  /** ISO time the status last changed, or null when that isn't recorded. */
+  since: string | null
+  /** An agent's only. */
+  summary: Summary | null
+  holds: Holds
   children: TreeNode[]
 }
 

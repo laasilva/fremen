@@ -102,9 +102,8 @@ export class Hub {
       const tree = buildTree(
         this.#config.roster,
         this.#sessions,
-        this.#pulls.open,
+        this.#pulls,
         this.#config.repositories,
-        this.#pulls.issues,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree

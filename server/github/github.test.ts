@@ -262,7 +262,12 @@ describe('the hub', () => {
     }),
   )
 
-  it('hangs each pull request from the agent it names, and the rest from a branch of their own', async () => {
+  const heldBy = (hub: Hub) => {
+    const every = (n: TreeNode): TreeNode[] => [n, ...n.children.flatMap(every)]
+    return Object.fromEntries(every(hub.tree()).map((n) => [n.id, n.holds.pulls.map((p) => p.number)]))
+  }
+
+  it('gives each pull request to the agent it names, and the rest to a group beside the projects', async () => {
     const hub = new Hub(config)
     const open = [
       raw(),
@@ -271,33 +276,20 @@ describe('the hub', () => {
       raw({ number: 10, body: 'Agent: Ada' }),
     ]
     await hub.refreshPulls(async () => parse(answer(open)))
-    const ids = (id: string) => {
-      const find = (n = hub.tree()): string[] | undefined =>
-        n.id === id ? n.children.map((c) => c.id) : n.children.map(find).find(Boolean)
-      return find()
-    }
-    const pull = (n: number) => `pull:example-org/example-app#${n}`
-    expect(ids('agent:Grace')).toEqual([pull(7)])
-    expect(ids('unnamed')).toEqual([pull(8), pull(9)])
-    expect(ids('agent:Ada')).toContain(pull(10))
+    expect(heldBy(hub)).toEqual({
+      'agent:Ada': [10],
+      'project:Example': [],
+      'agent:Grace': [7],
+      noproject: [8, 9],
+    })
   })
 
-  it('hangs one without an agent of the roster under its repository\'s project', async () => {
+  it("gives one without an agent of the roster to its repository's project", async () => {
     const repositories = [{ name: 'Example-Org/Example-App', project: 'Example' }]
     const open = [raw(), raw({ number: 8, body: 'Agent: Someone else' }), raw({ number: 9, body: '' })]
     const hub = new Hub({ ...config, repositories })
     await hub.refreshPulls(async () => parse(answer(open)))
-    const draw = (n: TreeNode): unknown => [n.id, ...n.children.map(draw)]
-    const pull = (n: number) => [`pull:${APP}#${n}`]
-    expect(draw(hub.tree())).toEqual([
-      'agent:Ada',
-      [
-        'project:Example',
-        ['agent:Grace', pull(7)],
-        ['unnamed:Example', pull(9)],
-        ['outside:Example', pull(8)],
-      ],
-    ])
+    expect(heldBy(hub)).toEqual({ 'agent:Ada': [], 'project:Example': [8, 9], 'agent:Grace': [7] })
 
     const elsewhere = new Hub({ ...config, repositories: [{ name: APP, project: 'New' }] })
     await elsewhere.refreshPulls(async () => parse(answer([raw({ body: '' })])))

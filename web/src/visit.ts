@@ -8,7 +8,7 @@ export type Since = { at: string; opened: string[]; merged: string[]; gone: stri
 const nameOf = (p: { repository: string; number: number }) => `${p.repository}#${p.number}`
 
 export function openPulls(node: TreeNode): OpenPull[] {
-  return [...(node.pull ? [node.pull] : []), ...node.children.flatMap(openPulls)]
+  return [...node.holds.pulls, ...node.children.flatMap(openPulls)]
 }
 
 /**

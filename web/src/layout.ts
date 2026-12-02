@@ -1,50 +1,46 @@
 import type { Edge, Node } from '@xyflow/react'
-import type { TreeNode } from '../../server/events.ts'
+import type { Need, TreeNode } from '../../server/events.ts'
+import { needsIn } from './holding.ts'
 
-export type TreeFlowNode = Node<{ node: TreeNode }, 'tree'>
+/** `needs` is how many of the things the node holds wait for the owner. */
+export type TreeFlowNode = Node<{ node: TreeNode; needs: number }, 'tree'>
 
-export const NODE = { width: 300, height: 84 }
-/** A pull request's and an issue's lines are longer. Nothing hangs from it, so it can be wider than its column. */
-const PULL = { ...NODE, width: 420 }
-const STEP = { x: NODE.width + 80, y: NODE.height + 24 }
+export const NODE = { width: 260, height: 112 }
+const GAP = { x: 64, y: 24 }
+/** An agent stands a little to the right of its group, which leaves room for the line down the left. */
+const INDENT = 28
 
-/** An agent's only session is the agent's own node. It gets nodes of its own when it has several. */
-export function shownChildren(node: TreeNode): TreeNode[] {
-  const sessions = node.children.filter((c) => c.type === 'session')
-  return node.type === 'agent' && sessions.length === 1
-    ? node.children.filter((c) => c.type !== 'session')
-    : node.children
-}
-
-/** The node waits for the owner, or something below it does: the path to it is marked too. */
-export const needsYou = (node: TreeNode): boolean => node.needsYou || node.children.some(needsYou)
-
-/** Left to right: a column for each level, each parent centred on its children. */
-export function layout(root: TreeNode): { nodes: TreeFlowNode[]; edges: Edge[] } {
+/** Top to bottom: the planner, its groups side by side, and each group's agents in one column. */
+export function layout(root: TreeNode, needs: Need[]): { nodes: TreeFlowNode[]; edges: Edge[] } {
   const nodes: TreeFlowNode[] = []
   const edges: Edge[] = []
-  let row = 0
-
-  const place = (node: TreeNode, depth: number): number => {
-    const rows = shownChildren(node).map((child) => {
-      edges.push({
-        id: `${node.id}>${child.id}`,
-        source: node.id,
-        target: child.id,
-        className: needsYou(child) ? 'needs-you' : undefined,
-      })
-      return place(child, depth + 1)
-    })
-    const at = rows.length > 0 ? (rows[0]! + rows.at(-1)!) / 2 : row++
+  const put = (node: TreeNode, x: number, y: number) =>
     nodes.push({
       id: node.id,
       type: 'tree',
-      position: { x: depth * STEP.x, y: at * STEP.y },
-      data: { node },
-      ...(node.type === 'pull' || node.type === 'issue' ? PULL : NODE),
+      position: { x, y },
+      data: { node, needs: needsIn(node, needs) },
+      ...NODE,
     })
-    return at
-  }
-  place(root, 0)
-  return { nodes, edges }
+  const step = NODE.width + INDENT + GAP.x
+  const row = NODE.height + GAP.y
+  const last = Math.max(root.children.length - 1, 0)
+
+  put(root, (last * step) / 2, 0)
+  root.children.forEach((group, column) => {
+    const x = column * step
+    put(group, x, row + GAP.y)
+    edges.push({ id: `${root.id}>${group.id}`, source: root.id, target: group.id, targetHandle: 'top' })
+    group.children.forEach((child, i) => {
+      put(child, x + INDENT, row * (i + 2) + GAP.y)
+      edges.push({
+        id: `${group.id}>${child.id}`,
+        source: group.id,
+        sourceHandle: 'column',
+        target: child.id,
+        targetHandle: 'side',
+      })
+    })
+  })
+  return { nodes, edges: edges.map((e) => ({ ...e, type: 'smoothstep' })) }
 }

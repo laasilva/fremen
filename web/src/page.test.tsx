@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { OpenPull, TreeNode } from '../../server/events.ts'
+import type { Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
 import { TopBar } from './App.tsx'
-import { NodeText, PullText, shortFolder } from './Canvas.tsx'
+import { NodeText } from './Canvas.tsx'
 import { ago } from './ago.ts'
+import { holderOf, inPanelOrder, needsIn, shortFolder, summaryWords } from './holding.ts'
 import { layout } from './layout.ts'
+import { Panel, PullFacts, PullText } from './Panel.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
 const later = (s: number) => Date.parse(at) + s * 1000
@@ -42,24 +44,126 @@ const node = (id: string, change: Partial<TreeNode> = {}): TreeNode => ({
   type: 'agent',
   name: id,
   role: null,
-  folder: null,
-  pull: null,
-  issue: null,
-  needsYou: false,
   status: 'idle',
   since: at,
-  startedAt: at,
-  desktopId: null,
+  summary: null,
+  holds: { sessions: [], pulls: [], merged: [], issues: [] },
   children: [],
   ...change,
 })
-const session = (id: string) => node(id, { type: 'session' })
 
 describe('the tree on the canvas', () => {
+  const text = (n: TreeNode, needs = 0) =>
+    renderToStaticMarkup(<NodeText node={n} needs={needs} now={later(240)} />)
+
   it('says a status and for how long', () => {
-    const text = (n: TreeNode) => renderToStaticMarkup(<NodeText node={n} now={later(240)} />)
     expect(text(node('Ada', { status: 'busy' }))).toContain('Busy for 4 min')
     expect(text(node('Ada', { status: 'closed', since: null }))).toContain('Closed<')
+  })
+
+  it.each([
+    [{ open: 6, trouble: 1, merged: 2 }, 2, '1 in trouble · 2 for you · 3 open · 2 merged today'],
+    [{ open: 1, trouble: 0, merged: 2 }, 0, '1 open · 2 merged today'],
+    [{ open: 0, trouble: 0, merged: 3 }, 0, '3 merged today'],
+    [{ open: 0, trouble: 0, merged: 0 }, 0, ''],
+  ])('sums up %o with %i for the owner as "%s"', (counts, forYou, words) =>
+    expect(summaryWords({ state: 'none', ...counts } as Summary, forYou)).toBe(words),
+  )
+
+  it('marks a node that holds something for the owner, and counts several sessions', () => {
+    const summary: Summary = { state: 'pending', open: 1, trouble: 0, merged: 0 }
+    expect(text(node('Ada', { summary }), 1)).toContain('◆')
+    expect(text(node('Ada', { summary }))).not.toContain('◆')
+    const session = { id: '1', status: 'idle' as const, since: at, startedAt: at, desktopId: null, folder: null }
+    const two = node('Ada', { holds: { ...node('x').holds, sessions: [session, session] } })
+    expect(text(two)).toContain('2 sessions')
+  })
+
+  it("says what a project's own panel lists", () => {
+    const project = node('Example', { type: 'project', status: null, children: [node('Grace')] })
+    const issue = { decides: true, repository: pull.repository, number: 1 } as OwnerIssue
+    const holds = { ...project.holds, pulls: [{ ...pull, agent: null }], issues: [issue, { ...issue, decides: false }] }
+    expect(text({ ...project, holds })).toContain(
+      '1 agent · 1 decision for you · 1 thing only you can do · 1 pull request with no author named',
+    )
+    const outside = { ...holds, issues: [], pulls: [pull] }
+    expect(text({ ...project, holds: outside })).toContain('1 pull request with no author in the roster')
+  })
+
+  it('runs top to bottom: groups side by side, and each group\'s agents in one column', () => {
+    const root = node('Ada', {
+      children: [
+        node('Example', { type: 'project', children: [node('Grace'), node('Alan')] }),
+        node('Other', { type: 'project', children: [node('Edsger')] }),
+      ],
+    })
+    const { nodes, edges } = layout(root, [])
+    const places = new Set(nodes.map((n) => `${n.position.x},${n.position.y}`))
+    expect([nodes.length, places.size, edges.length]).toEqual([6, 6, 5])
+    const place = new Map(nodes.map((n) => [n.id, n.position]))
+    for (const e of edges) expect(place.get(e.source)!.y).toBeLessThan(place.get(e.target)!.y)
+    expect(place.get('Grace')!.x).toBe(place.get('Alan')!.x)
+    expect(place.get('Example')!.y).toBe(place.get('Other')!.y)
+    expect(place.get('Example')!.x).toBeLessThan(place.get('Other')!.x)
+  })
+})
+
+const pull: OpenPull = {
+  repository: 'example-org/example-app',
+  number: 7,
+  title: 'Scale a recipe',
+  url: 'https://github.com/example-org/example-app/pull/7',
+  agent: 'Grace',
+  draft: false,
+  openedAt: at,
+  read: null,
+  checks: { state: 'passed', at, dated: 'check' },
+  conflicts: false,
+  changedSinceRead: false,
+  needsFirst: [],
+}
+
+describe('the side panel', () => {
+  const need = (number: number, rank: Need['rank'] = 2): Need => ({
+    rank,
+    item: `pull:example-org/example-app#${number}`,
+    name: `example-org/example-app#${number}`,
+    title: '',
+    url: '',
+    since: at,
+    recommendations: [],
+    holdsUp: [],
+  })
+  const pulls = [7, 8, 9].map((number) => ({ ...pull, number, title: `Pull ${number}`, url: `u${number}` }))
+  const grace = node('Grace', { holds: { sessions: [], pulls, merged: [], issues: [] } })
+  const tree = node('Ada', { children: [node('Example', { type: 'project', children: [grace] })] })
+
+  it('opens for the node that holds an item, and counts what waits there', () => {
+    expect(holderOf(tree, need(8).item)?.id).toBe('Grace')
+    expect(holderOf(tree, need(99).item)).toBeNull()
+    expect(needsIn(grace, [need(8), need(9), need(99)])).toBe(2)
+  })
+
+  it('lists an agent\'s pull requests with their links: for the owner, in trouble, then the rest', () => {
+    const mixed = [pulls[0]!, { ...pulls[1]!, conflicts: true }, pulls[2]!]
+    const needs = [need(9)]
+    expect(inPanelOrder(mixed, needs).map((p) => p.number)).toEqual([9, 8, 7])
+    const agent = { ...grace, holds: { ...grace.holds, pulls: mixed } }
+    const html = renderToStaticMarkup(
+      <Panel node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
+    )
+    expect([...html.matchAll(/href="(u\d)"/g)].map((m) => m[1])).toEqual(['u9', 'u8', 'u7'])
+    expect(html).toContain('aria-current="true"')
+  })
+
+  it("opens one pull request's facts, with who read it and at which commit", () => {
+    const read = { by: 'Ada', verdict: 'can leave draft' as const, at, commit: '398e8e4' }
+    const html = renderToStaticMarkup(
+      <PullFacts pull={{ ...pull, read, needsFirst: ['example-org/api#3'] }} now={later(60)} />,
+    ).replace(/<[^>]+>/g, ' ')
+    expect(html).toContain('Read by Ada 1 min ago, at 398e8e4')
+    expect(html).toContain('Agent: Grace')
+    expect(html).toContain('Needs example-org/api#3 first')
   })
 
   it.each([
@@ -67,50 +171,19 @@ describe('the tree on the canvas', () => {
     ['/work/a/b/c/example/tools', '…/example/tools'],
     ['/work/tools', '/work/tools'],
     ['/', '/'],
-  ])('shows the folder %s as %s', (path, shown) => {
+  ])('shows an unknown session in %s as %s, with the whole path on hover', (path, shown) => {
     expect(shortFolder(path)).toBe(shown)
+    const session = { id: '1', status: 'busy' as const, since: at, startedAt: at, desktopId: null, folder: path }
+    const strangers = node('Unnamed session', { type: 'session', holds: { ...grace.holds, pulls: [], sessions: [session] } })
     const html = renderToStaticMarkup(
-      <NodeText node={node('x', { name: 'Unnamed session', folder: path })} now={later(0)} />,
+      <Panel node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
     )
-    expect(html).toContain(`>${shown}<`)
-  })
-
-  it('places every node once, no two in one place, and parents before their children', () => {
-    const root = node('Ada', {
-      children: [
-        node('Example', { type: 'project', children: [node('Grace'), node('Alan')] }),
-        node('Other', { type: 'project', children: [node('Edsger')] }),
-      ],
-    })
-    const { nodes, edges } = layout(root)
-    const places = new Set(nodes.map((n) => `${n.position.x},${n.position.y}`))
-    expect([nodes.length, places.size, edges.length]).toEqual([6, 6, 5])
-    const x = new Map(nodes.map((n) => [n.id, n.position.x]))
-    for (const e of edges) expect(x.get(e.source)!).toBeLessThan(x.get(e.target)!)
-  })
-
-  it('draws sessions apart only when an agent has several', () => {
-    const ids = (n: TreeNode) => layout(n).nodes.map((x) => x.id).toSorted()
-    expect(ids(node('Ada', { children: [session('s1')] }))).toEqual(['Ada'])
-    expect(ids(node('Ada', { children: [session('s1'), session('s2')] }))).toEqual(['Ada', 's1', 's2'])
+    expect(html).toContain(`title="${path}"`)
+    expect(html).toContain(`Unnamed session · ${shown}<`)
   })
 })
 
 describe('a pull request', () => {
-  const pull: OpenPull = {
-    repository: 'example-org/example-app',
-    number: 7,
-    title: 'Scale a recipe',
-    url: 'https://github.com/example-org/example-app/pull/7',
-    agent: 'Grace',
-    draft: false,
-    openedAt: at,
-    read: null,
-    checks: { state: 'passed', at, dated: 'check' },
-    conflicts: false,
-    changedSinceRead: false,
-    needsFirst: [],
-  }
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)
       .replace(/<[^>]+>/g, '')
@@ -147,7 +220,7 @@ describe('a pull request', () => {
   })
 
   it('links to GitHub', () => {
-    const html = renderToStaticMarkup(<PullText pull={pull} now={later(0)} />)
+    const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
     expect(html).toContain('href="https://github.com/example-org/example-app/pull/7"')
   })
 })

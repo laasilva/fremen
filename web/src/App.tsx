@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, TreeNode } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
+import { allNodes, holderOf } from './holding.ts'
 import { NeedsList, SinceLine } from './Needs.tsx'
+import { Panel } from './Panel.tsx'
 import { shortName } from './standing.ts'
 import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
@@ -10,13 +12,47 @@ import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 export function App() {
   const { hub, tree, merged, needs, connected } = useHub()
   const now = useNow()
+  const [shown, setShown] = useState<{ node: string; item: string | null } | null>(null)
+  const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
+  const close = useCallback(() => setShown(null), [])
+  const open = (item: string) => {
+    const holder = tree && holderOf(tree, item)
+    if (!holder) return
+    setShown({ node: holder.id, item })
+    setMoveTo({ node: holder.id })
+  }
+  const node = (tree && shown && allNodes(tree).find((n) => n.id === shown.node)) ?? null
+  const place = needs.findIndex((n) => n.item === shown?.item)
+  const following = place >= 0 ? needs[place + 1] : undefined
   return (
     <main>
       <TopBar hub={hub} merged={merged} connected={connected} now={now}>
-        <NeedsList needs={needs} now={now} />
+        <NeedsList needs={needs} now={now} open={open} />
         <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
       </TopBar>
-      <div className="canvas">{tree && <Canvas tree={tree} />}</div>
+      <div className="below">
+        <div className="canvas">
+          {tree && (
+            <Canvas
+              tree={tree}
+              needs={needs}
+              selected={shown?.node ?? null}
+              moveTo={moveTo}
+              select={(id) => setShown({ node: id, item: null })}
+            />
+          )}
+        </div>
+        {node && (
+          <Panel
+            node={node}
+            needs={needs}
+            item={shown?.item ?? null}
+            now={now}
+            close={close}
+            next={following ? () => open(following.item) : null}
+          />
+        )}
+      </div>
     </main>
   )
 }

@@ -35,11 +35,41 @@ header ul {
   list-style: none;
   font-size: 0.875rem;
 }
-.canvas {
+.below {
+  display: flex;
   flex: 1;
   min-height: 0;
 }
+.canvas {
+  flex: 1;
+  min-width: 0;
+}
+.panel {
+  box-sizing: border-box;
+  width: 26rem;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-size: 0.875rem;
+}
+.node[aria-pressed='true'] {
+  outline: 2px solid;
+  outline-offset: 3px;
+}
+.panel ul {
+  padding-left: 1.25rem;
+}
+.panel li {
+  margin-bottom: 0.75rem;
+}
+.panel li[aria-current] {
+  outline: 2px solid;
+  outline-offset: 0.25rem;
+}
 .node {
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -65,8 +95,11 @@ header details ul {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.node .words {
+  white-space: normal;
+}
 .node .react-flow__handle {
-  overflow: visible;
+  opacity: 0;
 }
 .node-project,
 .node-group {
@@ -82,12 +115,21 @@ header details ul {
 .trouble {
   font-weight: 600;
 }
-/* Amber means the owner, and nothing else. Plain values until the design's tokens land. */
-.node.needs-you {
+/* Plain values until the design's colours land: green, warning and trouble sum up pull requests. */
+.node.sum-merged {
+  background: color-mix(in srgb, light-dark(#15803d, #4ade80) 8%, Canvas);
+  border: 2px solid light-dark(#15803d, #4ade80);
+}
+.node.sum-pending {
+  background: color-mix(in srgb, light-dark(#b45309, #fbb040) 8%, Canvas);
   border: 2px solid light-dark(#b45309, #fbb040);
 }
-.react-flow__edge.needs-you .react-flow__edge-path {
-  stroke: light-dark(#b45309, #fbb040);
+.node.sum-trouble {
+  background: color-mix(in srgb, light-dark(#b91c1c, #f87171) 8%, Canvas);
+  border: 3px solid light-dark(#b91c1c, #f87171);
+}
+.for-you {
+  color: light-dark(#b45309, #fbb040);
 }
 header .needs {
   border-left: 3px solid light-dark(#b45309, #fbb040);

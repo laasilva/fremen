@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from './config.ts'
-import type { OpenPull, TreeNode } from './events.ts'
+import type { MergedPull, OpenPull, OwnerIssue, TreeNode } from './events.ts'
 import { Hub } from './hub.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { buildTree } from './tree.ts'
@@ -40,42 +40,84 @@ const pull = (number: number): OpenPull => ({
   conflicts: false,
   needsFirst: [],
 })
+const merged = (number: number, agent: string | null = 'Grace'): MergedPull => ({
+  repository: 'example-org/example-app',
+  number,
+  title: `Merged ${number}`,
+  url: '',
+  agent,
+  mergedAt: '2030-01-01T10:00:00Z',
+})
+const issue = (number: number): OwnerIssue => ({
+  repository: 'example-org/example-app',
+  number,
+  title: `Issue ${number}`,
+  url: '',
+  openedAt: '2030-01-01T10:00:00Z',
+  decides: true,
+  recommendations: [],
+  holdsUp: [],
+})
+const github = (open: OpenPull[], done: MergedPull[] = [], issues: OwnerIssue[] = []) => ({
+  open,
+  merged: done,
+  issues,
+})
 const draw = (node: TreeNode): unknown => [
   `${node.name}${node.status ? ` ${node.status}` : ''}`,
   ...node.children.map(draw),
 ]
+const every = (node: TreeNode): TreeNode[] => [node, ...node.children.flatMap(every)]
+const held = (tree: TreeNode, name: string) => {
+  const { holds } = every(tree).find((n) => n.name === name)!
+  return [...holds.issues, ...holds.pulls, ...holds.merged].map((h) => h.title)
+}
 
 describe('the tree', () => {
   it('is the planner, the projects and their agents, and shows a closed agent', () => {
     expect(draw(buildTree(config.roster, [open('1', 'Ada'), open('2', 'Grace', 'busy')]))).toEqual([
       'Ada idle',
-      ['Ada idle'],
-      ['Example', ['Grace busy', ['Grace busy']]],
+      ['Example', ['Grace busy']],
       ['Other', ['Alan closed']],
     ])
   })
 
-  it('puts agents with no project first, in a group that counts them and holds nothing else', () => {
+  it('has one node for an agent with many pull requests, and none for anything it holds', () => {
+    const seventeen = Array.from({ length: 17 }, (_, i) => pull(i + 1))
+    const repositories = [{ name: 'example-org/example-app', project: 'Example' }]
+    const everything = github(
+      [...seventeen, { ...pull(18), agent: null }],
+      [merged(19)],
+      [issue(20)],
+    )
+    const sessions = [open('1', 'Grace'), open('2', 'Grace'), open('3', 'Someone')]
+    const tree = buildTree(config.roster, sessions, everything, repositories)
+    expect(draw(tree)).toEqual([
+      'Ada closed',
+      ['Example', ['Grace idle']],
+      ['Other', ['Alan closed']],
+      ['Not in the roster', ['Unnamed session idle']],
+    ])
+    expect(held(tree, 'Grace')).toEqual([...seventeen.map((p) => p.title), 'Merged 19'])
+    expect(held(tree, 'Example')).toEqual(['Issue 20', 'Pull 18'])
+  })
+
+  it('puts agents with no project first, in a group that holds nothing itself', () => {
     const across = (name: string) => ({ name, role: 'Operations', project: null, plans: false })
     const roster = [...config.roster, across('Edsger'), across('Barbara')]
     const repositories = [{ name: 'example-org/example-app', project: 'Example' }]
     const pulls = [{ ...pull(7), agent: 'Edsger' }, { ...pull(8), agent: null }]
-    const tree = buildTree(roster, [open('1', 'Edsger', 'busy')], pulls, repositories)
+    const tree = buildTree(roster, [open('1', 'Edsger', 'busy')], github(pulls), repositories)
     expect(draw(tree)).toEqual([
       'Ada closed',
-      [
-        'Across every project',
-        ['Edsger busy', ['Edsger busy'], ['Pull 7']],
-        ['Barbara closed'],
-      ],
-      ['Example', ['Grace closed'], ['Author not named', ['Pull 8']]],
+      ['Across every project', ['Edsger busy'], ['Barbara closed']],
+      ['Example', ['Grace closed']],
       ['Other', ['Alan closed']],
     ])
-    expect(tree.children[0]).toMatchObject({ type: 'project', role: '2 agents' })
-    expect(buildTree([...config.roster, across('Edsger')], []).children[0]!.role).toBe('1 agent')
-    expect(draw(buildTree(config.roster, []))).not.toContainEqual(
-      expect.arrayContaining(['Across every project']),
-    )
+    expect(held(tree, 'Across every project')).toEqual([])
+    expect(held(tree, 'Edsger')).toEqual(['Pull 7'])
+    expect(held(tree, 'Example')).toEqual(['Pull 8'])
+    expect(every(buildTree(config.roster, [])).map((n) => n.name)).not.toContain('Across every project')
   })
 
   it('shows a group the roster names as a project, such as one for the overseers', () => {
@@ -89,10 +131,9 @@ describe('the tree', () => {
   it('moves an agent when the roster gives another project, with its pull requests', () => {
     const move = (project: string) =>
       config.roster.map((a) => (a.name === 'Grace' ? { ...a, project } : a))
-    expect(draw(buildTree(move('Other'), [], [pull(7)]))).toEqual([
-      'Ada closed',
-      ['Other', ['Grace closed', ['Pull 7']], ['Alan closed']],
-    ])
+    const tree = buildTree(move('Other'), [], github([pull(7)]))
+    expect(draw(tree)).toEqual(['Ada closed', ['Other', ['Grace closed'], ['Alan closed']]])
+    expect(held(tree, 'Grace')).toEqual(['Pull 7'])
   })
 
   it('calls nobody closed before the sessions have been read', () => {
@@ -107,17 +148,18 @@ describe('the tree', () => {
     const tree = buildTree(config.roster, [open('1', 'Grace'), open('2', 'Grace', 'busy')])
     const grace = tree.children[0]!.children[0]!
     expect(grace.status).toBe('busy')
-    expect(grace.children.map((c) => c.id)).toEqual(['session:2', 'session:1'])
+    expect(grace.holds.sessions.map((s) => s.id)).toEqual(['2', '1'])
   })
 
-  it('shows a session outside the roster by its folder, never by its recorded name', () => {
+  it('holds a session outside the roster by its folder, never by its recorded name', () => {
     const tree = buildTree(config.roster, [open('1', 'Please fix the sign-up page'), open('2', null)])
     const strangers = tree.children.at(-1)!
     expect(strangers.name).toBe('Not in the roster')
-    expect(strangers.children.map((c) => [c.name, c.folder])).toEqual([
-      ['Unnamed session', '/work/example/app'],
-      ['Unnamed session', '/work/example/app'],
+    expect(strangers.children.map((c) => c.holds.sessions[0]!.folder)).toEqual([
+      '/work/example/app',
+      '/work/example/app',
     ])
+    expect(JSON.stringify(tree)).not.toContain('sign-up')
   })
 
   it('claims nothing about a status it does not know', () => {

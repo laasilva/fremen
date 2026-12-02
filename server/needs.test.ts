@@ -30,7 +30,7 @@ const issue = (number: number, change: Partial<OwnerIssue> = {}): OwnerIssue => 
   ...change,
 })
 const order = (pulls: OpenPull[], issues: OwnerIssue[] = []) =>
-  rankNeeds(pulls, issues).map((n) => `${n.rank} ${n.node.split('#')[1]}`)
+  rankNeeds(pulls, issues).map((n) => `${n.rank} ${n.item.split('#')[1]}`)
 
 describe('a pull request waits for the owner', () => {
   it.each([

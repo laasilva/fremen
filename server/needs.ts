@@ -41,7 +41,7 @@ export function rankNeeds(pulls: OpenPull[], issues: OwnerIssue[]): Need[] {
   const open = new Set(pulls.map((p) => nameOf(p).toLowerCase()))
   const ask = (rank: Need['rank'], i: OwnerIssue): Need => ({
     rank,
-    node: issueId(i),
+    item: issueId(i),
     name: nameOf(i),
     title: i.title,
     url: i.url,
@@ -51,7 +51,7 @@ export function rankNeeds(pulls: OpenPull[], issues: OwnerIssue[]): Need[] {
   })
   const merge = (p: OpenPull): Need => ({
     rank: 2,
-    node: pullId(p),
+    item: pullId(p),
     name: nameOf(p),
     title: p.title,
     url: p.url,

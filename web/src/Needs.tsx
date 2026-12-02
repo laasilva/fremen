@@ -10,12 +10,14 @@ const HEADING: Record<Need['rank'], string> = {
   4: 'Other decisions',
 }
 
-function Item({ need, now }: { need: Need; now: number }) {
+type Open = (item: string) => void
+
+function Item({ need, now, open }: { need: Need; now: number; open: Open }) {
   return (
     <li>
-      <a href={need.url} target="_blank" rel="noreferrer">
+      <button type="button" onClick={() => open(need.item)}>
         {need.title}
-      </a>{' '}
+      </button>{' '}
       {short(need.name)} · {ago(need.since, now)}
       {need.holdsUp.length > 0 && ` · holds up ${need.holdsUp.map(short).join(', ')}`}
       {need.recommendations.map((line) => (
@@ -25,8 +27,8 @@ function Item({ need, now }: { need: Need; now: number }) {
   )
 }
 
-/** Everything that waits for the owner, in rank order. The last rank is folded to one line. */
-export function NeedsList({ needs, now }: { needs: Need[]; now: number }) {
+/** Everything that waits for the owner, in rank order. Each opens its panel, which links to GitHub. The last rank is folded to one line. */
+export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; open: Open }) {
   const ranks = ([1, 2, 3] as const).filter((r) => needs.some((n) => n.rank === r))
   const rest = needs.filter((n) => n.rank === 4)
   return (
@@ -39,7 +41,7 @@ export function NeedsList({ needs, now }: { needs: Need[]; now: number }) {
             {needs
               .filter((n) => n.rank === rank)
               .map((n) => (
-                <Item key={n.node} need={n} now={now} />
+                <Item key={n.item} need={n} now={now} open={open} />
               ))}
           </ol>
         </section>
@@ -51,7 +53,7 @@ export function NeedsList({ needs, now }: { needs: Need[]; now: number }) {
           </summary>
           <ol>
             {rest.map((n) => (
-              <Item key={n.node} need={n} now={now} />
+              <Item key={n.item} need={n} now={now} open={open} />
             ))}
           </ol>
         </details>
