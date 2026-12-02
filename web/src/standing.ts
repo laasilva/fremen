@@ -6,7 +6,7 @@ export function standing({ draft, read, changedSinceRead }: OpenPull): string {
   const place = draft ? 'Draft' : 'Out of draft'
   if (!read) return draft ? 'Draft · no read yet' : 'Out of draft · no Read line'
   const word = read.verdict === 'changes asked' ? 'changes asked by' : 'read by'
-  return `${place} · ${word} ${read.by}${changedSinceRead ? ' · changed since' : ''}`
+  return `${place} · ${word} ${read.by}${read.commit ? ` at ${read.commit}` : ''}${changedSinceRead ? ' · changed since' : ''}`
 }
 
 /** The checks always come with when they ran: a green one can be weeks old. */

@@ -9,11 +9,12 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
-import type { Activities, Activity, Need, Status, TreeNode } from '../../server/events.ts'
+import type { Activities, Activity, Need, Status, Summary, TreeNode } from '../../server/events.ts'
 import { doing, quietSince, Strip } from './Activity.tsx'
 import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
+import { Mark } from './Mark.tsx'
 import { useNow } from './useHub.ts'
 
 export const WORD: Record<Status, string> = {
@@ -28,10 +29,16 @@ export const Words = ({ parts }: { parts: Part[] }) =>
   parts.map((p, i) => (
     <Fragment key={p.text}>
       {i > 0 && ' · '}
-      {p.forYou && <span className="for-you">◆ </span>}
-      {p.text}
+      {p.forYou ? <span className="for-you">◆ {p.text}</span> : p.text}
     </Fragment>
   ))
+
+/** The clock means it waits on somebody else. With something for the owner, the solid words lead. */
+function StateMark({ summary, needs }: { summary: Summary | null; needs: number }) {
+  if (!summary || summary.state === 'none') return null
+  if (summary.state === 'pending' && needs > 0) return null
+  return <Mark of={summary.state} />
+}
 
 /** Who and how, its sessions and what it is doing, what it holds in words, and a strip of its day. */
 type TextProps = { node: TreeNode; needs: number; activity?: Activity; now: number }
@@ -45,7 +52,7 @@ export function NodeText({ node, needs, activity, now }: TextProps) {
         <strong>{node.name}</strong>
         {node.role && <span className="role">{node.role}</span>}
         {node.status && (
-          <span className={`status status-${node.status}`}>
+          <span className={`status status-${quiet ? 'quiet' : node.status}`}>
             {quiet ? 'Quiet' : WORD[node.status]}
             {since && ` for ${duration(since, now)}`}
           </span>
@@ -63,7 +70,12 @@ export function NodeText({ node, needs, activity, now }: TextProps) {
         </span>
       )}
       <span className="words">
-        <Words parts={partsOf(node, needs)} />
+        <StateMark summary={node.summary} needs={needs} />
+        {node.summary?.state === 'none' ? (
+          <span className="none">No pull requests open or merged today</span>
+        ) : (
+          <Words parts={partsOf(node, needs)} />
+        )}
       </span>
       {activity && <Strip parts={activity.strip} />}
     </>
