@@ -110,6 +110,7 @@ it('has every state the drawings show', async () => {
   // One closed agent folds to a line, and another keeps its node.
   const closed = agents.filter((a) => a.status === 'closed')
   expect(closed.map((a) => a.summary!.state === 'none').toSorted()).toEqual([false, true])
+  expect(closed.every((a) => a.since !== null && Date.now() - Date.parse(a.since) > 86_400_000)).toBe(true)
   // An idle agent with nothing back since it last wrote, and one with an answer.
   const idle = agents.filter((a) => a.status === 'idle').flatMap((a) => events.activity![a.name]?.lastWrote ?? [])
   expect(new Set(idle.map((l) => l.back))).toEqual(new Set([true, false]))

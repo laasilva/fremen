@@ -78,6 +78,7 @@ export function buildTree(
   sessions: OpenSession[] | null,
   github: FromGitHub = NOTHING,
   repositories: Repository[] = [],
+  lastOpen: Map<string, string> = new Map(),
 ): TreeNode {
   const planner = roster.find((a) => a.plans)
   if (!planner) throw new Error('The roster has no planner.')
@@ -97,7 +98,8 @@ export function buildTree(
       name: agent.name,
       role: agent.role,
       status: own[0]?.status ?? (sessions ? 'closed' : 'unknown'),
-      since: own[0]?.since ?? null,
+      // A closed one's is when it was last known to be open, if anything recorded that.
+      since: own[0] ? own[0].since : sessions ? (lastOpen.get(agent.name) ?? null) : null,
       summary: summarise(pulls, merged),
       holds: { sessions: own, pulls, merged, issues: [] },
       children: [],

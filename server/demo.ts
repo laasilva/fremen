@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseConfig } from './config.ts'
 import type { Sources } from './sources.ts'
+import { emptyDigest } from './transcripts/digest.ts'
 
 /**
  * A hub on invented data. Nothing is read from this machine and GitHub isn't asked: every agent,
@@ -348,6 +349,17 @@ export async function demo(port: number, now = Date.now()): Promise<Sources> {
   for (const [id, text] of Object.entries(transcripts(now)))
     await writeFile(join(project, `${id}.jsonl`), text)
 
+  // What a hub that ran before would have kept of the two that are closed.
+  const closed = (owner: string, days: number) => ({
+    path: null,
+    owner,
+    digest: { ...emptyDigest(), last: new Date(now - days * DAY).toISOString() },
+    helpers: {},
+  })
+  const record = join(home, 'transcripts.json')
+  const sessions = { 'demo-kei': closed('Kei', 2), 'demo-noor': closed('Noor', 3) }
+  await writeFile(record, JSON.stringify({ version: 3, sessions, counted: {} }))
+
   const answer = github(now)
   let asked = 0
   return {
@@ -381,7 +393,7 @@ export async function demo(port: number, now = Date.now()): Promise<Sources> {
     issues: async () => openIssues(now),
     githubEveryMs: GITHUB_EVERY_MS,
     transcripts: home,
-    record: join(home, 'transcripts.json'),
+    record,
     end: () => rm(home, { recursive: true, force: true }),
   }
 }

@@ -27,8 +27,8 @@ import { partsOf, shortFolder, type Part } from './holding.ts'
 import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode } from './layout.ts'
 import { still } from './light.ts'
 import { ForYou, Mark } from './Mark.tsx'
-import { figure, today } from './Spending.tsx'
-import { Lamp, State } from './State.tsx'
+import { figure, spentOn } from './Spending.tsx'
+import { Lamp, State, stateWords } from './State.tsx'
 import { useNow } from './useHub.ts'
 
 const TINT = { trouble: 'fr-w-bad', pending: 'fr-w-pend', merged: 'fr-w-ok' }
@@ -63,7 +63,7 @@ export function NodeText({ node, needs, activity, spent, now }: TextProps) {
     return (
       <>
         <Lamp of="closed" />
-        {[node.name, node.role, 'Closed'].filter(Boolean).join(' · ')}
+        {[node.name, node.role, stateWords({ status: 'closed', since: node.since, now })].filter(Boolean).join(' · ')}
       </>
     )
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
@@ -152,7 +152,7 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
           node={node}
           needs={needs}
           activity={node.type === 'agent' ? activity[node.name] : undefined}
-          spent={spending && node.type !== 'session' ? today(node, spending) : null}
+          spent={spending && spentOn(node, spending)}
           now={now}
         />
       </button>

@@ -1,6 +1,6 @@
 import { mkdir, open, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { add, addUsage, dayOf, emptyDigest, weekTo, type Digest, type MessageAt } from './digest.ts'
+import { add, addUsage, dayOf, emptyDigest, lastOf, weekTo, type Digest, type MessageAt } from './digest.ts'
 import { factsOf, isTurn, messageText, parse, usageOf } from './line.ts'
 
 const CHUNK = 4 * 1024 * 1024
@@ -86,6 +86,9 @@ type Followed = {
   owner: string | null
   digest: Digest
   helpers: Record<string, Digest>
+  /** Its last change of status, and when the hub last saw it open. An older record has neither. */
+  since?: string | null
+  seen?: string | null
 }
 type Saved = { version: 3; sessions: Record<string, Followed>; counted: Counted }
 
@@ -98,6 +101,8 @@ export class Transcripts {
   #known: Saved | null = null
   #saved = ''
   #savedAt = 0
+  /** When each open session was last seen. It changes all the time, so it is written when one closes. */
+  readonly #open = new Map<string, Date>()
 
   /** `record` is the hub's own local file. It holds what `Digest` does, for each session. */
   constructor(folder: string, record: string) {
@@ -106,18 +111,29 @@ export class Transcripts {
   }
 
   async read(
-    sessions: { id: string; owner: string | null }[],
+    sessions: { id: string; owner: string | null; since?: number | null }[],
     now = new Date(),
+    /** When the list they come from was read, which is when they were seen open. */
+    listed = now,
   ): Promise<Map<string, Digest>> {
     const known = (this.#known ??= await this.#load())
     const read = new Map<string, Digest>()
-    for (const { id, owner } of sessions) {
+    this.#closed(known, new Set(sessions.map((s) => s.id)))
+    for (const { id, owner, since } of sessions) {
+      this.#open.set(id, listed)
       const before = known.sessions[id]
       const path = before?.path ?? (await find(this.#folder, id))
       if (!path) continue
       const digest = before?.digest ?? emptyDigest()
       const helpers = before?.helpers ?? {}
-      const followed: Followed = (known.sessions[id] = { path, owner, digest, helpers })
+      const followed: Followed = (known.sessions[id] = {
+        path,
+        owner,
+        digest,
+        helpers,
+        since: since ? new Date(since).toISOString() : (before?.since ?? null),
+        seen: before?.seen ?? null,
+      })
       try {
         followed.digest = await readOn(path, digest, known.counted)
         read.set(id, followed.digest)
@@ -134,6 +150,35 @@ export class Transcripts {
     this.#forget(known, weekTo(now)[0]!)
     if (now.getTime() - this.#savedAt >= SAVE_EVERY_MS) await this.save(now)
     return read
+  }
+
+  /** Keeps when the hub last saw the sessions that are open no more. */
+  #closed(known: Saved, still: Set<string>): void {
+    for (const [id, seen] of this.#open) {
+      if (still.has(id)) continue
+      this.#open.delete(id)
+      const followed = known.sessions[id]
+      if (followed) followed.seen = seen.toISOString()
+    }
+  }
+
+  /**
+   * When each agent of the roster was last known to be open: the latest of what its sessions recorded,
+   * their last change of status, and when the hub last saw one.
+   */
+  lastOpen(): Map<string, string> {
+    const latest = new Map<string, string>()
+    for (const [id, { owner, digest, since, seen }] of Object.entries(this.#known?.sessions ?? {}))
+      // The list and the transcripts are read apart, so a closed one can still be in memory only.
+      for (const at of [lastOf(digest), since, seen, this.#open.get(id)?.toISOString()])
+        if (owner && at && at > (latest.get(owner) ?? '')) latest.set(owner, at)
+    return latest
+  }
+
+  /** The hub stops. The sessions still open were last seen now. */
+  async stop(): Promise<void> {
+    if (this.#known) this.#closed(this.#known, new Set())
+    await this.save()
   }
 
   /** Every transcript's tokens, with whose they are, a closed session's that was followed included. */
