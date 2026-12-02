@@ -7,6 +7,17 @@ what each is on, the pull requests they opened, and what is waiting for you.
 It reads what Claude Code and GitHub already record. It runs on your machine, listens only on your
 machine, and sends nothing anywhere.
 
+**Try it first on invented data:**
+
+```bash
+./fremen.sh demo
+```
+
+It needs no Claude Code session, no GitHub sign-in and no configuration. It reads nothing of yours and
+asks GitHub nothing, and the page says all along that its data is invented. It has a port of its own,
+4748, or another with `--port=`, so it runs beside a real hub. Ctrl+C or `./fremen.sh demo stop` stops
+it. Every third reading GitHub "doesn't answer", so you see that state too.
+
 **Status:** it shows your agents on a canvas you can pan and zoom: the planner, its groups and their
 agents, each busy, idle or closed. An agent's colour sums up its pull requests, and a click opens a
 panel with them. See the issues for the first version.

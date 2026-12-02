@@ -214,6 +214,27 @@ describe('a hub it started', () => {
   })
 })
 
+it('runs the demo without a configuration, beside a hub, and stops only it', async () => {
+  realNode()
+  fakeNpm()
+  const port = await freePort()
+  const child = spawn(join(bin, 'bash'), ['fremen.sh', 'demo', '--no-open', `--port=${port}`], {
+    cwd: copy,
+    env: env(),
+    detached: true,
+  })
+  const answers = () => fetch(`http://127.0.0.1:${port}/`).then((r) => r.ok, () => false)
+  for (let i = 0; i < 100 && !(await answers()); i++) await new Promise((r) => setTimeout(r, 100))
+  expect(await answers()).toBe(true)
+  expect(existsSync(join(copy, 'fremen.config.json'))).toBe(false)
+  expect(run('stop').stdout).toContain('No hub started by this script is running.')
+  expect(await answers()).toBe(true)
+  const gone = new Promise((resolve) => child.on('close', resolve))
+  expect(run('demo', 'stop').stdout).toContain('The hub is stopped.')
+  await gone
+  expect(await answers()).toBe(false)
+})
+
 it('creates the configuration from the example and says what to change', () => {
   realNode()
   program('npm', 'exit 1')

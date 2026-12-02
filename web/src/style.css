@@ -293,3 +293,11 @@ header .needs h2 {
   height: 100%;
   background: currentColor;
 }
+.demo {
+  margin: 0;
+  padding: 0.4rem 1rem;
+  background: CanvasText;
+  color: Canvas;
+  font-weight: 600;
+  text-align: center;
+}

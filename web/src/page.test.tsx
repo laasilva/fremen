@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Activity, Need, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
-import { TopBar } from './App.tsx'
+import { DemoStrip, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } from './Activity.tsx'
 import { ago, clock } from './ago.ts'
@@ -26,6 +26,7 @@ it('shows each source, how fresh it is and what went wrong, and a lost stream', 
   const hub = {
     startedAt: at,
     sentAt: at,
+    demo: false,
     sources: [
       {
         id: 'sessions' as const,
@@ -435,4 +436,8 @@ describe('spending', () => {
     expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
     expect(html(project, { pricesFrom: null })).toContain('has no prices')
   })
+})
+
+it('says a demo is invented data', () => {
+  expect(renderToStaticMarkup(<DemoStrip />)).toContain('Invented data')
 })
