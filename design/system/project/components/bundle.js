@@ -100,18 +100,18 @@
   // ── Invented data for the drawings ──────────────────────────────────────────────────────────
   var NONE = [['none', 'No pull requests open or merged today']];
   var AGENTS = {
-    mara: { name: 'Mara', role: 'Planner', lamp: 'idle', state: 'Idle · 4 min', before: 'Last tool: ', tool: 'SendMessage', after: ', 50 min ago', on: [[18, 22], [26, 31], [33, 34]], words: NONE, spent: 'est. $0.86 · 1.1M tok' },
-    odile: { name: 'Odile', role: 'Designer', lamp: 'idle', state: 'Idle · 8 min', before: 'Last tool: ', tool: 'Read', after: ', 8 min ago', on: [[20, 24], [28, 35]], words: NONE, spent: 'est. $0.86 · 1.1M tok' },
+    mara: { name: 'Mara', role: 'Planner', lamp: 'idle', state: 'Idle · 4 min', before: 'Last tool: ', tool: 'SendMessage', after: ', 50 min ago', on: [[18, 22], [26, 31], [33, 34]], words: NONE, spent: 'est. $0.86 · 1.1M tokens' },
+    odile: { name: 'Odile', role: 'Designer', lamp: 'idle', state: 'Idle · 8 min', before: 'Last tool: ', tool: 'Read', after: ', 8 min ago', on: [[20, 24], [28, 35]], words: NONE, spent: 'est. $0.86 · 1.1M tokens' },
     tomas: { name: 'Tomas', role: 'Coder', status: 'bad', lamp: 'work', state: 'Working · 22 min', before: 'Running ', tool: 'Bash', after: ' for 2 min', sessions: '2 sessions', on: [[18, 25], [26, 31], [32, 36]],
-      words: [['bad', '1 in trouble'], ['you', '1 for you'], ['plain', '1 more open'], ['plain', '1 merged today']], spent: 'est. $3.44 · 4.3M tok' },
-    ines: { name: 'Ines', role: 'Coder', status: 'ok', lamp: 'quiet', state: 'Quiet · 14 min', before: 'Last tool: ', tool: 'Edit', after: ', 15 min ago', on: [[19, 24], [27, 34]], words: [['ok', '2 merged today']], spent: 'est. $1.72 · 2.1M tok' },
-    bram: { name: 'Bram', role: 'Coder', status: 'pend', lamp: 'idle', state: 'Idle · 4 min', before: 'Last tool: ', tool: 'read_console_messages', after: ', 4 min ago', on: [[22, 26], [30, 35]], words: [['pend', '3 open']], spent: 'est. $1.72 · 2.1M tok' },
+      words: [['bad', '1 in trouble'], ['you', '1 for you'], ['plain', '1 more open'], ['plain', '1 merged today']], spent: 'est. $3.44 · 4.3M tokens' },
+    ines: { name: 'Ines', role: 'Coder', status: 'ok', lamp: 'quiet', state: 'Quiet · 14 min', before: 'Last tool: ', tool: 'Edit', after: ', 15 min ago', on: [[19, 24], [27, 34]], words: [['ok', '2 merged today']], spent: 'est. $1.72 · 2.1M tokens' },
+    bram: { name: 'Bram', role: 'Coder', status: 'pend', lamp: 'idle', state: 'Idle · 4 min', before: 'Last tool: ', tool: 'read_console_messages', after: ', 4 min ago', on: [[22, 26], [30, 35]], words: [['pend', '3 open']], spent: 'est. $1.72 · 2.1M tokens' },
     kei: { name: 'Kei', role: 'Coder', status: 'pend', closed: true, lamp: 'closed', state: 'Closed · 2 days', words: [['you', '1 for you']] }
   };
   var GROUPS = [
-    { group: true, name: 'Across every project', state: '2 agents', spent: 'est. $0.86 · 1.1M tok', agents: ['odile'], fold: 'Noor · Designer · closed 3 days' },
-    { group: true, name: 'Orchard', state: '2 agents', words: [['you', '2 decisions for you'], ['you', '1 thing only you can do']], spent: 'est. $5.16 · 6.4M tok', agents: ['tomas', 'ines'] },
-    { group: true, name: 'Lantern', state: '2 agents', spent: 'est. $1.72 · 2.1M tok', agents: ['bram', 'kei'] }
+    { group: true, name: 'Across every project', state: '2 agents', spent: 'est. $0.86 · 1.1M tokens', agents: ['odile'], fold: 'Noor · Designer · closed 3 days' },
+    { group: true, name: 'Orchard', state: '2 agents', words: [['you', '2 decisions for you'], ['you', '1 thing only you can do']], spent: 'est. $5.16 · 6.4M tokens', agents: ['tomas', 'ines'] },
+    { group: true, name: 'Lantern', state: '2 agents', spent: 'est. $1.72 · 2.1M tokens', agents: ['bram', 'kei'] }
   ];
   function at(n, x, y, more) { var o = {}; for (var k in n) o[k] = n[k]; o.x = x; o.y = y; for (var m in more || {}) o[m] = more[m]; return o; }
 
@@ -122,10 +122,10 @@
       '<div style="display:flex;gap:8px;align-items:center">' + Lamp('work') + '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard · 2 sessions</span></div>' +
       SectionHeading('Pull requests', '3 open') + StatusWords(AGENTS.tomas.words) +
       '<div class="fr-rows">' +
-        PanelRow({ kind: 'you', title: 'Recipes scale to a number of servings', facts: 'orchard-app#41 · out of draft · read by Ines at 3f2a91c' }) +
-        PanelRow({ kind: 'bad', title: 'Convert units on a recipe', facts: 'orchard-app#43 · draft · no read yet', trouble: 'Checks failed 4 h ago' }) +
-        PanelRow({ title: 'Share a recipe by link', facts: 'orchard-app#44 · draft · no read yet' }) + '</div>' +
-      SectionHeading('Activity', '42 calls in the last hour') + '<div>' + DayStrip({ on: AGENTS.tomas.on, now: 35, hours: true }) + '</div>' +
+        PanelRow({ kind: 'you', title: 'Recipes scale to a number of servings', facts: 'orchard-app#41 · Out of draft · read by Ines at 3f2a91c' }) +
+        PanelRow({ kind: 'bad', title: 'Convert units on a recipe', facts: 'orchard-app#43 · Draft · no read yet', trouble: 'Checks failed 4 h ago' }) +
+        PanelRow({ title: 'Share a recipe by link', facts: 'orchard-app#44 · Draft · no read yet' }) + '</div>' +
+      SectionHeading('Activity', '42 tool calls in the last hour') + '<div>' + DayStrip({ on: AGENTS.tomas.on, now: 35, hours: true }) + '</div>' +
       '<div class="fr-rows">' + [['Bash', 'running 2 min'], ['Edit', '4 min ago'], ['read_console_messages', '6 min ago']].map(function (c) {
         return '<div class="fr-between"><span class="fr-mono">' + c[0] + '</span><span class="fr-mono fr-dim">' + c[1] + '</span></div>'; }).join('') + '</div>' +
       SectionHeading('Messages', '2 agents') +
@@ -189,7 +189,7 @@
     return '<div class="fr fr-screen" style="width:1240px;height:' + height + 'px">' +
       '<header class="fr-bar"><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you 6</button>' +
         Key('Only what needs you') + Key('Merged today 3') + Key('View') +
-        Readout({ items: [['Today', 'est. $8.62', '10.7M tok']], live: 'Sessions live · activity 4 s · GitHub 40 s' }) + '</header>' +
+        Readout({ items: [['Today', 'est. $8.62', '10.7M tokens']], live: 'Sessions live · activity 4 s · GitHub 40 s' }) + '</header>' +
       '<div class="fr-canvas' + (panel ? '' : ' fr-wide') + '"><div class="fr-grid"></div>' +
         Trace({ width: canvasW, height: canvasH, paths: paths, flow: flow, pads: pads }) + nodes +
         '<div class="fr-coord">' + Key('+', { square: true }) + Key('−', { square: true }) + Key('Fit') + '<span class="fr-label">ZM 100 · NS +0000 · EW +0000 · 9 on screen</span></div>' +

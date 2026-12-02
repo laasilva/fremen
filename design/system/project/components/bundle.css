@@ -10,9 +10,9 @@
 
 /* The screen: a bar, a canvas and a panel. */
 .fr-screen { position: relative; background: var(--glass); overflow: hidden; isolation: isolate; }
-.fr-bar { position: absolute; inset: 0 0 auto 0; height: var(--bar-height); display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; padding: 0 var(--space-4); background: var(--panel); border-bottom: 1px solid var(--edge); z-index: 6; }
+.fr-bar { position: absolute; inset: 0 0 auto 0; height: var(--bar-height); display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 0 var(--space-4); background: var(--panel); border-bottom: 1px solid var(--edge); z-index: 6; }
 .fr-wordmark { font: 400 17px/17px var(--font-display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink); text-shadow: 0 0 14px var(--glow); }
-.fr-readout { margin-left: auto; display: flex; gap: 14px; align-items: center; font: 400 11px/12px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.fr-readout { margin-left: auto; display: flex; gap: 10px; align-items: center; font: 400 11px/12px var(--font-mono); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-3); }
 .fr-readout b { font-weight: 500; color: var(--ink); }
 .fr-canvas { position: absolute; inset: var(--bar-height) var(--panel-width) 0 0; overflow: hidden; }
 .fr-canvas.fr-wide { right: 0; }
