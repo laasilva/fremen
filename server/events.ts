@@ -48,6 +48,11 @@ export type OpenPull = {
     dated: 'check' | 'commit'
   }
   conflicts: boolean
+  /**
+   * The last commit is not the one that was read. GitHub no longer gives when a commit was pushed:
+   * when the reader names no commit, one made before the read and pushed after it is missed.
+   */
+  changedSinceRead: boolean
 }
 
 export type MergedPull = {

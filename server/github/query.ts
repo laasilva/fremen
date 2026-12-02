@@ -17,7 +17,7 @@ fragment pulls on Repository {
     nodes {
       number title url isDraft createdAt body mergeable
       comments(last: 50) { nodes { body createdAt } }
-      commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
+      commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup {
         state
         contexts(first: 20) { nodes {
           ... on CheckRun { startedAt completedAt }

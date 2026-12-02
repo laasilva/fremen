@@ -46,12 +46,14 @@ describe("a reader's word", () => {
     ['Agent: Ada\r\n\r\nRead: changes asked.\r\n\r\nTwo points.', 'changes asked'],
     ['Read: can leave draft.', undefined],
     ['Agent: Ada\nI think it can leave draft.', undefined],
-    ['Agent: Ada\nRead: can leave draft', undefined],
+    ['Agent: Ada\nRead: can leave draft', 'can leave draft'],
+    ['Agent: Ada\nRead: can leave draft, I think.', undefined],
     ['Agent: Ada\nOne thing first.\nRead: can leave draft.', undefined],
     ["*Ada's read.* It can leave draft.", undefined],
     ['Agent: Ada\nRead: can leave draft at 398e8e4.', 'can leave draft'],
     ['Agent: Ada\nRead: changes asked at 398e8e4a1b2.', 'changes asked'],
-    ['Agent: Ada\nRead: can leave draft at 398e8e4', undefined],
+    ['Agent: Ada\nRead: can leave draft at 398e8e4', 'can leave draft'],
+    ['Agent: Ada\nRead: can leave draft at 398e8.', undefined],
     ['Agent: Ada\nRead: can leave draft at the last commit.', undefined],
   ])('%o: %s', (body, verdict) => expect(readLineOf(comment(body))?.verdict).toBe(verdict))
 
@@ -63,6 +65,29 @@ describe("a reader's word", () => {
     expect(read(comment('Agent: Ada\nRead: can leave draft at 398e8e4.'))?.commit).toBe('398e8e4')
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
   })
+})
+
+describe('whether it changed since it was read', () => {
+  const changed = (line: string, commit: { oid?: string; committedDate: string }) =>
+    one({
+      comments: { nodes: [comment(`Agent: Ada\n${line}`, 3)] },
+      commits: { nodes: [{ commit: { ...commit, statusCheckRollup: null } }] },
+    }).changedSinceRead
+  const head = (start: string) => start.padEnd(40, '0')
+
+  it('compares the named commit with the head, whatever the dates say', () => {
+    const line = 'Read: can leave draft at 398e8e4.'
+    expect(changed(line, { oid: head('398e8e4'), committedDate: day(9) })).toBe(false)
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(1) })).toBe(true)
+  })
+
+  it('compares the dates when the line names no commit', () => {
+    const line = 'Read: can leave draft.'
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(2) })).toBe(false)
+    expect(changed(line, { oid: head('c1d22f0'), committedDate: day(4) })).toBe(true)
+  })
+
+  it('is false without a read', () => expect(one({}).changedSinceRead).toBe(false))
 })
 
 describe('an open pull request', () => {

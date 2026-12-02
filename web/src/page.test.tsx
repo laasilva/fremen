@@ -106,6 +106,7 @@ describe('a pull request', () => {
     read: null,
     checks: { state: 'passed', at, dated: 'check' },
     conflicts: false,
+    changedSinceRead: false,
   }
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)

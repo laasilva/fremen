@@ -19,7 +19,7 @@ export function agentOf(text: string): string | null {
   return /^Agent: (\S.*)$/.exec(lines(text)[0] ?? '')?.[1] ?? null
 }
 
-const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.$/
+const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.?$/
 
 /**
  * The reader's word: `Agent: <name>`, then the `Read:` line, which can name the commit that was read
@@ -31,6 +31,13 @@ export function readLineOf(comment: { body: string; createdAt: string }): ReadLi
   return by && verdict
     ? { by, verdict: verdict as ReadLine['verdict'], at: comment.createdAt, commit }
     : null
+}
+
+/** Exactly, when the reader named the commit. Otherwise by the last commit's date. */
+function changedSince(read: ReadLine | null, last: Commit | undefined): boolean {
+  if (!read || !last) return false
+  if (read.commit && last.oid) return !last.oid.startsWith(read.commit)
+  return Date.parse(last.committedDate ?? '') > Date.parse(read.at)
 }
 
 /** The latest reader's word. The author's own comment is never a read of their own work. */
@@ -45,6 +52,7 @@ function latestRead(author: string | null, comments: { body: string; createdAt: 
 }
 
 type Commit = {
+  oid?: string
   committedDate?: string
   statusCheckRollup: {
     state: string
@@ -127,14 +135,19 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
     problem: problems.length > 0 ? problems.join(' ') : null,
     open: read
       .flatMap((r) =>
-        r.open.nodes.map((p) => ({
-          ...shared(r.nameWithOwner, p),
-          draft: p.isDraft,
-          openedAt: p.createdAt,
-          read: latestRead(agentOf(p.body), p.comments.nodes),
-          checks: checksOf(p.commits.nodes[0]?.commit),
-          conflicts: p.mergeable === 'CONFLICTING',
-        })),
+        r.open.nodes.map((p) => {
+          const commit = p.commits.nodes[0]?.commit
+          const read = latestRead(agentOf(p.body), p.comments.nodes)
+          return {
+            ...shared(r.nameWithOwner, p),
+            draft: p.isDraft,
+            openedAt: p.createdAt,
+            read,
+            changedSinceRead: changedSince(read, commit),
+            checks: checksOf(commit),
+            conflicts: p.mergeable === 'CONFLICTING',
+          }
+        }),
       )
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     merged: read
