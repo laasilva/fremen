@@ -237,7 +237,10 @@ describe('a node', () => {
   it('is one line when it is closed with nothing open or merged today', () => {
     const closed = node({ status: 'closed', summary: summary('none') })
     expect(nodeClass(closed, false)).toBe('fr-fold static')
-    expect(renderToStaticMarkup(<NodeText node={closed} needs={0} now={0} />)).toContain('Ada · Coder · Closed')
+    expect(renderToStaticMarkup(<NodeText node={closed} needs={0} now={0} />)).toMatch(/Ada · Coder · Closed$/)
+    const since = new Date(Date.parse('2030-01-01T10:00:00Z')).toISOString()
+    const days = renderToStaticMarkup(<NodeText node={{ ...closed, since }} needs={0} now={Date.parse(since) + 3 * 86_400_000} />)
+    expect(days).toMatch(/Ada · Coder · Closed · 3 days$/)
   })
 
   it('stands under the one above it however high that is', () => {

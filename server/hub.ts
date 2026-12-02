@@ -31,6 +31,7 @@ export class Hub {
   #activity: Activities = {}
   #spending: Spendings = { agents: {}, pricesFrom: null, unpriced: [] }
   #sessions: OpenSession[] | null = null
+  #lastOpen = new Map<string, string>()
   #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
 
   constructor(config: Config, demo = false, now: () => Date = () => new Date()) {
@@ -97,6 +98,12 @@ export class Hub {
     return this.#sessions ?? []
   }
 
+  /** When that list was read. A list that can't be read leaves the one before it, and its time. */
+  sessionsReadAt(): Date | null {
+    const at = this.#sources.find((s) => s.id === 'sessions')!.lastReadAt
+    return at === null ? null : new Date(at)
+  }
+
   activity(): Activities {
     return this.#activity
   }
@@ -105,12 +112,17 @@ export class Hub {
     return this.#spending
   }
 
-  /** Activity and spending come out of the same transcripts, so they are read together. */
+  /** Activity, spending and when an agent was last open come out of the same transcripts. */
   async refreshActivity(
-    read: () => Promise<{ activity: Activities; spending: Spendings }>,
+    read: () => Promise<{
+      activity: Activities
+      spending: Spendings
+      lastOpen?: Map<string, string>
+    }>,
   ): Promise<void> {
     await this.#refresh('activity', async () => {
-      const { activity, spending } = await read()
+      const { activity, spending, lastOpen } = await read()
+      if (lastOpen) this.#lastOpen = lastOpen
       if (JSON.stringify(activity) !== JSON.stringify(this.#activity)) {
         this.#activity = activity
         this.#send('activity', activity)
@@ -156,6 +168,7 @@ export class Hub {
         this.#sessions,
         this.#pulls,
         this.#config.repositories,
+        this.#lastOpen,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree

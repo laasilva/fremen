@@ -140,6 +140,16 @@ describe('the stream', () => {
     ])
   })
 
+  it('keeps the time of the last list of sessions that could be read', async () => {
+    let now = new Date('2030-01-01T10:00:00Z')
+    const hub = new Hub(config, false, () => now)
+    expect(hub.sessionsReadAt()).toBeNull()
+    await hub.refreshSessions(async () => [])
+    now = new Date('2030-01-01T11:00:00Z')
+    await hub.refreshSessions(() => Promise.reject(new Error('It is gone.')))
+    expect(hub.sessionsReadAt()).toEqual(new Date('2030-01-01T10:00:00Z'))
+  })
+
   it('never carries the name of a session the roster does not know', async () => {
     const hub = new Hub(config)
     const session = { pid: 1, status: 'busy', statusSince: null, startedAt: null, desktopId: null }
