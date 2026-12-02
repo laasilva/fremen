@@ -3,16 +3,15 @@ import { parseConfig } from './config.ts'
 import type { OpenPull } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
 import { Hub } from './hub.ts'
-import { holderOf, pendingOf } from './pending.ts'
+import { pendingOf } from './pending.ts'
 
 // Every agent, repository and issue here is invented.
 const APP = 'example-org/app'
 const SITE = 'example-org/site'
 const at = '2030-01-01T10:00:00Z'
-const claim = (agent: string) => ({ agent, claimedAt: at })
 const issue = (number: number, change: Partial<ReadIssue> = {}): ReadIssue => ({
   repository: APP, number, title: `Issue ${number}`, url: '', openedAt: '2030-01-01T10:00:00Z',
-  labels: [], milestone: null, assignees: [], blockedBy: [], forOwner: null, claim: null, ...change,
+  labels: [], milestone: null, assignees: [], blockedBy: [], forOwner: null, agent: null, ...change,
 })
 const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   repository: APP, number, title: `Pull ${number}`, url: '', agent: 'Grace', draft: true,
@@ -32,23 +31,6 @@ const config = parseConfig(
     ],
   }),
 )
-describe('who holds an issue', () => {
-  it('is the agent of the open pull request that closes it, before any claim', () => {
-    const closes = pull(1, { closes: [`${APP}#7`] })
-    expect(holderOf(issue(7, { claim: claim('Ada') }), [closes])).toEqual({ agent: 'Grace', pull: `${APP}#1` })
-    // GitHub's letter case can differ, and a pull request that names nobody says nothing.
-    expect(holderOf(issue(7), [pull(1, { closes: ['Example-Org/App#7'] })])?.agent).toBe('Grace')
-    expect(holderOf(issue(7, { claim: claim('Ada') }), [pull(1, { agent: null, closes: [`${APP}#7`] })])?.agent).toBe('Ada')
-    const newer = pull(2, { agent: 'Alan', openedAt: '2030-01-02T10:00:00Z', closes: [`${APP}#7`] })
-    expect(holderOf(issue(7), [newer, closes])).toEqual({ agent: 'Alan', pull: `${APP}#2` })
-  })
-
-  it('is whoever claimed it, and nobody when neither says so, assigned or not', () => {
-    expect(holderOf(issue(7, { claim: claim('Ada') }), [pull(1)])).toEqual({ agent: 'Ada', claimedAt: at })
-    expect(holderOf(issue(7, { assignees: ['someone'] }), [pull(1)])).toBeNull()
-  })
-})
-
 it('says of an issue what the others and the pull requests say of it', () => {
   const tree = new Hub(config).tree()
   const forOwner = { decides: true, recommendations: [] }
@@ -57,13 +39,12 @@ it('says of an issue what the others and the pull requests say of it', () => {
   })
   const { issues } = pendingOf(tree, [pull(1, { agent: null, closes: [`${APP}#7`] })], [blocked, issue(8, { forOwner })], config.repositories)
   expect(issues[0]).toMatchObject({
-    holder: null,
+    agent: null,
     closedBy: [`${APP}#1`],
     blockedBy: [{ name: `${APP}#8`, forOwner: true, open: true }, { open: false, forOwner: false }, { name: 'else/where#1', forOwner: false }],
     holdsUp: [],
   })
   expect(issues[1]).toMatchObject({ forOwner, holdsUp: [`${APP}#7`], closedBy: [] })
-  expect(issues[0]).not.toHaveProperty('claim')
 })
 
 describe('what is pending on a node', () => {
@@ -77,7 +58,7 @@ describe('what is pending on a node', () => {
   it('is every pull request and issue of a project, whoever holds it, and an agent\'s own on the agent', async () => {
     const { nodes, issues } = await read(
       [pull(1), pull(2, { agent: 'Edsger' }), pull(3, { agent: null }), pull(4, { agent: 'Grace', repository: SITE })],
-      [issue(7, { claim: claim('Grace') }), issue(8, { assignees: ['x'] }), issue(9), issue(5, { repository: SITE, claim: claim('Edsger') })],
+      [issue(7, { agent: 'Grace' }), issue(8, { assignees: ['x'] }), issue(9), issue(5, { repository: SITE, agent: 'Edsger' })],
     )
     expect(nodes['project:Orchard']).toEqual({
       pulls: [`pull:${APP}#1`, `pull:${APP}#2`, `pull:${APP}#3`],
@@ -90,7 +71,7 @@ describe('what is pending on a node', () => {
     expect(nodes['agent:Ada']).toBeUndefined()
     // Assigned with no name: the project's, and no agent's.
     expect(Object.entries(nodes).filter(([, n]) => n.issues.includes(`issue:${APP}#8`)).map(([id]) => id)).toEqual(['project:Orchard'])
-    expect(issues.map((i) => [i.number, i.holder?.agent ?? null])).toEqual([
+    expect(issues.map((i) => [i.number, i.agent])).toEqual([
       [7, 'Grace'], [8, null], [9, null], [5, 'Edsger'],
     ])
   })
@@ -110,14 +91,20 @@ describe('what is pending on a node', () => {
     expect(nodes.noproject?.issues).toEqual(['issue:example-org/loose#6'])
   })
 
-  it('moves with the pull requests, which are read more often than the issues', async () => {
+  it('gives an issue to no agent for a pull request that closes it, whoever wrote that', async () => {
+    const { nodes, issues } = await read([pull(1, { closes: ['Example-Org/App#7'] })], [issue(7, { assignees: ['x'] })])
+    expect(issues[0]).toMatchObject({ agent: null, closedBy: [`${APP}#1`] })
+    expect(nodes['agent:Grace']?.issues).toEqual([])
+  })
+
+  it('says what closes an issue as soon as the pull requests are read, which is more often', async () => {
     const hub = new Hub(config)
     await hub.refreshIssues(async () => ({ issues: [issue(7)], problem: null }))
-    expect(hub.pending().issues[0]!.holder).toBeNull()
+    expect(hub.pending().issues[0]!.closedBy).toEqual([])
     const sent: string[] = []
     hub.subscribe((event) => sent.push(event))
     await hub.refreshPulls(async () => ({ open: [pull(1, { closes: [`${APP}#7`] })], merged: [], issues: [], problem: null }))
-    expect(hub.pending().issues[0]!.holder?.agent).toBe('Grace')
+    expect(hub.pending().issues[0]!.closedBy).toEqual([`${APP}#1`])
     expect(sent).toContain('pending')
     sent.length = 0
     await hub.refreshIssues(async () => ({ issues: [issue(7)], problem: null }))

@@ -20,9 +20,9 @@ export const pullState = (p: OpenPull, waits: Set<string>): PullState =>
   inTrouble(p) ? 'In trouble' : waits.has(itemOf('pull', p)) ? 'For you' : 'Other open'
 
 export const isBlocked = (issue: OpenIssue | null) => issue?.blockedBy.some((b) => b.open) ?? false
-/** Somebody has it, by GitHub's word or by a fixed line. */
+/** Somebody has it: GitHub has it assigned, its first line names an agent, or a pull request closes it. */
 export const isTaken = (issue: OpenIssue | null) =>
-  issue !== null && (issue.assignees.length > 0 || issue.holder !== null || issue.closedBy.length > 0)
+  issue !== null && (issue.assignees.length > 0 || issue.agent !== null || issue.closedBy.length > 0)
 /** The first that fits. The row says the rest. */
 export const issueState = ({ owner, issue }: AnyIssue): IssueState =>
   owner ? 'For you' : isBlocked(issue) ? 'Blocked' : isTaken(issue) ? 'In progress' : 'Not started'

@@ -229,7 +229,7 @@ describe('everything pending, by kind', () => {
     owner: null,
     issue: {
       repository: 'example-org/example-app', number, title: `Issue ${number}`, url: `i${number}`, openedAt: at, labels: [], milestone: null,
-      assignees: [], forOwner: null, holder: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
+      assignees: [], forOwner: null, agent: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
     },
   })
   const owner = (number: number, change: Partial<OwnerIssue> = {}): AnyIssue => ({
@@ -254,7 +254,7 @@ describe('everything pending, by kind', () => {
 
   it('says whose each row is in a project, and not in an agent\'s own panel', () => {
     const issues = [
-      open(1, { holder: { agent: 'Ada', claimedAt: at }, assignees: ['x'] }), open(2, { assignees: ['x'] }), open(3),
+      open(1, { agent: 'Ada', assignees: ['x'] }), open(2, { assignees: ['x'] }), open(3),
       open(4, { closedBy: ['a/b#1'] }),
     ]
     const pulls = [pull, { ...pull, number: 8, url: 'u8', agent: null }, { ...pull, number: 9, url: 'u9', agent: 'Edsger' }]
@@ -313,7 +313,7 @@ describe('everything pending, by kind', () => {
   })
 
   it('says when the roster does not know who has an issue', () => {
-    const issues = [open(1, { holder: { agent: 'Edsger', claimedAt: at } })]
+    const issues = [open(1, { agent: 'Edsger' })]
     expect(plain(draw('project', { issues }))).toContain('example-app#1 · Edsger, not in the roster · ')
   })
 
@@ -332,11 +332,10 @@ describe('everything pending, by kind', () => {
     const facts = (issue: AnyIssue) => plain(renderToStaticMarkup(<IssueFacts issue={issue} now={later(86_400)} />).replaceAll('&quot;', '"').replaceAll('&#x27;', "'"))
 
     it.each([
-      [{ holder: { agent: 'Ada', pull: 'example-org/example-app#44' }, closedBy: ['example-org/example-app#44'] }, 'Held by Ada From pull request example-app#44, which closes it.'],
-      [{ holder: { agent: 'Ada', claimedAt: at } }, 'Held by Ada From a comment of 24 h ago: "Agent: Ada", then "Claimed."'],
-      [{ assignees: ['x'] }, 'Held by Agent not named Assigned on GitHub. No pull request closes it and no comment claims it.'],
-      [{ closedBy: ['example-org/example-app#44'] }, 'Held by Agent not named Pull request example-app#44 closes it and names no agent.'],
-      [{}, 'Held by Nobody Not assigned on GitHub.'],
+      [{ agent: 'Ada' }, 'Held by Ada From the first line of its description: "Agent: Ada".'],
+      [{ assignees: ['x'] }, 'Held by Agent not named Assigned on GitHub. Its description names no agent.'],
+      [{ closedBy: ['example-org/example-app#44'] }, 'State In progress Pull request example-app#44 closes it. Held by Agent not named Its description names no agent.'],
+      [{}, 'Held by Nobody Not assigned on GitHub. Its description names no agent.'],
     ])('say who has it and how the hub knows: %#', (change, words) => expect(facts(open(1, change as Partial<OpenIssue>))).toContain(words))
 
     it('say its state, what blocks it, and why it is or is not the owner\'s turn', () => {
@@ -350,7 +349,7 @@ describe('everything pending, by kind', () => {
     })
 
     it('say first that it waits for the owner, and under "Held by" whether it is assigned', () => {
-      expect(facts(owner(1))).toContain('State Waits for you: a decision It has your label. Held by Nobody Not assigned on GitHub.')
+      expect(facts(owner(1))).toContain('State Waits for you: a decision It has your label. Held by Nobody Not assigned on GitHub. Its description names no agent.')
       expect(facts(owner(1, { decides: false }))).toContain('State Waits for you: only you can do It has your label.')
       const blocked = { ...owner(1), issue: open(1, { assignees: ['x'], blockedBy }).issue }
       expect(facts(blocked)).toContain('State Waits for you: a decision It has your label. One open issue blocks it. Held by Agent not named Assigned on GitHub.')

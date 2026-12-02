@@ -2,11 +2,8 @@ import type { OpenIssue } from '../events.ts'
 import { agentOf, asked, lines, refOf, type IssueRef } from './pulls.ts'
 import { askEach, OWNER_LABEL } from './query.ts'
 
-export type Claim = { agent: string; claimedAt: string }
-
-/** An open issue as GitHub lists it, with the claim its comments hold. No comment's text is kept. */
-export type ReadIssue = Omit<OpenIssue, 'holder' | 'closedBy' | 'holdsUp' | 'blockedBy'> & {
-  claim: Claim | null
+/** An open issue as GitHub lists it. Of its description only the fixed lines are kept. */
+export type ReadIssue = Omit<OpenIssue, 'closedBy' | 'holdsUp' | 'blockedBy'> & {
   blockedBy: Omit<OpenIssue['blockedBy'][number], 'forOwner'>[]
 }
 
@@ -18,7 +15,7 @@ export type Issues = {
 
 /**
  * Every open issue of every watched repository. It is a question of its own because GitHub charges for
- * each list inside the list, about four points for a repository, and issues change more slowly than
+ * each list inside the list, about three points for a repository, and issues change more slowly than
  * pull requests: this one is asked less often.
  */
 export const issuesQuery = (repositories: string[]) =>
@@ -33,26 +30,9 @@ export const issuesQuery = (repositories: string[]) =>
       labels(first: 20) { nodes { name } }
       assignees(first: 5) { nodes { login } }
       blockedBy(first: 20) { nodes { number title state repository { nameWithOwner } } }
-      comments(last: 50) { nodes { body createdAt } }
     }
   }`,
   )
-
-/**
- * Who claimed an issue and still has it. A comment that starts `Agent: <name>` and has `Claimed.` on a
- * line of its own takes it, from whoever had it. `Released.` in the same form gives it back to nobody,
- * and only from the agent who has it. Any other comment isn't one.
- */
-export function claimOf(comments: { body: string; createdAt: string }[]): Claim | null {
-  let claim: Claim | null = null
-  for (const { body, createdAt } of comments.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-    const agent = agentOf(body)
-    const word = lines(body).findLast((l) => l === 'Claimed.' || l === 'Released.')
-    if (agent && word === 'Claimed.') claim = { agent, claimedAt: createdAt }
-    if (word === 'Released.' && claim?.agent === agent) claim = null
-  }
-  return claim
-}
 
 type Nodes<T> = { nodes: T[] }
 type RawRepository = {
@@ -67,7 +47,6 @@ type RawRepository = {
     labels: Nodes<{ name: string }>
     assignees: Nodes<{ login: string }>
     blockedBy: Nodes<IssueRef & { title: string; state: string }>
-    comments: Nodes<{ body: string; createdAt: string }>
   }> & { totalCount: number }
 }
 
@@ -106,7 +85,7 @@ export function parseIssues(json: string, repositories: string[]): Issues {
           title: b.title,
           open: b.state === 'OPEN',
         })),
-        claim: claimOf(i.comments.nodes),
+        agent: agentOf(i.body),
       })),
     ),
   }

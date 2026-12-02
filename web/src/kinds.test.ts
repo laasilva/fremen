@@ -7,7 +7,7 @@ const APP = 'example-org/app'
 const at = (day: number) => `2030-01-${String(day).padStart(2, '0')}T10:00:00Z`
 const open = (number: number, change: Partial<OpenIssue> = {}): OpenIssue => ({
   repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), labels: [], milestone: null,
-  assignees: [], forOwner: null, holder: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
+  assignees: [], forOwner: null, agent: null, closedBy: [], blockedBy: [], holdsUp: [], ...change,
 })
 const owner = (number: number): OwnerIssue => ({
   repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), decides: true, recommendations: [], holdsUp: [],
@@ -27,7 +27,8 @@ it.each([
   [any(1, { blockedBy: [before], assignees: ['x'] }, owner(1)), 'For you'],
   [any(1, { blockedBy: [before], assignees: ['x'] }), 'Blocked'],
   [any(1, { blockedBy: [{ ...before, open: false }], assignees: ['x'] }), 'In progress'],
-  [any(1, { holder: { agent: 'Ada', claimedAt: at(1) } }), 'In progress'],
+  // An agent writes its name there when it takes the issue.
+  [any(1, { agent: 'Ada' }), 'In progress'],
   [any(1, { closedBy: [`${APP}#9`] }), 'In progress'],
   [any(1), 'Not started'],
   // Its other facts haven't been read yet.

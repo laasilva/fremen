@@ -7,18 +7,13 @@ import { shortName } from './standing.ts'
 const last = (name: string) => name.split('/').at(-1)
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
 
-/** Who has it, and how the hub knows. Never a guess. */
-function heldBy(issue: OpenIssue, now: number): [who: string, from: string] {
-  const { holder, assignees, closedBy } = issue
-  if (holder && 'pull' in holder)
-    return [holder.agent, `From pull request ${last(holder.pull)}, which closes it.`]
-  if (holder)
-    return [holder.agent, `From a comment of ${ago(holder.claimedAt, now)}: "Agent: ${holder.agent}", then "Claimed."`]
-  if (closedBy.length > 0)
-    return ['Agent not named', `Pull request ${last(closedBy[0]!)} closes it and names no agent. No comment claims it.`]
-  if (assignees.length > 0)
-    return ['Agent not named', 'Assigned on GitHub. No pull request closes it and no comment claims it.']
-  return ['Nobody', 'Not assigned on GitHub.']
+/** Whose it is, by its first line and nothing else. */
+function heldBy({ agent, assignees, closedBy }: OpenIssue): [who: string, from: string] {
+  if (agent) return [agent, `From the first line of its description: "Agent: ${agent}".`]
+  const silent = 'Its description names no agent.'
+  if (assignees.length > 0) return ['Agent not named', `Assigned on GitHub. ${silent}`]
+  if (closedBy.length > 0) return ['Agent not named', silent]
+  return ['Nobody', `Not assigned on GitHub. ${silent}`]
 }
 
 /** The first that fits: it waits for the owner, or how far it is. What blocks it is said with either. */
@@ -34,9 +29,9 @@ function stateOf({ owner, issue }: AnyIssue): [words: string, from: string] {
     issue.assignees.length > 0
       ? 'Assigned on GitHub.'
       : issue.closedBy.length > 0
-        ? 'An open pull request closes it.'
-        : issue.holder
-          ? 'A comment claims it.'
+        ? `Pull request ${issue.closedBy.map(last).join(', ')} closes it.`
+        : issue.agent
+          ? 'Its description names an agent.'
           : 'Not assigned on GitHub.'
   return [
     `${isTaken(issue) ? 'In progress' : 'Not started'}${isBlocked(issue) ? ', and blocked' : ''}`,
@@ -69,7 +64,7 @@ export function IssueFacts({ issue: both, now }: { issue: AnyIssue; now: number 
   const { owner, issue } = both
   const face = faceOf(both)
   const state = stateOf(both)
-  const held = issue && heldBy(issue, now)
+  const held = issue && heldBy(issue)
   const holdsUp = owner ? owner.holdsUp : (issue?.holdsUp ?? [])
   return (
     <>

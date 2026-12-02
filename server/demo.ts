@@ -217,7 +217,7 @@ function openIssues(start: number): string {
         title: i.title,
         url: `https://github.com/${repository}/issues/${i.number}`,
         createdAt: ago(6 * DAY),
-        body: i.for ?? 'Invented.',
+        body: `${i.by ? `Agent: ${i.by}\n\n` : ''}${i.for ?? 'Invented.'}`,
         milestone: i.milestone ? milestones[i.milestone] : null,
         labels: { nodes: i.for ? [{ name: 'needs: owner' }] : [] },
         assignees: { nodes: i.assigned || i.by ? [{ login: 'example-account' }] : [] },
@@ -228,9 +228,6 @@ function openIssues(start: number): string {
             state: 'OPEN',
             repository: { nameWithOwner: repository },
           })),
-        },
-        comments: {
-          nodes: i.by ? [{ body: `Agent: ${i.by}\nClaimed.`, createdAt: ago(DAY) }] : [],
         },
       })),
     },
@@ -244,7 +241,7 @@ function openIssues(start: number): string {
     data: {
       r0: whole(APP, [
         { number: 60, title: link, for: '## Decide first\n\n- For how long?\n  Recommendation: 30 days.' },
-        { number: 61, title: 'Recipes can be shared', assigned: true, after: [[60, link]], milestone: 1 },
+        { number: 61, title: 'Recipes can be shared', by: 'Tomas', after: [[60, link]], milestone: 1 },
         { number: 62, title: 'Type the key for the mail provider', for: 'One step, on the provider’s page.' },
         { number: 63, title: 'Which colours for the labels?', for: '## Decide first\n\nAny order.' },
         { number: 64, title: 'Recipes print on one page', by: 'Tomas', milestone: 1 },

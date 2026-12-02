@@ -199,7 +199,7 @@ export class Hub {
         this.#tree = tree
         this.#send('tree', tree)
       }
-      // The holder of an issue comes from the pull requests too, so it is worked out after either.
+      // What closes an issue comes from the pull requests, so it is worked out after either.
       const pending = pendingOf(
         tree,
         this.#pulls.open,
