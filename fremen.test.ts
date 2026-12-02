@@ -1,0 +1,226 @@
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import {
+  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs'
+import { createServer, type AddressInfo, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+/** Each test runs the script in a copy of the repository, with a PATH that holds only its tools. */
+let root: string
+let copy: string
+let bin: string
+let home: string
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'fremen-run-'))
+  copy = join(root, 'copy')
+  bin = join(root, 'bin')
+  home = join(root, 'home')
+  for (const folder of [copy, bin, home]) mkdirSync(folder)
+  for (const file of ['fremen.sh', 'package.json', 'package-lock.json', 'fremen.config.example.json', 'server'])
+    cpSync(join(import.meta.dirname, file), join(copy, file), { recursive: true })
+  const tools = ['bash', 'cat', 'cksum', 'cp', 'dirname', 'grep', 'head', 'mkdir', 'ps', 'rm', 'sed', 'sleep', 'tr', 'uname', 'lsof', 'ss']
+  for (const tool of tools) {
+    const found = spawnSync('/bin/sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim()
+    if (found.startsWith('/')) symlinkSync(found, join(bin, tool))
+  }
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const program = (name: string, text: string, folder = bin) => {
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, name), `#!/bin/sh\n${text}\n`)
+  chmodSync(join(folder, name), 0o755)
+}
+const realNode = () => symlinkSync(process.execPath, join(bin, 'node'))
+/** An npm that only notes what it was asked, and "builds" an empty page. */
+const fakeNpm = () =>
+  program('npm', `echo "$1" >> "${root}/npm"; mkdir -p node_modules web/dist; echo page > web/dist/index.html`)
+const npmCalls = () => (existsSync(join(root, 'npm')) ? readFileSync(join(root, 'npm'), 'utf8') : '')
+const env = () => ({ PATH: bin, HOME: home })
+const run = (...args: string[]) =>
+  spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: env(), encoding: 'utf8', timeout: 20_000 })
+
+const configure = (port: number) => {
+  const example = JSON.parse(readFileSync(join(copy, 'fremen.config.example.json'), 'utf8'))
+  writeFileSync(join(copy, 'fremen.config.json'), JSON.stringify({ ...example, port }))
+}
+const listen = () =>
+  new Promise<Server>((resolve) => {
+    const server = createServer().listen(0, '127.0.0.1', () => resolve(server))
+  })
+const portOf = (server: Server) => (server.address() as AddressInfo).port
+const freePort = async () => {
+  const server = await listen()
+  const port = portOf(server)
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+
+describe('without a Node it can use, the script says so in one sentence and installs nothing', () => {
+  const refuses = (sentence: string) => {
+    fakeNpm()
+    const { status, stdout, stderr } = run()
+    expect([status, stdout]).toEqual([1, ''])
+    expect(stderr).toContain(sentence)
+    expect(stderr.trim().split('\n')).toHaveLength(1)
+    expect(npmCalls()).toBe('')
+    expect(existsSync(join(copy, 'fremen.config.json'))).toBe(false)
+  }
+
+  it('when there is none', () => refuses('this shell finds none'))
+  it('when it is the Windows one', () => {
+    program('node', 'echo win32 24.0.0')
+    refuses('the Windows one')
+  })
+  it('when it is the Windows one, which is called node.exe', () => {
+    program('node.exe', 'exit 1')
+    refuses('the Windows one')
+  })
+  it('when it is too old', () => {
+    program('node', 'echo linux 22.17.1')
+    refuses('Node 22.17.1 is too old')
+  })
+})
+
+it('finds a Node a version manager installed, and says which it uses', async () => {
+  program('node', 'echo linux 18.0.0')
+  const managed = join(home, '.nvm/versions/node/v22.18.0/bin')
+  program('npm', 'echo "$1" >> "$HOME/npm"; exit 1', managed)
+  symlinkSync(process.execPath, join(managed, 'node'))
+  configure(await freePort())
+  const { stdout, stderr } = run()
+  expect(stdout).toContain(`Using the Node at ${join(managed, 'node')}`)
+  expect(stderr).toContain('could not be installed')
+})
+
+it('leaves alone the program that holds the port, and names the port', async () => {
+  const other = await listen()
+  realNode()
+  fakeNpm()
+  configure(portOf(other))
+  const { status, stderr } = await new Promise<{ status: number | null; stderr: string }>((resolve) => {
+    const child = spawn(join(bin, 'bash'), ['fremen.sh', '--no-open'], { cwd: copy, env: env() })
+    let stderr = ''
+    child.stderr.on('data', (d) => (stderr += d))
+    child.on('close', (status) => resolve({ status, stderr }))
+  })
+  expect(status).toBe(1)
+  expect(stderr).toContain(`Port ${portOf(other)} is taken by`)
+  expect(npmCalls()).toBe('')
+  expect(other.listening).toBe(true)
+  await new Promise((resolve) => other.close(resolve))
+})
+
+describe('a hub it started', () => {
+  let child: ChildProcess
+  let output: string
+  let port: number
+  const record = () => join(copy, 'local/hub.pid')
+  const until = async (done: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 100 && !(await done()); i++) await new Promise((r) => setTimeout(r, 100))
+    expect(await done()).toBe(true)
+  }
+  const answers = () => fetch(`http://127.0.0.1:${port}/`).then((r) => r.ok, () => false)
+  const ended = () => new Promise((resolve) => child.on('close', resolve))
+  const begin = async (configured = true) => {
+    realNode()
+    fakeNpm()
+    port = await freePort()
+    if (configured) configure(port)
+    output = ''
+    child = spawn(join(bin, 'bash'), ['fremen.sh', '--no-open'], { cwd: copy, env: env(), detached: true })
+    child.stdout!.on('data', (d) => (output += d))
+    await until(answers)
+  }
+  afterEach(() => {
+    try {
+      process.kill(-child.pid!, 'SIGKILL')
+    } catch {
+      // It has ended, as it should.
+    }
+  })
+
+  it('is stopped by "stop", and nothing else is', async () => {
+    await begin()
+    const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
+    expect(npmCalls()).toBe('ci\nrun\n')
+    const gone = ended()
+    expect(run('stop').stdout).toContain('The hub is stopped.')
+    await gone
+    expect(await answers()).toBe(false)
+    expect(bystander.exitCode).toBeNull()
+    bystander.kill()
+    expect(existsSync(record())).toBe(false)
+    expect(run('stop').stdout).toContain('No hub started by this script is running.')
+  })
+
+  it('leaves nothing running after Ctrl+C', async () => {
+    await begin()
+    const gone = ended()
+    process.kill(-child.pid!, 'SIGINT') // the terminal sends it to the whole group
+    await gone
+    expect(await answers()).toBe(false)
+    expect(existsSync(record())).toBe(false)
+  })
+
+  it('is recognised by a second start, which changes nothing', async () => {
+    await begin()
+    const { status, stderr } = run()
+    expect(status).toBe(1)
+    expect(stderr).toContain('Fremen is already running')
+    expect(await answers()).toBe(true)
+  })
+
+  it('is still known after the port in the configuration changes', async () => {
+    await begin()
+    configure(await freePort())
+    const { status, stderr } = run()
+    expect(status).toBe(1)
+    expect(stderr).toContain(`Fremen is already running at http://127.0.0.1:${port}`)
+    const gone = ended()
+    expect(run('stop').stdout).toContain('The hub is stopped.')
+    await gone
+    expect(await answers()).toBe(false)
+  })
+
+  it('is stopped where ps pads the start time', async () => {
+    const ps = spawnSync('/bin/sh', ['-c', 'command -v ps'], { encoding: 'utf8' }).stdout.trim()
+    rmSync(join(bin, 'ps'))
+    program('ps', `"${ps}" "$@" | "${join(bin, 'sed')}" 's/^/  /; s/$/    /'`)
+    await begin()
+    const gone = ended()
+    expect(run('stop').stdout).toContain('The hub is stopped.')
+    await gone
+  })
+
+  it('keeps its record when another start ends', async () => {
+    await begin()
+    const before = readFileSync(record(), 'utf8')
+    expect(run('--no-open').status).toBe(1)
+    expect(readFileSync(record(), 'utf8')).toBe(before)
+  })
+
+  it('is not mistaken for another process that got its id', () => {
+    const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])
+    child = bystander
+    mkdirSync(join(copy, 'local'))
+    writeFileSync(record(), `${bystander.pid}\nMon Jan 1 00:00:00 2001\n`)
+    expect(run('stop').stdout).toContain('No hub started by this script is running.')
+    expect(bystander.exitCode).toBeNull()
+    expect(() => process.kill(bystander.pid!, 0)).not.toThrow()
+    bystander.kill()
+  })
+})
+
+it('creates the configuration from the example and says what to change', () => {
+  realNode()
+  program('npm', 'exit 1')
+  const { stdout } = run('--no-open')
+  expect(stdout).toContain('Created fremen.config.json')
+  expect(stdout).toContain('workspaceFolders, repositories and roster')
+  expect(readFileSync(join(copy, 'fremen.config.json'), 'utf8')).toBe(
+    readFileSync(join(copy, 'fremen.config.example.json'), 'utf8'),
+  )
+})

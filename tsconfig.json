@@ -14,5 +14,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["server", "web"]
+  "include": ["server", "web", "*.test.ts"]
 }
