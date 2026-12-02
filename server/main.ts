@@ -29,12 +29,13 @@ try {
   const polls = [
     poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
   ]
-  if (config.repositories.length > 0)
+  const repositories = config.repositories.map((r) => r.name)
+  if (repositories.length > 0)
     polls.push(
       poll(
         () =>
           hub.refreshPulls(async () =>
-            parsePulls(await askGitHub(config.repositories), config.repositories),
+            parsePulls(await askGitHub(repositories), repositories),
           ),
         config.githubEverySeconds * 1000,
       ),

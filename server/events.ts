@@ -55,7 +55,7 @@ export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
 /** One node of the tree the page draws. */
 export type TreeNode = {
   id: string
-  type: 'agent' | 'project' | 'session' | 'pull'
+  type: 'agent' | 'project' | 'group' | 'session' | 'pull'
   name: string
   role: string | null
   /** The folder of a session the roster doesn't know. Its recorded name is never sent. */

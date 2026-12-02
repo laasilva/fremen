@@ -88,7 +88,12 @@ export class Hub {
     try {
       source.problem = await read()
       source.lastReadAt = this.#now().toISOString()
-      const tree = buildTree(this.#config.roster, this.#sessions, this.#pulls.open)
+      const tree = buildTree(
+        this.#config.roster,
+        this.#sessions,
+        this.#pulls.open,
+        this.#config.repositories,
+      )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree
         this.#send('tree', tree)

@@ -68,7 +68,8 @@ header details ul {
 .node .react-flow__handle {
   overflow: visible;
 }
-.node-project {
+.node-project,
+.node-group {
   border-style: dashed;
 }
 .node:has(.status-busy) {

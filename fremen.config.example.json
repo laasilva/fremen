@@ -1,7 +1,7 @@
 {
   "port": 4747,
   "workspaceFolders": ["~/work/example"],
-  "repositories": ["example-org/example-app"],
+  "repositories": [{ "name": "example-org/example-app", "project": "Example" }],
   "githubEverySeconds": 120,
   "roster": [
     { "name": "Ada", "role": "Planner", "project": "Example", "plans": true },

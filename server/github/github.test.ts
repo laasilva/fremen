@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
+import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
 import { agentOf, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
@@ -148,6 +149,28 @@ describe('the hub', () => {
     expect(ids('agent:Grace')).toEqual([pull(7)])
     expect(ids('unnamed')).toEqual([pull(8), pull(9)])
     expect(ids('agent:Ada')).toContain(pull(10))
+  })
+
+  it('hangs one without an agent of the roster under its repository\'s project', async () => {
+    const repositories = [{ name: 'Example-Org/Example-App', project: 'Example' }]
+    const open = [raw(), raw({ number: 8, body: 'Agent: Someone else' }), raw({ number: 9, body: '' })]
+    const hub = new Hub({ ...config, repositories })
+    await hub.refreshPulls(async () => parse(answer(open)))
+    const draw = (n: TreeNode): unknown => [n.id, ...n.children.map(draw)]
+    const pull = (n: number) => [`pull:${APP}#${n}`]
+    expect(draw(hub.tree())).toEqual([
+      'agent:Ada',
+      [
+        'project:Example',
+        ['agent:Grace', pull(7)],
+        ['unnamed:Example', pull(9)],
+        ['outside:Example', pull(8)],
+      ],
+    ])
+
+    const elsewhere = new Hub({ ...config, repositories: [{ name: APP, project: 'New' }] })
+    await elsewhere.refreshPulls(async () => parse(answer([raw({ body: '' })])))
+    expect(elsewhere.tree().children.map((c) => c.id)).toEqual(['project:Example', 'project:New'])
   })
 
   it('keeps the last reading when GitHub is unreachable, and says so', async () => {
