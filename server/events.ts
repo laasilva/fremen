@@ -18,7 +18,13 @@ export type HubState = {
   sources: Source[]
 }
 
-export type ReadLine = { by: string; verdict: 'can leave draft' | 'changes asked'; at: string }
+export type ReadLine = {
+  by: string
+  verdict: 'can leave draft' | 'changes asked'
+  at: string
+  /** The commit the reader named, shortened as they wrote it, or null. */
+  commit: string | null
+}
 
 /** An open pull request: only what GitHub records, and the fixed lines in its texts. */
 export type OpenPull = {

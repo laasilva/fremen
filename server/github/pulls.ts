@@ -19,13 +19,18 @@ export function agentOf(text: string): string | null {
   return /^Agent: (\S.*)$/.exec(lines(text)[0] ?? '')?.[1] ?? null
 }
 
-const READ = { 'Read: can leave draft.': 'can leave draft', 'Read: changes asked.': 'changes asked' } as const
+const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.$/
 
-/** The reader's word: `Agent: <name>`, then the `Read:` line. Any other comment isn't one. */
+/**
+ * The reader's word: `Agent: <name>`, then the `Read:` line, which can name the commit that was read
+ * (`Read: can leave draft at 398e8e4.`). Any other comment isn't one.
+ */
 export function readLineOf(comment: { body: string; createdAt: string }): ReadLine | null {
   const by = agentOf(comment.body)
-  const verdict = READ[lines(comment.body)[1] as keyof typeof READ]
-  return by && verdict ? { by, verdict, at: comment.createdAt } : null
+  const [, verdict, commit = null] = READ.exec(lines(comment.body)[1] ?? '') ?? []
+  return by && verdict
+    ? { by, verdict: verdict as ReadLine['verdict'], at: comment.createdAt, commit }
+    : null
 }
 
 /** The latest reader's word. The author's own comment is never a read of their own work. */
