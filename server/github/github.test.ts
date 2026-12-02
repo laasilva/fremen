@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
+import { canMerge } from '../needs.ts'
 import { agentOf, needsFirst, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
@@ -72,6 +73,22 @@ describe("a reader's word", () => {
       read(comment('Agent: Ada\nRead: can leave draft.', 3), comment('Agent: Ada\nRead: changes asked.', 2)),
     ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3) })
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
+  })
+})
+
+describe('a read older than the last commit', () => {
+  const pushed = (committed: number, read: number) =>
+    one({
+      isDraft: false,
+      comments: { nodes: [comment('Agent: Ada\nRead: can leave draft.', read)] },
+      commits: { nodes: [{ commit: { committedDate: day(committed), statusCheckRollup: null } }] },
+    })
+
+  it('does not mark a pull request pushed to after its read, until it is read again', () => {
+    expect(pushed(2, 3)).toMatchObject({ changedSinceRead: false })
+    expect(canMerge(pushed(2, 3))).toBe(true)
+    expect(pushed(4, 3)).toMatchObject({ changedSinceRead: true })
+    expect(canMerge(pushed(4, 3))).toBe(false)
   })
 })
 

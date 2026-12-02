@@ -42,7 +42,10 @@ export type OpenPull = {
     dated: 'check' | 'commit'
   }
   conflicts: boolean
-  /** The last commit is later than the read, so what was read isn't what is there now. */
+  /**
+   * The last commit is later than the read, so what was read isn't what is there now. GitHub no
+   * longer gives when a commit was pushed: one made before the read and pushed after it is missed.
+   */
   changedSinceRead: boolean
   /** What its description says must merge first: `needs #N first`. */
   needsFirst: string[]

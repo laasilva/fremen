@@ -8,7 +8,7 @@
   A drawing, not the product. Every agent, repository, pull request, decision, time and
   amount on this page is invented. Open it in a browser. Drag to move, scroll to zoom,
   click a node. The address takes: ?theme=dark|light  &panel=agent|talk|pull|decision|project
-  &only=you  &state=first|github  &zoom=0.8  &x=0  &y=-380
+  &only=you  &state=first|github  &zoom=0.8  &x=0  &y=-380  &merged=1
 -->
 <style>
 :root{--bg:#0E1116;--dot:#1B222B;--surface:#161B22;--raised:#1D242D;--line:#2A323D;--line2:#3A4553;--text:#E8E6E1;--text2:#A7AEB8;--text3:#8B93A0;--you:#FFB65A;--you-ink:#2A1700;--you-text:#FFB65A;--you-wash:#2B2114;--work:#4FB6FF;--work-text:#6CC2FF;--bad:#FF8A80;--idle:#5B6470;--shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -100,6 +100,7 @@ body[data-panel] .map{right:460px}
 .leaf.you{background:var(--you-wash);border-color:var(--you)}
 .leaf.you .stage{color:var(--you-text);font-weight:600}
 .leaf .stage.bad{color:var(--bad)}
+.leaf .trouble{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--bad)}
 .leaf.fold{display:flex;width:auto;border-style:dashed;color:var(--text2)}
 .leaf svg{flex:none}
 .note{align-self:center;margin-left:14px;font-size:13px;color:var(--text3)}
@@ -131,6 +132,10 @@ button.row{width:100%;text-align:left}button.row:hover{background:var(--raised)}
 .said.me{align-self:flex-end;background:color-mix(in srgb,var(--work) 16%,var(--surface))}
 .said small{display:block;color:var(--text3);margin-bottom:2px}
 
+#mergedlist{display:none;position:absolute;right:20px;top:8px;z-index:6;width:400px;padding:14px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+#mergedlist .cap{padding:0 14px 8px}
+#mergedlist a.row{color:var(--text)}
+body[data-merged] #mergedlist{display:block}
 /* faces for a page with nothing to show */
 #face{position:absolute;inset:0;z-index:4;display:none;place-items:center;padding:24px;background:var(--bg)}
 body[data-state="first"] #face{display:grid}
@@ -144,20 +149,22 @@ body[data-state="github"] #stale{display:block}
 body[data-state="github"] .gh-ok{display:none}
 body:not([data-state="github"]) .gh-down{display:none}
 @media (max-width:1400px){.hide-narrow{display:none}}
+@media (max-width:2000px){.hide-mid{display:none}}
 </style>
 </head>
 <body>
 
 <header id="bar">
   <h1>Fremen</h1>
-  <button class="you-btn" data-open="decision" aria-label="6 things need you. Go to the next one.">
+  <button class="you-btn" data-open="decision" aria-label="6 things need you: 4 to merge and 2 decisions. Go to the next one." title="4 to merge · 2 decisions">
     <span class="mk you" aria-hidden="true"></span><span>Needs you <span class="num">6</span></span>
     <span class="step" aria-hidden="true">›</span>
   </button>
-  <span class="tot faint hide-narrow">4 to merge · 2 decisions</span>
+  <span class="tot faint hide-mid">4 to merge · 2 decisions</span>
   <button class="chip" id="only" aria-pressed="false">Only what needs you</button>
   <span class="chip none" title="Fremen cannot see a permission prompt without hooks, and hooks are not set up.">Stopped on a prompt: not shown without hooks</span>
   <span class="grow"></span>
+  <button class="chip" id="merged" aria-expanded="false" aria-controls="mergedlist">Merged today <b class="num" style="color:var(--text)">3</b></button>
   <span class="tot"><span class="mk work" aria-hidden="true"></span><b class="num">3</b> working</span>
   <span class="tot"><span class="mk quiet" aria-hidden="true"></span><b class="num">1</b> quiet</span>
   <span class="tot"><span class="mk idle" aria-hidden="true"></span><b class="num">2</b> idle</span>
@@ -168,6 +175,12 @@ body:not([data-state="github"]) .gh-down{display:none}
 </header>
 
 <div id="stage">
+<div id="mergedlist" role="region" aria-label="Merged today">
+  <p class="cap">Merged today</p>
+  <a class="row" href="#"><span>Rotate the backup key<br><span class="faint">lantern-infra#4 · Sefa</span></span><span class="faint num">2 h ago</span></a>
+  <a class="row" href="#"><span>A recipe's photo keeps its shape<br><span class="faint">orchard-web#55 · Ines</span></span><span class="faint num">4 h ago</span></a>
+  <a class="row" href="#"><span>Search recipes by ingredient<br><span class="faint">orchard-api#37 · no agent named</span></span><span class="faint num">6 h ago</span></a>
+</div>
 <div id="stale" role="status">GitHub has not answered since 16:40. Pull requests and decisions are shown as they were then. Sessions are still live.</div>
 
 <main id="canvas" aria-label="The team as a tree. Drag to move, scroll to zoom.">
@@ -202,8 +215,8 @@ body:not([data-state="github"]) .gh-down{display:none}
           <span class="money"><span>Today</span><span class="num">$9.80 · 3.1M</span></span>
         </button>
         <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Recipes scale to a number of servings</span><span class="ref">orchard-api#41</span><span class="stage">Out of draft · read</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Scale a recipe from its page</span><span class="ref">orchard-web#58</span><span class="stage">Draft · changes asked</span></button></li>
+          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Recipes scale to a number of servings</span><span class="ref">orchard-api#41</span><span class="stage">Out of draft · read by Ines</span></button></li>
+          <li><button class="leaf" data-open="pull"><span class="what">Scale a recipe from its page</span><span class="ref">orchard-web#58</span><span class="stage">Draft · changes asked by Odile</span></button></li>
           <li><button class="leaf fold" data-open="agent">1 helper running · 3 finished today</button></li>
         </ul>
       </li>
@@ -215,8 +228,8 @@ body:not([data-state="github"]) .gh-down{display:none}
           <span class="money"><span>Today</span><span class="num">$6.10 · 2.0M</span></span>
         </button>
         <ul>
-          <li><button class="leaf" data-open="pull"><span class="what">Convert units on a recipe's page</span><span class="ref">orchard-web#60</span><span class="stage">Draft · no read yet</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Units convert between metric and cups</span><span class="ref">orchard-api#43</span><span class="stage bad">Out of draft · check red 14:40</span></button></li>
+          <li><button class="leaf" data-open="pull"><span class="what">Convert units on a recipe's page</span><span class="ref">orchard-web#60</span><span class="stage">Draft · read by Tomas · changed since</span></button></li>
+          <li><button class="leaf" data-open="pull"><span class="what">Units convert between metric and cups</span><span class="ref">orchard-api#43</span><span class="stage">Out of draft · read by Tomas</span><span class="trouble">Checks failed 2 h ago</span></button></li>
         </ul>
       </li>
       <li>
@@ -251,7 +264,7 @@ body:not([data-state="github"]) .gh-down{display:none}
           <span class="money"><span>Today</span><span class="num">$5.40 · 1.9M</span></span>
         </button>
         <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">A reading list that works offline</span><span class="ref">lantern-app#17</span><span class="stage">Out of draft · read</span></button></li>
+          <li class="you"><button class="leaf you" data-open="pull"><span class="what">A reading list that works offline</span><span class="ref">lantern-app#17</span><span class="stage">Out of draft · read by Sefa</span></button></li>
           <li><button class="leaf" data-open="pull"><span class="what">Sort the reading list by date saved</span><span class="ref">lantern-app#19</span><span class="stage">Draft · no read yet</span></button></li>
         </ul>
       </li>
@@ -272,9 +285,9 @@ body:not([data-state="github"]) .gh-down{display:none}
           <p>No session is open. It holds 3 pull requests.</p>
         </button>
         <ul>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Save an article from the share menu</span><span class="ref">lantern-app#12</span><span class="stage">Out of draft · read</span></button></li>
-          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Highlights stay after an update</span><span class="ref">lantern-app#14</span><span class="stage">Out of draft · read</span></button></li>
-          <li><button class="leaf" data-open="pull"><span class="what">Larger text in the reader</span><span class="ref">lantern-app#15</span><span class="stage bad">Draft · conflicts</span></button></li>
+          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Save an article from the share menu</span><span class="ref">lantern-app#12</span><span class="stage">Out of draft · read by Bram</span></button></li>
+          <li class="you"><button class="leaf you" data-open="pull"><span class="what">Highlights stay after an update</span><span class="ref">lantern-app#14</span><span class="stage">Out of draft · read by Bram</span></button></li>
+          <li><button class="leaf" data-open="pull"><span class="what">Larger text in the reader</span><span class="ref">lantern-app#15</span><span class="stage">Draft · no read yet</span><span class="trouble">Conflicts</span></button></li>
         </ul>
       </li>
       <li><button class="leaf fold" data-open="agent"><span class="mk closed" aria-hidden="true"></span>Noor · Designer · closed 3 days · holds nothing</button></li>
@@ -367,12 +380,13 @@ body:not([data-state="github"]) .gh-down{display:none}
       <dt>Agent</dt><dd>Tomas <span class="faint">· from the line "Agent: Tomas"</span></dd>
       <dt>Draft</dt><dd>Out of draft since 15:42</dd>
       <dt>Read</dt><dd>"Read: can leave draft." <span class="faint">· Ines, 15:40</span></dd>
+      <dt>Last push</dt><dd>15:36 <span class="faint">· before the read</span></dd>
       <dt>Checks</dt><dd>Green <span class="faint">· last run today, 15:02</span></dd>
       <dt>Conflicts</dt><dd>None</dd>
       <dt>Closes</dt><dd>orchard-api#38</dd>
       <dt>Needs first</dt><dd>Nothing</dd>
     </dl>
-    <div class="faint" style="font-size:13px">Fremen shows what GitHub records. It marks this for you because it is out of draft and carries a "Read: can leave draft." line. It does not merge.</div>
+    <div class="faint" style="font-size:13px">Fremen shows what GitHub records. It marks this for you because it is out of draft, its last "Read: can leave draft." line is newer than its last push, and it has no failed check and no conflict. It does not merge.</div>
   </section>
 
   <section id="p-decision">
@@ -409,9 +423,9 @@ body:not([data-state="github"]) .gh-down{display:none}
       <p class="cap">Pull requests</p>
       <div class="box" style="margin-top:8px">
         <div class="row"><span>Out of draft · read</span><span class="num">1</span></div>
-        <div class="row"><span>Out of draft · check red</span><span class="num">1</span></div>
+        <div class="row"><span>Out of draft · checks failed</span><span class="num">1</span></div>
         <div class="row"><span>Draft · changes asked</span><span class="num">1</span></div>
-        <div class="row"><span>Draft · no read yet</span><span class="num">1</span></div>
+        <div class="row"><span>Draft · read, changed since</span><span class="num">1</span></div>
       </div>
     </div>
   </section>
@@ -462,6 +476,10 @@ body:not([data-state="github"]) .gh-down{display:none}
   function setOnly(on) { if (on) body.dataset.only = 'you'; else delete body.dataset.only; only.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   only.onclick = function () { setOnly(body.dataset.only !== 'you'); };
   setOnly(q.get('only') === 'you');
+  var mergedBtn = document.getElementById('merged');
+  function setMerged(on) { if (on) body.dataset.merged = '1'; else delete body.dataset.merged; mergedBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
+  mergedBtn.onclick = function () { setMerged(!body.dataset.merged); };
+  setMerged(q.get('merged') === '1');
   panel(q.get('panel'));
   if (q.get('state')) body.dataset.state = q.get('state');
   paint();

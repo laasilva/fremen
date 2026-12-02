@@ -123,6 +123,10 @@ describe('a pull request', () => {
     [{}, 'Out of draft · no Read line'],
     [{ read: read('can leave draft') }, 'Out of draft · read by Ada'],
     [{ read: read('changes asked') }, 'Out of draft · changes asked by Ada'],
+    [
+      { read: read('can leave draft'), changedSinceRead: true },
+      'Out of draft · read by Ada · changed since',
+    ],
   ])('%o stands at "%s", and is never called ready', (change, words) => {
     expect(text(change)).toContain(`example-app#7 · ${words}`)
     expect(text(change)).not.toMatch(/ready/i)
