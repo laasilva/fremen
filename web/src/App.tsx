@@ -7,7 +7,7 @@ import { NeedsList, SinceLine } from './Needs.tsx'
 import { Panel } from './Panel.tsx'
 import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
-import { useSteps } from './steps.ts'
+import { gone, useSteps } from './steps.ts'
 import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
@@ -23,6 +23,11 @@ export function App() {
     setMoveTo({ node: holder.id })
   }
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
+  // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
+  const stale = gone(view, node)
+  useEffect(() => {
+    if (stale) steps.back()
+  }, [stale, steps])
   const place = needs.findIndex((n) => n.item === view.item)
   const following = place >= 0 ? needs[place + 1] : undefined
   return (

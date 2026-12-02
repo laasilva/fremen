@@ -121,20 +121,22 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
   const leave = (opens: string) => {
     left.current = { node: node.id, scroll: panel.current?.scrollTop ?? 0, opens }
   }
-  // Back from a conversation or a pull request's facts, to the same place and the same button.
+  // Back from a conversation or a pull request's facts, to the same place and the same button. After a
+  // reload, or when that button has gone, to the top of the panel.
   useLayoutEffect(() => {
-    if (!panel.current || left.current?.node !== node.id) return
+    if (!panel.current) return
     if (facts || talk) {
       panel.current.scrollTop = 0
       panel.current.querySelector('button')?.focus()
       return
     }
-    const { scroll, opens } = left.current
+    const place = left.current?.node === node.id ? left.current : null
     left.current = null
-    panel.current.scrollTop = scroll
     const buttons = panel.current.querySelectorAll<HTMLElement>('[data-opens]')
-    const button = [...buttons].find((b) => b.dataset.opens === opens)
-    button?.focus({ preventScroll: true })
+    const button = place && [...buttons].find((b) => b.dataset.opens === place.opens)
+    if (button) panel.current.scrollTop = place.scroll
+    const target = button ?? heading.current
+    target?.focus({ preventScroll: true })
   }, [facts, talk])
   useEffect(() => {
     left.current = null

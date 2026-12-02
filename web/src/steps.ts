@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import type { TreeNode } from '../../server/events.ts'
+import { itemOf } from './holding.ts'
 
 /** What the page shows beside the canvas. */
 export type View = {
@@ -27,6 +29,12 @@ export function viewOf(state: unknown): View {
   return { node, item: text(kept?.item), inside }
 }
 
+/** Whether the pull request whose facts are open is no longer held, such as one that merged. */
+export function gone({ inside }: View, node: TreeNode | null): boolean {
+  if (inside?.what !== 'facts' || !node) return false
+  return !node.holds.pulls.some((p) => itemOf('pull', p) === inside.id)
+}
+
 type BrowserHistory = Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>
 
 /**
@@ -52,6 +60,9 @@ export class Steps {
       this.#going = { then: view }
       this.#history.back()
     } else {
+      // Pressed on the way out of a panel: the panel's own entry has gone.
+      if (depth(view) - depth(this.#view) === 2)
+        this.#history.pushState({ view: { ...view, inside: null } }, '')
       if (depth(view) > depth(this.#view)) this.#history.pushState({ view }, '')
       else this.#history.replaceState({ view }, '')
       this.#view = view
