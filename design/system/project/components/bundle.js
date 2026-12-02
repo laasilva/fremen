@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -9,7 +9,8 @@
     you: '<path d="M8 1 15 8 8 15 1 8Z"/>',
     ok: '<circle cx="8" cy="8" r="6.2"/><path d="m5.2 8.2 2 2 3.6-4"/>',
     pend: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.3 1.5"/>',
-    out: '<path d="M6 3h7v7M13 3 4 12"/>'
+    out: '<path d="M6 3h7v7M13 3 4 12"/>',
+    caret: '<path d="M6 3.5 10.5 8 6 12.5"/>'
   };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function Icon(name) { return '<svg class="fr-ic" viewBox="0 0 16 16" aria-hidden="true">' + ICONS[name] + '</svg>'; }
@@ -80,8 +81,25 @@
   /** kind: you | bad | '' */
   function PanelRow(r) {
     return '<div class="fr-row ' + (r.kind || '') + '"><div><span class="fr-row-title">' + (r.kind === 'you' ? ForYou('for you') + ' ' : '') + esc(r.title) + '</span>' +
-      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
+      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.note ? '<span class="fr-row-note">' + esc(r.note) + '</span>' : '') + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
       '</div>' + (r.out === false ? '' : '<span class="fr-row-out" title="Open on GitHub">' + Icon('out') + '</span>') + '</div>';
+  }
+
+  /**
+   * A state inside a kind, with its count. closed: true or false makes it a key that opens the list in place;
+   * left out, it is a plain heading. quiet: a milestone inside an opened list.
+   */
+  function SubList(title, count, opts) {
+    opts = opts || {};
+    var inner = '<span>' + esc(title) + '</span><b>' + esc(count) + '</b>';
+    if (opts.closed == null) return '<div class="fr-sub' + (opts.quiet ? ' quiet' : '') + '">' + inner + '</div>';
+    return '<button type="button" class="fr-sub" aria-expanded="' + !opts.closed + '">' + Icon('caret') + inner + '</button>';
+  }
+
+  /** pairs: [[label, value, where it comes from], …] */
+  function Facts(pairs) {
+    return '<dl class="fr-facts">' + pairs.map(function (f) {
+      return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + (f[2] ? '<small>' + esc(f[2]) + '</small>' : '') + '</dd>'; }).join('') + '</dl>';
   }
 
   /** paths: [d, …]; flow: [d, …], the stretches whose agent is in a turn. */
@@ -115,16 +133,118 @@
   ];
   function at(n, x, y, more) { var o = {}; for (var k in n) o[k] = n[k]; o.x = x; o.y = y; for (var m in more || {}) o[m] = more[m]; return o; }
 
+  // Rows used by more than one drawing. Invented, like everything here.
+  var PR = {
+    you: PanelRow({ kind: 'you', title: 'Recipes scale to a number of servings', facts: 'orchard-app#41 · Out of draft · read by Ines at 3f2a91c' }),
+    bad: PanelRow({ kind: 'bad', title: 'Convert units on a recipe', facts: 'orchard-app#43 · Draft · no read yet', trouble: 'Checks failed 4 h ago' }),
+    plain: PanelRow({ title: 'Share a recipe by link', facts: 'orchard-app#44 · Draft · no read yet' })
+  };
+  var ISSUE = {
+    blocked: PanelRow({ title: 'Share links expire', facts: 'orchard-app#61 · In progress · 9 days ago', note: 'Blocked by orchard-app#60' }),
+    progress: PanelRow({ title: 'A print view for a recipe', facts: 'orchard-app#57 · In progress · 12 days ago' })
+  };
+  function head(title, sub, lamp, key) {
+    return '<div class="fr-between"><h2 class="fr-title">' + esc(title) + '</h2>' + Key(key || 'Esc · close') + '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center">' + (lamp ? Lamp(lamp) : '') + sub + '</div>';
+  }
+  function still(text) { return '<div class="fr-dim" style="font-size:12px;line-height:17px">' + esc(text) + '</div>'; }
+
+  /** Four panels side by side, for the drawing of what is pending by kind (issue #40). */
+  function Panels() {
+    var agent = '<aside class="fr-panel static" aria-label="Tomas">' +
+      head('Tomas', '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard · 2 sessions</span>', 'work') +
+      SectionHeading('Pull requests', '13 open') +
+      StatusWords([['bad', '2 in trouble'], ['you', '2 for you'], ['plain', '9 more open']]) +
+      SubList('For you', 2) + '<div class="fr-rows">' + PR.you +
+        PanelRow({ kind: 'you', title: 'Print a recipe', facts: 'orchard-app#42 · Out of draft · read by Ines at 3f2a91c' }) + '</div>' +
+      SubList('In trouble', 2) + '<div class="fr-rows">' + PR.bad +
+        PanelRow({ kind: 'bad', title: 'Share a recipe by link', facts: 'orchard-app#44 · Out of draft · no Read line', trouble: 'Conflicts' }) + '</div>' +
+      SubList('Other open', 9, { closed: true }) +
+      SectionHeading('Issues', '4 open') +
+      StatusWords([['you', '1 for you'], ['plain', '1 blocked'], ['plain', '2 in progress']]) +
+      '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', title: 'Which unit names does a recipe show?', facts: 'orchard-app#65 · A decision · 2 days ago', note: 'Recommendation: the short ones, "g" and "ml".' }) +
+        ISSUE.blocked + ISSUE.progress +
+        PanelRow({ title: 'Units convert between metric and cups', facts: 'orchard-app#58 · In progress · 12 days ago' }) + '</div>' +
+      SectionHeading('Merged today', '1') +
+      '<div class="fr-rows">' + PanelRow({ title: 'Pictures load as you scroll', facts: 'orchard-app#40 · 1 h ago' }) + '</div>' +
+      still('Activity, messages, spending and sessions follow, as they are today.') + '</aside>';
+
+    var prs = SectionHeading('Pull requests', '5 open') +
+      StatusWords([['bad', '1 in trouble'], ['you', '1 for you'], ['plain', '3 more open']]) +
+      '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', title: 'Recipes scale to a number of servings', facts: 'Tomas · orchard-app#41 · Out of draft · read by Ines at 3f2a91c' }) +
+        PanelRow({ kind: 'bad', title: 'Convert units on a recipe', facts: 'Tomas · orchard-app#43 · Draft · no read yet', trouble: 'Checks failed 4 h ago' }) +
+        PanelRow({ title: 'Share a recipe by link', facts: 'Tomas · orchard-app#44 · Draft · no read yet' }) +
+        PanelRow({ title: 'Search by ingredient', facts: 'Ines · orchard-app#45 · Draft · no read yet' }) +
+        PanelRow({ title: 'A list that sorts by date', facts: 'No author named · orchard-app#54 · Out of draft · read by Ines at c1d22f0 · changed since' }) + '</div>';
+    var issuesTop = SectionHeading('Issues', '63 open') +
+      StatusWords([['you', '3 for you'], ['plain', '2 blocked'], ['plain', '4 in progress'], ['plain', '54 not started']]) +
+      SubList('For you', 3) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', title: 'How long is a shared recipe link valid?', facts: 'orchard-app#60 · A decision · 6 days ago', note: 'Holds up orchard-app#61 · Recommendation: 30 days.' }) +
+        PanelRow({ kind: 'you', title: 'Type the key for the mail provider', facts: 'orchard-app#62 · Only you can do · 6 days ago' }) +
+        PanelRow({ kind: 'you', title: 'Which colours for the labels?', facts: 'orchard-app#63 · A decision · 6 days ago' }) + '</div>' +
+      SubList('Blocked', 2) + '<div class="fr-rows">' +
+        PanelRow({ title: 'Share links expire', facts: 'orchard-app#61 · Tomas · 9 days ago', note: 'Blocked by orchard-app#60' }) +
+        PanelRow({ title: 'Mail a shopping list', facts: 'orchard-app#64 · Not started · 8 days ago', note: 'Blocked by orchard-app#62' }) + '</div>' +
+      SubList('In progress', 4) + '<div class="fr-rows">' +
+        PanelRow({ title: 'A print view for a recipe', facts: 'orchard-app#57 · Tomas · 12 days ago' }) +
+        PanelRow({ title: 'Units convert between metric and cups', facts: 'orchard-app#58 · Tomas · 12 days ago' }) +
+        PanelRow({ title: 'Search finds an ingredient', facts: 'orchard-app#59 · Ines · 10 days ago' }) +
+        PanelRow({ title: 'Recipes keep their photo when edited', facts: 'orchard-app#66 · Assigned, agent not named · 3 days ago' }) + '</div>';
+    var project = '<aside class="fr-panel static" aria-label="Orchard">' +
+      head('Orchard', '<span>2 agents</span><span class="fr-dim">· 1 repository</span>') + prs + issuesTop +
+      SubList('Not started', 54, { closed: true }) +
+      SectionHeading('Merged today', '3') + still('Three rows, then spending today by agent, as they are today.') + '</aside>';
+
+    var opened = '<aside class="fr-panel static" aria-label="Orchard, with the issues nobody has started opened">' +
+      head('Orchard', '<span>2 agents</span><span class="fr-dim">· 1 repository</span>') +
+      still('The same panel further down, with "Not started" opened. "For you", "Blocked" and "In progress" stand above it, open, as in the panel beside.') +
+      SectionHeading('Issues', '63 open') +
+      SubList('Not started', 54, { closed: false }) +
+      SubList('First release', 21, { closed: false }) + '<div class="fr-rows">' +
+        PanelRow({ title: 'A recipe has a cooking time', facts: 'orchard-app#12 · 40 days ago' }) +
+        PanelRow({ title: 'Steps can be reordered', facts: 'orchard-app#14 · 38 days ago' }) +
+        PanelRow({ title: 'A shopping list from a recipe', facts: 'orchard-app#19 · 33 days ago' }) +
+        PanelRow({ title: 'Ingredients group under headings', facts: 'orchard-app#21 · 30 days ago' }) + '</div>' +
+      still('(Seventeen more rows, not drawn. The oldest comes first.)') +
+      SubList('Later', 26, { closed: true }) +
+      SubList('No milestone', 7, { closed: true }) + '</aside>';
+
+    var facts = '<aside class="fr-panel static" aria-label="Share links expire">' +
+      '<div>' + Key('‹ Orchard') + '</div>' +
+      '<h3 class="fr-item-title">Share links expire</h3>' +
+      '<div class="fr-mono fr-dim">orchard-app#61 · an issue</div>' +
+      Facts([
+        ['State', 'In progress, and blocked', 'Assigned on GitHub. One open issue blocks it.'],
+        ['Held by', 'Tomas', 'From a comment of 2 days ago: "Agent: Tomas", then "Claimed."'],
+        ['Blocked by', 'orchard-app#60, open', 'How long is a shared recipe link valid? A decision for you.'],
+        ['Holds up', 'Nothing'],
+        ['Milestone', 'First release'],
+        ['Labels', 'links'],
+        ['Opened', '9 days ago']
+      ]) +
+      '<div>' + Key('Open on GitHub') + '</div>' +
+      '<div style="color:var(--ink-2)">It is not for you. What blocks it is: orchard-app#60 waits for your decision.</div>' +
+      SectionHeading('The same, held another way') +
+      Facts([
+        ['Held by', 'Tomas', 'From pull request orchard-app#44, which closes it.'],
+        ['Held by', 'Agent not named', 'Assigned on GitHub. No pull request closes it and no comment claims it.'],
+        ['Held by', 'Nobody', 'Not assigned on GitHub.']
+      ]) + '</aside>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:1608px;box-sizing:border-box">' + agent + project + opened + facts + '</div>';
+  }
+
   function Panel() {
     var week = [['M', 52], ['T', 70], ['W', 44], ['T', 86], ['F', 63], ['S', 20], ['S', 100]];
     return '<aside class="fr-panel" aria-label="Tomas">' +
       '<div class="fr-between"><h2 class="fr-title">Tomas</h2>' + Key('Esc · close') + '</div>' +
       '<div style="display:flex;gap:8px;align-items:center">' + Lamp('work') + '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard · 2 sessions</span></div>' +
       SectionHeading('Pull requests', '3 open') + StatusWords(AGENTS.tomas.words) +
-      '<div class="fr-rows">' +
-        PanelRow({ kind: 'you', title: 'Recipes scale to a number of servings', facts: 'orchard-app#41 · Out of draft · read by Ines at 3f2a91c' }) +
-        PanelRow({ kind: 'bad', title: 'Convert units on a recipe', facts: 'orchard-app#43 · Draft · no read yet', trouble: 'Checks failed 4 h ago' }) +
-        PanelRow({ title: 'Share a recipe by link', facts: 'orchard-app#44 · Draft · no read yet' }) + '</div>' +
+      '<div class="fr-rows">' + PR.you + PR.bad + PR.plain + '</div>' +
+      SectionHeading('Issues', '2 open') +
+      '<div class="fr-rows">' + ISSUE.blocked + ISSUE.progress + '</div>' +
       SectionHeading('Activity', '42 tool calls in the last hour') + '<div>' + DayStrip({ on: AGENTS.tomas.on, now: 35, hours: true }) + '</div>' +
       '<div class="fr-rows">' + [['Bash', 'running 2 min'], ['Edit', '4 min ago'], ['read_console_messages', '6 min ago']].map(function (c) {
         return '<div class="fr-between"><span class="fr-mono">' + c[0] + '</span><span class="fr-mono fr-dim">' + c[1] + '</span></div>'; }).join('') + '</div>' +
@@ -165,7 +285,7 @@
         });
         if (g.fold) { var fy = ay + g.agents.length * pitch; paths.push('M' + tx + ' ' + from + 'V' + (fy + 7) + 'l8 8h4'); nodes += Fold(g.fold, gx[i] + 22, fy); }
       });
-      height = opts.height || (compact ? 520 : 820);
+      height = opts.height || (compact ? 520 : panel ? 960 : 820);
     } else {
       var rows = compact ? [24, 150, 276] : [30, 214, 398], py = rows[1] - (compact ? 6 : 24), gxr = 290, ax = [560, 824];
       nodes += Node(at(AGENTS.mara, 14, py, more));
@@ -197,6 +317,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();
