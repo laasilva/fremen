@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { Activity, Need, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
 import { DemoStrip, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
-import { ActivitySection, doing, quietSince, Messages } from './Activity.tsx'
-import { ago } from './ago.ts'
+import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } from './Activity.tsx'
+import { ago, clock } from './ago.ts'
 import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
@@ -178,7 +178,7 @@ describe('the side panel', () => {
     expect(inPanelOrder(mixed, needs).map((p) => p.number)).toEqual([9, 8, 7])
     const agent = { ...grace, holds: { ...grace.holds, pulls: mixed } }
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} spending={null} node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
+      <Panel activity={undefined} spending={null} node={agent} needs={needs} item={need(8).item} now={later(0)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect([...html.matchAll(/href="(u\d)"/g)].map((m) => m[1])).toEqual(['u9', 'u8', 'u7'])
     expect(html).toContain('aria-current="true"')
@@ -204,7 +204,7 @@ describe('the side panel', () => {
     const session = { id: '1', status: 'busy' as const, since: at, startedAt: at, desktopId: null, folder: path }
     const strangers = node('Unnamed session', { type: 'session', holds: { ...grace.holds, pulls: [], sessions: [session] } })
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} spending={null} node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
+      <Panel activity={undefined} spending={null} node={strangers} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect(html).toContain(`title="${path}"`)
     expect(html).toContain(`Unnamed session · ${shown}<`)
@@ -268,6 +268,7 @@ describe('activity', () => {
       { with: 'Grace', out: true, at, firstLine: 'Hello Grace', failed: true, count: 2 },
     ],
     others: 1,
+    lastWrote: null,
   })
   const ended = activity([{ name: 'Read', at, end: at }])
   const running = activity([{ name: 'Bash', at, end: null }])
@@ -323,8 +324,77 @@ describe('activity', () => {
 
   it('shows a conversation as text, whatever is in it', () => {
     const said = [{ from: 'Ada', at, text: '<b>One</b>\nTwo', failed: false }]
-    const html = renderToStaticMarkup(<Messages said={said} now={later(60)} />)
+    const html = renderToStaticMarkup(<Messages own="Ada" said={said} now={later(60)} />)
     expect(html).toContain('&lt;b&gt;One&lt;/b&gt;\nTwo')
+  })
+
+  // Local times, so they hold in every time zone.
+  const on = (day: number, hour: number, minute: number, year = 2030) => new Date(year, 0, day, hour, minute)
+  const noon = on(2, 12, 0).getTime()
+
+  it('tells a time by the clock, with the date when it is not today', () => {
+    expect(clock(on(2, 9, 5).toISOString(), noon)).toBe('09:05')
+    expect(clock(on(1, 23, 59).toISOString(), noon)).toBe('1 Jan, 23:59')
+    expect(clock(on(1, 8, 0, 2029).toISOString(), noon)).toBe('1 Jan 2029, 08:00')
+  })
+
+  it('gives each message its time, and puts the other agent\'s apart from its own', () => {
+    const said = [
+      { from: 'Grace', at: on(1, 14, 58).toISOString(), text: 'One', failed: false },
+      { from: 'Ada', at: on(2, 9, 5).toISOString(), text: 'Two', failed: false },
+    ]
+    const html = renderToStaticMarkup(<Messages own="Ada" said={said} now={noon} />)
+    expect(html).toMatch(/<li class="other"><strong>Grace<\/strong> <time[^>]*>1 Jan, 14:58<\/time>/)
+    expect(html).toMatch(/<li class="own"><strong>Ada<\/strong> <time[^>]*>09:05<\/time>/)
+  })
+
+  it('says who an idle agent last wrote to, and that nothing came back, only when nothing did', () => {
+    const write = (back: boolean, time = on(2, 11, 10)) => ({ ...ended, lastWrote: { to: 'Grace', at: time.toISOString(), back } })
+    expect(wrote('idle', write(false), noon)).toBe('Last wrote to Grace at 11:10. Nothing back since.')
+    expect(wrote('idle', write(true), noon)).toBe('Last wrote to Grace at 11:10.')
+    expect(wrote('idle', write(false, on(1, 16, 10)), noon)).toBe('Last wrote to Grace on 1 Jan at 16:10. Nothing back since.')
+    expect(wrote('busy', write(false), noon)).toBeNull()
+    expect(wrote('idle', ended, noon)).toBeNull()
+    const line = (status: 'idle' | 'busy') =>
+      renderToStaticMarkup(<NodeText node={node('Ada', { status })} needs={0} activity={write(false)} now={noon} />)
+    expect(line('idle')).toContain('Last wrote to Grace at 11:10. Nothing back since.')
+    expect(line('idle')).not.toContain('Last tool')
+    expect(line('busy')).toContain('Last tool')
+    expect(line('idle')).not.toMatch(/unread|answered/i)
+  })
+
+  it('says the day in words, with its breaks', () => {
+    const part = (hour: number, minute: number) => hour * 12 + minute / 5
+    expect(dayWords([], noon)).toBe('Nothing recorded today')
+    expect(dayWords([part(9, 10)], noon)).toBe('Active today from 09:10 to 09:15')
+    // Ten minutes with nothing is no break. Fifteen are.
+    expect(dayWords([part(9, 0), part(9, 15)], noon)).toBe('Active today from 09:00 to 09:20')
+    expect(dayWords([part(9, 0), part(9, 20)], noon)).toBe('Active today from 09:00 to 09:25, with 1 break of 15 minutes or more')
+    expect(dayWords([part(9, 0), part(10, 0), part(11, 55)], noon)).toBe('Active today from 09:00 until now, with 2 breaks of 15 minutes or more')
+  })
+
+  it('marks now on the strip, and draws the hours to come apart from the idle ones', () => {
+    const html = renderToStaticMarkup(<Strip parts={[108, 109, 120]} now={noon} />)
+    expect(html).toContain('aria-label="Active today from 09:00 to 10:05, with 1 break of 15 minutes or more"')
+    expect(html).toMatch(/class="past" x="0" [^>]*width="144"/)
+    expect(html).toMatch(/class="now" x="144"/)
+    expect(html).toMatch(/class="to-come" x="144" [^>]*width="144"/)
+    expect([...html.matchAll(/class="active" x="(\d+)" [^>]*width="(\d+)"/g)].map((m) => [m[1], m[2]])).toEqual([['108', '2'], ['120', '1']])
+  })
+
+  it('stands in the panel after the pull requests, and before spending and sessions', () => {
+    const agent = node('Ada', { summary: { state: 'pending' } as Summary })
+    agent.holds.pulls = [{ ...pull }]
+    agent.holds.merged = [{ repository: 'example-org/api', number: 9, title: 'M', url: 'u', agent: 'Ada', mergedAt: at }] as never
+    agent.holds.sessions = [1, 2].map((n) => ({ id: `${n}`, folder: null, status: 'idle', since: null })) as never
+    const spending: Spendings = { agents: { Ada: { week: Array.from({ length: 7 }, () => ({ input: 1, output: 1, cost: 1 })), context: 5 } }, pricesFrom: '2030-01-01', unpriced: [] }
+    const html = renderToStaticMarkup(
+      <Panel node={agent} activity={ended} spending={spending} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
+    )
+    expect([...html.matchAll(/<h3>([^<]+)/g)].map((m) => m[1])).toEqual([
+      'Open pull requests', 'Merged today', 'Activity', 'Messages with other agents', 'Spending', 'Sessions',
+    ])
+    expect(html).toContain('Idle for 1 min')
   })
 })
 

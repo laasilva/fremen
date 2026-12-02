@@ -85,9 +85,12 @@ things out of them: the names of the tools called, their times, and the messages
 other. It never shows or sends what you typed, what a tool was given or returned, or the model's own
 text.
 
-- A node names the tool running, or the last one, and has a strip of the day.
+- A node names the tool running, or the last one, and has a strip of the day: now is the tall mark, and
+  the hours to come are dotted.
+- An idle agent's node says who it last wrote to, and "Nothing back since." when no later message from
+  that agent is recorded.
 - The panel shows the last calls and the last message with each other agent. A message opens to the
-  conversation between the two.
+  conversation between the two. Escape and the browser's back button both leave it, then the panel.
 - "Could not be delivered" is recorded. Whether a message was read or answered isn't, so the page
   doesn't say.
 - `local/transcripts.json` holds how far each transcript was read, so a restart doesn't read it all

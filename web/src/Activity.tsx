@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
-import { ago, duration } from './ago.ts'
+import { ago, clock, dateOf, duration, timeOf } from './ago.ts'
 
 const QUIET_AFTER = 10 * 60_000
 
@@ -37,15 +37,65 @@ export function doing(
   return last ? ['Last tool: ', ownName(last.name), `, ${ago(last.at, now)}`] : null
 }
 
-/** Today from midnight to midnight, in the five-minute parts something happened in. */
-export const Strip = ({ parts }: { parts: number[] }) => (
-  <svg className="strip" viewBox="0 0 288 6" preserveAspectRatio="none" role="img">
-    <title>{`Active in ${parts.length} five-minute parts of today`}</title>
-    {parts.map((p) => (
-      <rect key={p} x={p} width={1} height={6} />
-    ))}
-  </svg>
-)
+/** Who an idle agent last wrote to. It claims a message sent and none recorded after it, and no more. */
+export function wrote(status: Status | null, activity: Activity | undefined, now: number): string | null {
+  const last = activity?.lastWrote
+  if (status !== 'idle' || !last) return null
+  const date = dateOf(last.at, now)
+  const when = `${date ? `on ${date} ` : ''}at ${timeOf(last.at)}`
+  return `Last wrote to ${last.to} ${when}.${last.back ? '' : ' Nothing back since.'}`
+}
+
+const PART = 5 * 60_000
+const PARTS = 288
+/** Three parts with nothing in them are fifteen minutes. */
+const BREAK = 3
+const midnight = (now: number) => new Date(now).setHours(0, 0, 0, 0)
+const partOf = (now: number) => Math.min(PARTS - 1, Math.floor((now - midnight(now)) / PART))
+
+/** The strip of the day, for someone who can't read it by sight. */
+export function dayWords(parts: number[], now: number): string {
+  const first = parts[0]
+  const last = parts.at(-1)
+  if (first === undefined || last === undefined) return 'Nothing recorded today'
+  const time = (part: number) => timeOf(new Date(midnight(now) + part * PART).toISOString())
+  const breaks = parts.filter((p, i) => i > 0 && p - parts[i - 1]! > BREAK).length
+  return [
+    `Active today from ${time(first)} ${last >= partOf(now) - 1 ? 'until now' : `to ${time(last + 1)}`}`,
+    breaks > 0 && `, with ${breaks} ${breaks === 1 ? 'break' : 'breaks'} of 15 minutes or more`,
+  ]
+    .filter(Boolean)
+    .join('')
+}
+
+/** Parts that follow each other, as one stretch. */
+const stretches = (parts: number[]) =>
+  parts.reduce<{ from: number; length: number }[]>((all, p) => {
+    const last = all.at(-1)
+    if (last && last.from + last.length === p) last.length++
+    else all.push({ from: p, length: 1 })
+    return all
+  }, [])
+
+/**
+ * Today from midnight to midnight, in five-minute parts: those something happened in, now, and the
+ * hours to come. `said` is true where the words stand beside it.
+ */
+export function Strip({ parts, now, said = false }: { parts: number[]; now: number; said?: boolean }) {
+  const here = partOf(now)
+  const bar = { y: 2, height: 6 }
+  const name = said ? { 'aria-hidden': true } : { role: 'img', 'aria-label': dayWords(parts, now) }
+  return (
+    <svg className="strip" viewBox={`0 0 ${PARTS} 10`} preserveAspectRatio="none" {...name}>
+      <rect className="past" x={0} {...bar} width={here} />
+      <rect className="to-come" x={here} {...bar} width={PARTS - here} />
+      {stretches(parts).map((s) => (
+        <rect key={s.from} className="active" x={s.from} {...bar} width={s.length} />
+      ))}
+      <rect className="now" x={here} y={0} height={10} width={2} />
+    </svg>
+  )
+}
 
 type Props = { activity: Activity; now: number; talk: (other: string) => void }
 
@@ -55,7 +105,8 @@ export function ActivitySection({ activity, now, talk }: Props) {
     <>
       <section>
         <h3>Activity</h3>
-        <Strip parts={strip} />
+        <Strip parts={strip} now={now} said />
+        <p>{dayWords(strip, now)}</p>
         <p>
           {lastHour} {lastHour === 1 ? 'tool call' : 'tool calls'} in the last hour
         </p>
@@ -95,13 +146,14 @@ export function ActivitySection({ activity, now, talk }: Props) {
   )
 }
 
-export function Messages({ said, now }: { said: Said[]; now: number }) {
+/** The other agent's on the left, and the panel's own agent's on the right. */
+export function Messages({ own, said, now }: { own: string; said: Said[]; now: number }) {
   return (
     <>
       <ul className="talk">
         {said.map((m) => (
-          <li key={m.at + m.from}>
-            <strong>{m.from}</strong> {ago(m.at, now)}
+          <li key={m.at + m.from} className={m.from === own ? 'own' : 'other'}>
+            <strong>{m.from}</strong> <time dateTime={m.at}>{clock(m.at, now)}</time>
             {m.failed && <span className="trouble"> · Could not be delivered</span>}
             <div className="said">{m.text}</div>
           </li>
@@ -136,5 +188,5 @@ export function Conversation({ a, b, count, now }: { a: string; b: string; count
     }
   }, [a, b, count])
   if (failed) return <p className="trouble">The conversation could not be read.</p>
-  return said ? <Messages said={said} now={now} /> : <p>Reading…</p>
+  return said ? <Messages own={a} said={said} now={now} /> : <p>Reading…</p>
 }

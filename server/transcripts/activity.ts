@@ -55,15 +55,40 @@ function recorded(
   })
 }
 
-/** Both ends can record one message. The sender's record is kept: it says when sending failed. */
+/**
+ * Both ends can record one message. The sender's record is kept: it says when sending failed, and when
+ * it was written. The receiver's can be a minute later.
+ */
+function once(all: Recorded[]): Recorded[] {
+  const sent = new Set(all.filter((r) => r.m.call !== null).flatMap((r) => r.m.messageId ?? []))
+  return all.filter((r) => r.m.call !== null || !r.m.messageId || !sent.has(r.m.messageId))
+}
+
 function between(all: Recorded[], a: string, b: string): (Recorded & { from: string })[] {
-  const mine = all
-    .filter((r) => (r.owner === a && r.other === b) || (r.owner === b && r.other === a))
+  return once(all.filter((r) => (r.owner === a && r.other === b) || (r.owner === b && r.other === a)))
     .map((r) => ({ ...r, from: r.m.call === null ? r.other! : r.owner }))
-  const sent = new Set(mine.filter((r) => r.m.call !== null).flatMap((r) => r.m.messageId ?? []))
-  return mine
-    .filter((r) => r.m.call !== null || !r.m.messageId || !sent.has(r.m.messageId))
     .toSorted((x, y) => x.m.at.localeCompare(y.m.at))
+}
+
+/**
+ * Who an agent last wrote to. For what came back either end's record counts, so one sent before and
+ * received after does too: the line then claims less.
+ */
+function lastWrote(all: Recorded[], name: string): Activity['lastWrote'] {
+  const sent = once(all)
+    .filter((r) => r.m.ok && (r.m.call !== null ? r.owner === name : r.other === name))
+    .map((r) => ({ to: r.m.call !== null ? r.other : r.owner, at: r.m.at }))
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+    .at(-1)
+  if (!sent?.to) return null
+  const { to, at } = sent
+  const back = all.some(
+    (r) =>
+      r.m.ok &&
+      r.m.at > at &&
+      (r.m.call !== null ? r.owner === to && r.other === name : r.owner === name && r.other === to),
+  )
+  return { to, at, back }
 }
 
 /** What the page may see of each agent of the roster. */
@@ -114,6 +139,7 @@ export async function activities(
         ...new Set(mine.filter((d) => d.day === dayOf(now)).flatMap((d) => d.strip)),
       ].toSorted((a, b) => a - b),
       exchanges: exchanges.toSorted((a, b) => b.at.localeCompare(a.at)),
+      lastWrote: lastWrote(all, name),
       others: all.filter((r) => r.owner === name && r.other === null).length,
     } satisfies Activity
   }

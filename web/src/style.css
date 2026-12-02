@@ -108,7 +108,8 @@ header details ul {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.node .words {
+.node .words,
+.node .wrote {
   white-space: normal;
 }
 .node .react-flow__handle {
@@ -235,10 +236,33 @@ header .needs h2 {
 .strip {
   display: block;
   margin-top: 4px;
+  flex: none;
   width: 100%;
-  height: 6px;
+  height: 10px;
   fill: currentColor;
-  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.strip .past {
+  fill-opacity: 0.15;
+}
+/* Open, not filled, so that the hours to come don't look idle. */
+.strip .to-come {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.35;
+  stroke-dasharray: 2 3;
+  vector-effect: non-scaling-stroke;
+}
+.talk {
+  list-style: none;
+}
+.panel .talk {
+  padding: 0;
+}
+.talk .other {
+  margin-right: 3rem;
+}
+.talk .own {
+  margin-left: 3rem;
 }
 .said {
   white-space: pre-wrap;

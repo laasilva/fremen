@@ -181,6 +181,71 @@ it('keeps the strip of today when an older line comes after it', async () => {
   expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
 })
 
+describe('who an agent last wrote to', () => {
+  // Each case is read from the start, not from where the one before it ended.
+  const afresh = () => rmSync(record, { force: true })
+  const lastOf = async (lines: string) => {
+    afresh()
+    writeFileSync(path('a'), lines)
+    return (await see([session('a', 'Ada', { status: 'idle' })])).shown.Ada!.lastWrote
+  }
+  const toGrace = sendsTo('m1', 'Grace', 5, 'One') + sent('m1', 5, uuid(1))
+
+  it('says when nothing came back since, and when something did', async () => {
+    expect(await lastOf(toGrace)).toEqual({ to: 'Grace', at: at(5), back: false })
+    expect(await lastOf(got('Grace', 4, uuid(2), 'Before') + toGrace)).toMatchObject({ back: false })
+    expect(await lastOf(toGrace + got('Alan', 6, uuid(2), 'Another'))).toMatchObject({ back: false })
+    expect(await lastOf(toGrace + got('Grace', 6, uuid(2), 'After'))).toEqual({ to: 'Grace', at: at(5), back: true })
+  })
+
+  it('takes what came back from the other agent\'s own record too', async () => {
+    writeFileSync(path('a'), toGrace)
+    writeFileSync(path('g'), sendsTo('n1', 'Ada', 7, 'Back') + sent('n1', 7, uuid(3)))
+    const { shown } = await see([session('a', 'Ada', { status: 'idle' }), session('g', 'Grace')])
+    expect(shown.Ada!.lastWrote).toEqual({ to: 'Grace', at: at(5), back: true })
+    expect(shown.Grace!.lastWrote).toEqual({ to: 'Ada', at: at(7), back: false })
+  })
+
+  describe('when the receiver records a message later than the sender', () => {
+    const both = async (ada: string, grace: string) => {
+      afresh()
+      writeFileSync(path('a'), ada)
+      writeFileSync(path('g'), grace)
+      return (await see([session('a', 'Ada', { status: 'idle' }), session('g', 'Grace')])).shown.Ada!.lastWrote
+    }
+    const late = got('Ada', 15, uuid(1), 'One')
+
+    it('takes the sender\'s time', async () => {
+      const toAlan = sendsTo('m2', 'Alan', 10, 'Two') + sent('m2', 10, uuid(2))
+      expect(await both(toGrace + toAlan, late)).toEqual({ to: 'Alan', at: at(10), back: false })
+      const toStranger = sendsTo('m2', 'Stranger', 10, 'Two') + sent('m2', 10, uuid(2))
+      expect(await both(toGrace + toStranger, late)).toBeNull()
+      const back = sendsTo('n1', 'Ada', 8, 'Back') + sent('n1', 8, uuid(3))
+      expect(await both(toGrace, back + late)).toEqual({ to: 'Grace', at: at(5), back: true })
+    })
+
+    it('counts one that arrived after, though it was sent before', async () => {
+      const before = sendsTo('n1', 'Ada', 3, 'Before') + sent('n1', 3, uuid(3))
+      expect(await both(toGrace, before)).toMatchObject({ back: false })
+      expect(await both(toGrace + got('Grace', 9, uuid(3), 'Before'), before)).toMatchObject({ back: true })
+    })
+  })
+
+  it('claims nothing when the last one went to a session the roster does not know', async () => {
+    expect(await lastOf(toGrace + sendsTo('m2', 'Stranger', 6, 'Two') + sent('m2', 6, uuid(4)))).toBeNull()
+    expect(await lastOf(call('t1', 'Read', 1))).toBeNull()
+  })
+
+  it('does not count one that could not be delivered, sent or received', async () => {
+    expect(await lastOf(toGrace + sendsTo('m2', 'Alan', 6, 'Two') + sent('m2', 6, uuid(4), false))).toMatchObject({ to: 'Grace' })
+    afresh()
+    writeFileSync(path('a'), toGrace)
+    writeFileSync(path('g'), sendsTo('n1', 'Ada', 7, 'Back') + sent('n1', 7, uuid(3), false))
+    const { shown } = await see([session('a', 'Ada'), session('g', 'Grace')])
+    expect(shown.Ada!.lastWrote).toMatchObject({ back: false })
+  })
+})
+
 describe('what a line can get wrong', () => {
   const arrives = (minute: number, origin: object) =>
     line({
