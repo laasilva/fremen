@@ -30,9 +30,9 @@ export const issuesQuery = (repositories: string[]) =>
     nodes {
       number title url createdAt body
       milestone { title number dueOn }
-      labels(first: 10) { nodes { name } }
+      labels(first: 20) { nodes { name } }
       assignees(first: 5) { nodes { login } }
-      blockedBy(first: 10) { nodes { number title state repository { nameWithOwner } } }
+      blockedBy(first: 20) { nodes { number title state repository { nameWithOwner } } }
       comments(last: 50) { nodes { body createdAt } }
     }
   }`,
