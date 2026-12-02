@@ -190,7 +190,7 @@ It is the owner's turn only when the sources say so in as many words:
 3. The panel says where she is: "1 of 11 things that need you".
 4. The back link at the top, "‹ Tomas" or "‹ Orchard", leaves the walk and shows the whole panel of that agent or project.
 
-The order is decisions that hold up work, then the other decisions and the things only she can do, then pull requests, each oldest first.
+The order is the one issue #4 set: decisions that hold up work, then the pull requests that are hers, then the things only she can do, then the other decisions, folded to a line each. Within each, the oldest comes first. A merge is one click and releases the work stacked behind it, so it stands ahead of a decision that holds nothing up.
 
 **"Only what needs you"** leaves the planner, the groups, and the agents with something for her. A group with nothing for her keeps its node and shows no agents.
 
