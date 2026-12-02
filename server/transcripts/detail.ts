@@ -2,7 +2,7 @@ import { basename, relative } from 'node:path'
 import type { AgentDetail, Known, Reason, Status, Turn } from '../events.ts'
 import { isInside, type OpenSession } from '../sessions/read.ts'
 import { between, cameBack, firstLineOf, recorded, type TextOf } from './activity.ts'
-import type { Digest, LineAt, TurnAt } from './digest.ts'
+import { unanswered, type Digest, type LineAt, type TurnAt } from './digest.ts'
 import { oneLine } from './line.ts'
 
 export type DetailSources = {
@@ -128,6 +128,7 @@ export async function agentDetail(name: string, from: DetailSources): Promise<Ag
       })),
     ),
   })
+  const turns = (digest?.turns ?? []).filter((t) => !idle || !unanswered(t)).toReversed().slice(0, 2)
   return {
     sessions: own.map((s) => {
       const place = digests.get(s.id)?.place
@@ -143,7 +144,7 @@ export async function agentDetail(name: string, from: DetailSources): Promise<Ag
       }
     }),
     reply: digest?.reply ? await wordsOf(first!.id, digest.reply, null).catch(() => null) : null,
-    turns: digest ? await Promise.all((digest.turns ?? []).toReversed().map(turn)) : [],
+    turns: await Promise.all(turns.map(turn)),
     known: await knownOf(name, from),
   }
 }
