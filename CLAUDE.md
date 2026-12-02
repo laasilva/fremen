@@ -1,0 +1,100 @@
+# Fremen
+
+A local hub that shows the Claude Code agent sessions running on one computer: who is open, busy or
+idle, what each is working on, the pull requests they opened, and what is waiting for the owner. One
+small local server and one page in the browser. Named Fremen by the owner on 2026-12-02.
+
+**This repository is public.** Read "What never goes in this repository" before writing anything.
+
+## Decided (the owner, 2026-12-02)
+
+- **It lives here,** in a repository of its own, and is called Fremen.
+- **This PC first** (Linux under WSL, with the browser on Windows). It must stay possible to run it
+  on macOS and on plain Linux later, so nothing is written that only works under WSL.
+- **Read-only at first.** It shows when something needs the owner, with links to the pull requests
+  and issues; it sends no message and changes nothing.
+- **It never shows the text of a prompt.** The planning session and the coder add: nor what a tool
+  returned. Tool names and times are shown.
+- **A message between agents shows its first line,** and can be opened to read the conversation
+  between the agents in full. That is the one place message text is shown.
+- **It shows token use and spending,** per agent and per project.
+- **It is started by hand** at first. Starting with the computer comes later, and is the owner's to
+  set up.
+
+Not decided: hooks. A session stopped on a permission prompt can't be seen without them, and adding
+them changes a settings file that applies to every session on the machine. The first version is
+built without hooks and says nothing it can't know.
+
+## What never goes in this repository
+
+- **Nothing read from a real machine.** No session file, no transcript, no line copied from one, no
+  export, no screenshot of real work. Test fixtures and design drawings use invented agents,
+  invented repositories and invented pull requests.
+- **Nothing from a private repository:** no title, number, name or count.
+- No secret, token, key, email address or path from anyone's machine. The hub's own configuration
+  file (`fremen.config.json`) is ignored by git and stays local.
+- Issues, comments and pull requests here are public too: write "the owner", and name agents only
+  by the names in "Who builds it".
+
+## How it must behave
+
+- **It listens on 127.0.0.1 only,** never on every interface, and refuses a request whose `Host` or
+  `Origin` isn't its own: any web page a person opens can try to reach a local server.
+- **It only reads.** It never writes under `~/.claude`, never opens the `.key` files there, and
+  never changes a setting.
+- **It shows only the workspace folders listed in its configuration.** A machine can hold other
+  people's or another organisation's sessions; those don't appear.
+- **It says what is recorded, not what it probably means.** "Out of draft, a reader has commented"
+  when that is what GitHub shows; never "ready" on a guess. Every figure from a source carries how
+  fresh that source is.
+- It makes no network request except to GitHub through the `gh` sign-in already on the machine.
+
+## Where its facts come from
+
+Checked on 2026-12-02 on Linux under WSL. Only the first is a documented interface; the two after
+it are Claude Code's own files and can change with an update, so each is read in one module that
+can be replaced.
+
+| Fact | Source |
+| --- | --- |
+| Which sessions are open, their name, folder and whether busy or idle | `claude agents --json`, documented for scripts |
+| When a status last changed, and the desktop app's own id for a session | `~/.claude/sessions/<pid>.json`. A process id can be reused: compare the recorded start time with the process's. Names aren't unique: key on the session id |
+| What a session did: tool calls with times, messages between sessions, token use | `~/.claude/projects/<project>/<session id>.jsonl`, one JSON object per line. Files run to a hundred megabytes: read only the new bytes, keep an unfinished last line for the next read. Count each message id once for tokens |
+| Pull requests and issues: draft, checks and their date, conflicts, comments, labels | GitHub, through `gh`, in as few queries as possible |
+| Who is who: an agent's role and project, open or closed | A roster in the hub's local configuration, because a closed session's role is in no data |
+
+What can't be known today, so the page doesn't claim it: who wrote a pull request beyond a line in
+its description, whether a comment is an approval, whether a message was read, and whether a
+session is stopped on a permission prompt.
+
+## The stack
+
+Node 22 and TypeScript for the server, with server-sent events to the page. React with Vite for the
+page. No database at first: memory, and a small local file of how far each transcript has been read.
+`server/` holds the server, `web/` the page, `design/` the drawings.
+
+## Who builds it
+
+| Who | Role |
+| --- | --- |
+| The owner | Decides, approves and merges every pull request. |
+| Paul | Plans: writes the issues and their order, keeps this guide current. Writes no product code. |
+| Gurney | Coder. |
+| Alia | Designer. Reads every screen against her drawings. |
+| Hayt | Reads Gurney's code. (Proposed by Paul; the owner hasn't said.) |
+
+## How the work flows
+
+- **Work comes from an issue here.** The milestone `v0.1: this PC, read-only` is the first version,
+  in issue order.
+- **Claim an issue before starting:** assign it and comment that you've started, naming yourself.
+- **Branches are `ixw-NNNN_short_title`,** from the issue's number in four digits. Never `wave-`.
+  Work in a worktree under `.worktrees/<agent>/`.
+- **A pull request is a draft until it has been read.** Hayt reads code, Alia reads a screen; each
+  comments on the pull request, and it leaves draft only on the reader's word there. The owner
+  merges; nobody merges their own or pushes to `main`.
+- **Every pull request description starts with a line `Agent: <name>`,** and a reader's comment
+  starts with `Read: can leave draft.` or `Read: changes asked.` The hub reads both, here and in
+  the repositories it watches.
+- One issue, one pull request, with `Closes #N`. A fix comes with a test that fails without it.
+- Say what you ran and what you only read.

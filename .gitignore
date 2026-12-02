@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+*.local
+# Never commit anything read from a real machine: session files, transcripts, exports.
+local/
+fremen.config.json
+*.jsonl
+.worktrees/
