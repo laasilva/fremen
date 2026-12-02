@@ -49,7 +49,7 @@ Left to right, not top to bottom, because every node is a line of words. Rows st
 | Root | The planner | Name, state, and everyone's spending today |
 | Project | One per project in the roster | Agents and pull requests as counts, spending today |
 | Agent | One per agent in the roster, open or closed | Name, role, state and since when, one line on what it is doing, a strip of its day, spending today |
-| Held | What the agent holds | A pull request (title, then number and where it stands), or its helpers as one folded line |
+| Held | What the agent holds | A pull request (title, then number and where it stands), or its helpers as one folded line with counts only |
 
 A decision asked of the owner belongs to a project, not to an agent, so it hangs from the project, above its agents.
 
@@ -112,6 +112,8 @@ Clicking a node opens a panel at the right. The canvas stays behind it and still
 **An agent.** State and since when; "Open session" with "Copy its name" beside it; activity; messages with other agents; spending; the session's facts.
 
 **Activity** is tool names and times only: the last few calls, how long a running one has run, and a count for the last hour. Never what a tool was given or what it returned.
+
+**Helpers** are a count: how many are running and how many finished today. A helper's task is words the agent passed to a tool, so it is not shown.
 
 **A pull request.** The facts above as a list, each with where it comes from, and "Open on GitHub".
 
