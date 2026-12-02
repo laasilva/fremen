@@ -28,6 +28,10 @@ describe('who claimed an issue', () => {
     [[says(1, 'Agent: Ada\r\n\r\nI take this.\r\nClaimed.\r\nMore.')], 'Ada'],
     [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Ada\nReleased.'), says(3, 'Agent: Grace\nClaimed.')], 'Grace'],
     [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Ada\nReleased.')], null],
+    // Only who has it can give it back.
+    [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Grace\nReleased.')], 'Ada'],
+    [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Grace\nClaimed.'), says(3, 'Agent: Ada\nReleased.')], 'Grace'],
+    [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Grace\nClaimed.'), says(3, 'Agent: Grace\nReleased.')], null],
     // GitHub's order is not relied on.
     [[says(3, 'Agent: Grace\nClaimed.'), says(1, 'Agent: Ada\nClaimed.')], 'Grace'],
     [[says(1, 'Agent: Ada\nClaimed.'), says(2, 'Agent: Grace\nWhen is this done?')], 'Ada'],

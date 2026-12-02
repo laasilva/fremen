@@ -39,17 +39,19 @@ export const issuesQuery = (repositories: string[]) =>
   )
 
 /**
- * The newest word on who has an issue: a comment that starts `Agent: <name>` and has, on a line of its
- * own, `Claimed.` or `Released.`. Any other comment isn't one.
+ * Who claimed an issue and still has it. A comment that starts `Agent: <name>` and has `Claimed.` on a
+ * line of its own takes it, from whoever had it. `Released.` in the same form gives it back to nobody,
+ * and only from the agent who has it. Any other comment isn't one.
  */
 export function claimOf(comments: { body: string; createdAt: string }[]): Claim | null {
-  const words = comments.flatMap(({ body, createdAt }) => {
+  let claim: Claim | null = null
+  for (const { body, createdAt } of comments.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     const agent = agentOf(body)
     const word = lines(body).findLast((l) => l === 'Claimed.' || l === 'Released.')
-    return agent && word ? { agent, claimed: word === 'Claimed.', claimedAt: createdAt } : []
-  })
-  const newest = words.toSorted((a, b) => a.claimedAt.localeCompare(b.claimedAt)).at(-1)
-  return newest?.claimed ? { agent: newest.agent, claimedAt: newest.claimedAt } : null
+    if (agent && word === 'Claimed.') claim = { agent, claimedAt: createdAt }
+    if (word === 'Released.' && claim?.agent === agent) claim = null
+  }
+  return claim
 }
 
 type Nodes<T> = { nodes: T[] }
