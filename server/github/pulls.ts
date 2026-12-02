@@ -1,6 +1,12 @@
 import type { MergedPull, OpenPull, ReadLine } from '../events.ts'
+import { startOfDay } from './query.ts'
 
-export type Pulls = { open: OpenPull[]; merged: MergedPull[]; openCount: number }
+export type Pulls = {
+  open: OpenPull[]
+  merged: MergedPull[]
+  /** What the reading leaves out, in one sentence, or null when it is whole. */
+  problem: string | null
+}
 
 const lines = (text: string) =>
   text
@@ -50,66 +56,68 @@ function checksOf(rollup: Rollup): OpenPull['checks'] {
   return { state, ranAt: times.toSorted().at(-1) ?? null }
 }
 
-type Raw = {
+type RawPull = { number: number; title: string; url: string; body: string }
+type RawRepository = {
+  nameWithOwner: string
   open: {
-    issueCount: number
-    nodes: {
-      number: number
-      title: string
-      url: string
+    totalCount: number
+    nodes: (RawPull & {
       isDraft: boolean
       createdAt: string
-      body: string
       mergeable: string
-      repository: { nameWithOwner: string }
       comments: { nodes: { body: string; createdAt: string }[] }
       commits: { nodes: { commit: { statusCheckRollup: Rollup } }[] }
-    }[]
+    })[]
   }
-  merged: {
-    nodes: {
-      number: number
-      title: string
-      url: string
-      mergedAt: string
-      body: string
-      repository: { nameWithOwner: string }
-    }[]
-  }
+  merged: { nodes: (RawPull & { mergedAt: string })[] }
 }
 
-export function parsePulls(json: string): Pulls {
-  let data: Raw
+const shared = (repository: string, p: RawPull) => ({
+  repository,
+  number: p.number,
+  title: p.title,
+  url: p.url,
+  agent: agentOf(p.body),
+})
+
+/** `repositories` is the list the question was built from: GitHub answers in that order. */
+export function parsePulls(json: string, repositories: string[], now = new Date()): Pulls {
+  let data: Record<string, RawRepository | null>
   try {
     data = JSON.parse(json).data
-    if (!data.open || !data.merged) throw new Error()
+    if (typeof data !== 'object' || data === null) throw new Error()
   } catch {
     throw new Error("GitHub's answer wasn't the expected list of pull requests.")
   }
+
+  const read = repositories.flatMap((_, i) => data[`r${i}`] ?? [])
+  const unseen = repositories.filter((_, i) => !data[`r${i}`])
+  const cut = read.filter((r) => r.open.totalCount > r.open.nodes.length)
+  const problems = [
+    unseen.length > 0 && `GitHub didn't show ${unseen.join(', ')}.`,
+    cut.length > 0 &&
+      `Only the oldest ${cut[0]!.open.nodes.length} open pull requests show for ${cut.map((r) => r.nameWithOwner).join(', ')}.`,
+  ].filter((p) => p !== false)
+
   return {
-    openCount: data.open.issueCount,
-    open: data.open.nodes.map((p) => {
-      const agent = agentOf(p.body)
-      return {
-        repository: p.repository.nameWithOwner,
-        number: p.number,
-        title: p.title,
-        url: p.url,
-        agent,
-        draft: p.isDraft,
-        openedAt: p.createdAt,
-        read: latestRead(agent, p.comments.nodes),
-        checks: checksOf(p.commits.nodes[0]?.commit.statusCheckRollup ?? null),
-        conflicts: p.mergeable === 'CONFLICTING',
-      }
-    }),
-    merged: data.merged.nodes.map((p) => ({
-      repository: p.repository.nameWithOwner,
-      number: p.number,
-      title: p.title,
-      url: p.url,
-      agent: agentOf(p.body),
-      mergedAt: p.mergedAt,
-    })),
+    problem: problems.length > 0 ? problems.join(' ') : null,
+    open: read
+      .flatMap((r) =>
+        r.open.nodes.map((p) => ({
+          ...shared(r.nameWithOwner, p),
+          draft: p.isDraft,
+          openedAt: p.createdAt,
+          read: latestRead(agentOf(p.body), p.comments.nodes),
+          checks: checksOf(p.commits.nodes[0]?.commit.statusCheckRollup ?? null),
+          conflicts: p.mergeable === 'CONFLICTING',
+        })),
+      )
+      .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
+    merged: read
+      .flatMap((r) =>
+        r.merged.nodes.map((p) => ({ ...shared(r.nameWithOwner, p), mergedAt: p.mergedAt })),
+      )
+      .filter((p) => new Date(p.mergedAt) >= startOfDay(now))
+      .toSorted((a, b) => b.mergedAt.localeCompare(a.mergedAt)),
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import { Hub } from '../hub.ts'
 import { agentOf, parsePulls, readLineOf } from './pulls.ts'
-import { searches, startOfDay } from './query.ts'
+import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
 const day = (n: number) => `2030-01-0${n}T10:00:00Z`
@@ -15,14 +15,17 @@ const raw = (change: object = {}) => ({
   createdAt: day(1),
   body: 'Agent: Grace\n\nCloses #3',
   mergeable: 'MERGEABLE',
-  repository: { nameWithOwner: 'example-org/example-app' },
   comments: { nodes: [] },
   commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...change,
 })
-const answer = (open: object[], merged: object[] = [], issueCount = open.length) =>
-  JSON.stringify({ data: { open: { issueCount, nodes: open }, merged: { nodes: merged } } })
-const one = (change: object) => parsePulls(answer([raw(change)])).open[0]!
+const APP = 'example-org/example-app'
+const answer = (open: object[], merged: object[] = [], totalCount = open.length) =>
+  JSON.stringify({
+    data: { r0: { nameWithOwner: APP, open: { totalCount, nodes: open }, merged: { nodes: merged } } },
+  })
+const parse = (json: string, now?: Date) => parsePulls(json, [APP], now)
+const one = (change: object) => parse(answer([raw(change)])).open[0]!
 
 describe('whose a text is', () => {
   it.each([
@@ -87,12 +90,30 @@ describe('an open pull request', () => {
 })
 
 describe('what is asked', () => {
-  it('is one pair of searches for every repository, and only today for the merged ones', () => {
+  it('is one request that names every repository itself', () => {
+    const query = buildQuery(['a/b', 'c/d'])
+    expect(query).toContain('r0: repository(owner: "a", name: "b")')
+    expect(query).toContain('r1: repository(owner: "c", name: "d")')
+    expect(query).not.toContain('search(')
+  })
+
+  it('keeps the merged ones of today, newest first, by the clock where the hub runs', () => {
     const now = new Date(2030, 0, 2, 15, 30)
-    const { open, merged } = searches(['a/b', 'c/d'], now)
-    expect(open).toBe('is:pr repo:a/b repo:c/d is:open sort:created-asc')
-    expect(merged).toContain(`merged:>=${startOfDay(now)}`)
-    expect(new Date(startOfDay(now)).getTime()).toBe(new Date(2030, 0, 2).getTime())
+    const at = (h: number) => new Date(2030, 0, 2, h).toISOString()
+    const merged = [-1, 9, 12].map((h, i) => ({ ...raw({ number: i }), mergedAt: at(h) }))
+    expect(startOfDay(now)).toEqual(new Date(2030, 0, 2))
+    expect(parse(answer([], merged), now).merged.map((p) => p.number)).toEqual([2, 1])
+  })
+
+  it('shows the others and names the repository when GitHub does not show one', () => {
+    const both = ['example-org/hidden', APP]
+    const partial = JSON.parse(answer([raw()]))
+    const read = parsePulls(JSON.stringify({ data: { r0: null, r1: partial.data.r0 } }), both)
+    expect(read.open).toHaveLength(1)
+    expect(read.problem).toBe("GitHub didn't show example-org/hidden.")
+    expect(parse(answer([raw()], [], 70)).problem).toBe(
+      `Only the oldest 1 open pull requests show for ${APP}.`,
+    )
   })
 })
 
@@ -117,7 +138,7 @@ describe('the hub', () => {
       raw({ number: 9, body: 'No line' }),
       raw({ number: 10, body: 'Agent: Ada' }),
     ]
-    await hub.refreshPulls(async () => parsePulls(answer(open)))
+    await hub.refreshPulls(async () => parse(answer(open)))
     const ids = (id: string) => {
       const find = (n = hub.tree()): string[] | undefined =>
         n.id === id ? n.children.map((c) => c.id) : n.children.map(find).find(Boolean)
@@ -132,7 +153,7 @@ describe('the hub', () => {
   it('keeps the last reading when GitHub is unreachable, and says so', async () => {
     const hub = new Hub(config)
     const merged = { ...raw(), mergedAt: day(2) }
-    await hub.refreshPulls(async () => parsePulls(answer([raw()], [merged])))
+    await hub.refreshPulls(async () => parse(answer([raw()], [merged]), new Date(day(2))))
     const source = () => hub.state().sources.find((s) => s.id === 'github')!
     const lastReadAt = source().lastReadAt
 
@@ -141,9 +162,9 @@ describe('the hub', () => {
     expect(JSON.stringify(hub.tree())).toContain('Scale a recipe')
     expect(hub.merged()).toHaveLength(1)
 
-    await hub.refreshPulls(async () => parsePulls('<html>'))
+    await hub.refreshPulls(async () => parse('<html>'))
     expect(source().problem).toContain("wasn't the expected list")
-    await hub.refreshPulls(async () => parsePulls(answer([raw()], [], 130)))
-    expect(source().problem).toBe('GitHub has 130 open pull requests, and the page shows the oldest 1.')
+    await hub.refreshPulls(async () => parse(answer([raw()], [], 70)))
+    expect(source().problem).toContain('Only the oldest 1')
   })
 })

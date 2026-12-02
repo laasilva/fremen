@@ -17,7 +17,7 @@ export class Hub {
   readonly #config: Config
   #tree: TreeNode
   #sessions: OpenSession[] | null = null
-  #pulls: Pulls = { open: [], merged: [], openCount: 0 }
+  #pulls: Pulls = { open: [], merged: [], problem: null }
 
   constructor(config: Config, now: () => Date = () => new Date()) {
     this.#now = now
@@ -77,10 +77,7 @@ export class Hub {
       const before = JSON.stringify(this.#pulls.merged)
       this.#pulls = await read()
       if (JSON.stringify(this.#pulls.merged) !== before) this.#send('merged', this.#pulls.merged)
-      const { open, openCount } = this.#pulls
-      return openCount > open.length
-        ? `GitHub has ${openCount} open pull requests, and the page shows the oldest ${open.length}.`
-        : null
+      return this.#pulls.problem
     })
   }
 

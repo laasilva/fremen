@@ -32,7 +32,10 @@ try {
   if (config.repositories.length > 0)
     polls.push(
       poll(
-        () => hub.refreshPulls(async () => parsePulls(await askGitHub(config.repositories))),
+        () =>
+          hub.refreshPulls(async () =>
+            parsePulls(await askGitHub(config.repositories), config.repositories),
+          ),
         config.githubEverySeconds * 1000,
       ),
     )

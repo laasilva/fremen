@@ -1,56 +1,50 @@
 import { execFile } from 'node:child_process'
 
 /**
- * One request for every watched repository: two searches, so the cost doesn't grow with the number
- * of repositories. Everyone who uses the same GitHub account shares its hourly limit.
+ * One request for every watched repository, each asked directly. GitHub's search would take fewer
+ * points, but it can leave a repository out without saying so.
  */
-const QUERY = `query($open: String!, $merged: String!) {
-  open: search(query: $open, type: ISSUE, first: 100) {
-    issueCount
-    nodes { ... on PullRequest {
+export function buildQuery(repositories: string[]): string {
+  const asked = repositories.map((r, i) => {
+    const [owner, name] = r.split('/')
+    return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ...pulls }`
+  })
+  return `query { ${asked.join(' ')} }
+fragment pulls on Repository {
+  nameWithOwner
+  open: pullRequests(states: OPEN, first: 50, orderBy: {field: CREATED_AT, direction: ASC}) {
+    totalCount
+    nodes {
       number title url isDraft createdAt body mergeable
-      repository { nameWithOwner }
       comments(last: 50) { nodes { body createdAt } }
       commits(last: 1) { nodes { commit { statusCheckRollup {
         state
-        contexts(first: 50) { nodes {
+        contexts(first: 20) { nodes {
           ... on CheckRun { completedAt }
           ... on StatusContext { createdAt }
         } }
       } } } }
-    } }
+    }
   }
-  merged: search(query: $merged, type: ISSUE, first: 50) {
-    nodes { ... on PullRequest {
-      number title url mergedAt body
-      repository { nameWithOwner }
-    } }
+  merged: pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+    nodes { number title url mergedAt body }
   }
 }`
-
-/** Midnight where the hub runs, which is when "today" starts for the person reading the page. */
-export const startOfDay = (now: Date) =>
-  new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().slice(0, 19) + 'Z'
-
-export function searches(repositories: string[], now: Date) {
-  const where = `is:pr ${repositories.map((r) => `repo:${r}`).join(' ')}`
-  return {
-    open: `${where} is:open sort:created-asc`,
-    merged: `${where} is:merged merged:>=${startOfDay(now)} sort:created-asc`,
-  }
 }
 
+/** Midnight where the hub runs, which is when "today" starts for the person reading the page. */
+export const startOfDay = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
 /** Asks GitHub through the `gh` sign-in already on the machine. Reads only. */
-export function askGitHub(repositories: string[], now = new Date()): Promise<string> {
-  const { open, merged } = searches(repositories, now)
-  const variables = ['-f', `open=${open}`, '-f', `merged=${merged}`]
+export function askGitHub(repositories: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       'gh',
-      ['api', 'graphql', '-f', `query=${QUERY}`, ...variables],
+      ['api', 'graphql', '-f', `query=${buildQuery(repositories)}`],
       { timeout: 30_000, maxBuffer: 50_000_000 },
       (error, stdout) => {
-        if (!error) return resolve(stdout)
+        // A repository this account can't see makes gh fail, but the others' answers are there.
+        if (!error || stdout.startsWith('{"data":{')) return resolve(stdout)
         // What gh prints can hold private text, so only the kind of failure is passed on.
         if (error.code === 'ENOENT') reject(new Error('The gh command was not found.'))
         else if (error.killed) reject(new Error("GitHub didn't answer in 30 seconds."))
