@@ -9,7 +9,7 @@ import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './ho
 import { layout } from './layout.ts'
 import { NeedsList } from './Needs.tsx'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
-import { figure, SpendingSection, today, total } from './Spending.tsx'
+import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
 const later = (s: number) => Date.parse(at) + s * 1000
@@ -450,6 +450,15 @@ describe('spending', () => {
     // Nothing today, and something earlier in the week, is a section.
     const earlier = { agents: { Alan: { week: [...quiet, day(1, 1, 1), day(0, 0, 0)], context: null } } }
     expect(html(node('Alan'), earlier)).toContain('Spending')
+  })
+
+  it('has no line on a closed agent that used nothing today, or on a session the roster does not know', () => {
+    const none = { ...spending, agents: { Alan: { week: [...quiet, day(1, 1, 1), day(0, 0, 0)], context: null } } }
+    const alan = (status: 'closed' | 'idle') => node('Alan', { status })
+    expect(spentOn(alan('closed'), none)).toBeNull()
+    expect(spentOn(alan('idle'), none)).toEqual(day(0, 0, 0))
+    expect(spentOn(alan('closed'), spending)).toEqual(day(1e6, 0, 2.2))
+    expect(spentOn(node('Alan', { type: 'session' }), spending)).toBeNull()
   })
 
   it('says every figure in money is an estimate, and from when its prices are', () => {

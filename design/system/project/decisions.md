@@ -20,5 +20,12 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L14 | 2026-12-02 | View options: direction (down, right), a node full or compact, scan lines, light. Kept in the browser, with "Reset view". Meaning is never an option. From the owner's idea that the tree be "more customizable, like direction for the tree and stuff like that". | Proposed |
 | L15 | 2026-12-02 | A type step between a sentence and a panel's title: `item-title`, 15px on 21px at weight 600 in the text face, for the title of one thing opened in the panel (a pull request's facts, a decision). Asked for by the coder, who found no token for it. | Design |
 | L16 | 2026-12-02 | A selected fold gets the frame in ink, 8px outside, as a selected node does, and no brackets, as a closed node has none. | Design |
+| L17 | 2026-12-02 | A click on an agent or a project shows everything pending on it, divided by kind, so that "Needs you" isn't the only way to it: "when I click on the agent, or on the project, I should be able to see all the pending PRs/Issues assigned to that agent, or on the project, devided by category (PR, Issue,etc)." | Owner |
+| L18 | 2026-12-02 | The kinds are Pull requests, Issues, Merged today, in that order, each with its count and a line of counts in words. Inside: For you, In trouble, Other open; and For you, Blocked, In progress, Not started. | Design |
+| L19 | 2026-12-02 | Up to five rows a kind is one list. With more it is split by state. A state with more than seven rows is closed to a count that opens, "Not started" always, and "For you", "In trouble" and "Blocked" never. An opened "Not started" is one closed heading for each milestone. | Design |
+| L20 | 2026-12-02 | "Decisions and things only you can do" stops being a section: they are the "For you" of Issues. | Design |
+| L21 | 2026-12-02 | A blocked issue is not red. Red stays a pull request in trouble. | Design |
+| L22 | 2026-12-02 | An issue's facts say where each worked-out fact comes from, and "Held by" names its source or says "Agent not named". | Design |
+| L23 | 2026-12-02 | The node on the canvas doesn't change for issues: its colour and words are its pull requests. | Design |
 
-The next number is L17.
+The next number is L24.

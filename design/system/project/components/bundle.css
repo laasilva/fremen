@@ -113,6 +113,21 @@
 .fr-section { display: flex; align-items: center; gap: var(--space-2); font: 500 10px/12px var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
 .fr-section b { font-weight: 500; color: var(--ink); }
 .fr-section::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
+.fr-panel.static { position: relative; inset: auto; height: auto; border: 1px solid var(--edge); }
+/* Inside a kind: a state and its count. Closed, it is a key that opens the list in place. */
+.fr-sub { display: flex; align-items: center; gap: var(--space-2); padding-left: var(--space-3); font: 500 10px/12px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+.fr-sub b { font-weight: 500; color: var(--ink); }
+.fr-sub.quiet { letter-spacing: 0.08em; }
+button.fr-sub { width: 100%; padding: 8px 10px; border: 1px solid var(--edge); background: var(--panel); cursor: pointer; text-align: left; }
+button.fr-sub .fr-ic { width: 11px; height: 11px; }
+button.fr-sub[aria-expanded="true"] .fr-ic { transform: rotate(90deg); }
+button.fr-sub:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.fr-row-note { display: block; font: 400 11px/17px var(--font-mono); color: var(--ink-2); }
+/* The facts of one opened thing: what is recorded, and where it comes from. */
+.fr-facts { display: grid; grid-template-columns: 92px 1fr; gap: 7px var(--space-3); margin: 0; }
+.fr-facts dt { font: 500 10px/19px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+.fr-facts dd { margin: 0; }
+.fr-facts dd small { display: block; font: 400 11px/17px var(--font-mono); color: var(--ink-3); }
 .fr-rows { display: flex; flex-direction: column; gap: 5px; }
 .fr-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0 6px 10px; border-left: 2px solid var(--edge); }
 .fr-row.you { border-left-color: var(--pend); } .fr-row.bad { border-left-color: var(--bad); }

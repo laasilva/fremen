@@ -87,6 +87,9 @@ text.
 
 - A node names the tool running, or the last one, and has a strip of the day: a lamp for each half hour,
   a tall one at now, and the hours to come left open.
+- A closed agent says for how long, such as "Closed · 2 days". It counts from the latest of the last line
+  its sessions recorded, their last change of status, and when the hub last saw one open. With none of
+  them known it says "Closed".
 - An idle agent's node says who it last wrote to, and "Nothing back since." when no later message from
   that agent is recorded.
 - The panel shows the last calls and the last message with each other agent. A message opens to the

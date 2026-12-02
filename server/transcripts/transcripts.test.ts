@@ -181,6 +181,93 @@ it('keeps the strip of today when an older line comes after it', async () => {
   expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
 })
 
+describe('when an agent was last open', () => {
+  const day = (n: number, hour = 10) => new Date(2030, 0, n, hour)
+  const ada = (change: object = {}) => ({ id: 'a', owner: 'Ada', since: null, ...change })
+  const line1 = () => writeFileSync(path('a'), call('t1', 'Read', 5))
+
+  it('is the last moment its transcript recorded, also after a restart', async () => {
+    line1()
+    await new Transcripts(home, record).read([ada()], day(2))
+    const after = new Transcripts(home, record)
+    await after.read([], day(4))
+    expect(after.lastOpen()).toEqual(new Map([['Ada', at(5)]]))
+  })
+
+  it('is its last change of status when that is later', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada({ since: Date.parse(at(9)) })], day(2))
+    await follower.save(day(2))
+    const after = new Transcripts(home, record)
+    await after.read([], day(4))
+    expect(after.lastOpen().get('Ada')).toBe(at(9))
+  })
+
+  it('is when the hub last saw it, so one that sat idle for days has not been closed for days', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(2))
+    await follower.read([ada()], day(4))
+    const written = readFileSync(record, 'utf8')
+    // Seen again and nothing new recorded: the file isn't written for that alone.
+    await follower.read([ada()], day(4, 11))
+    expect(readFileSync(record, 'utf8')).toBe(written)
+    await follower.read([], day(4, 12))
+    expect(follower.lastOpen().get('Ada')).toBe(day(4, 11).toISOString())
+  })
+
+  it('counts when the hub last saw it at once, before the next reading of the transcripts', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(4))
+    expect(follower.lastOpen().get('Ada')).toBe(day(4).toISOString())
+  })
+
+  it('is when the list of sessions was last read, not when an old list was looked at again', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(3), day(3))
+    await follower.read([ada()], day(5), day(3))
+    expect(follower.lastOpen().get('Ada')).toBe(day(3).toISOString())
+    await follower.read([], day(5, 11), day(5, 11))
+    expect(follower.lastOpen().get('Ada')).toBe(day(3).toISOString())
+  })
+
+  it('is when the hub stopped, for one that was open then', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(3))
+    await follower.stop()
+    const after = new Transcripts(home, record)
+    await after.read([], day(5))
+    expect(after.lastOpen().get('Ada')).toBe(day(3).toISOString())
+  })
+
+  it('is of its latest session, and of nobody the roster does not know', async () => {
+    line1()
+    writeFileSync(path('b'), call('t1', 'Read', 20))
+    writeFileSync(path('c'), call('t1', 'Read', 25))
+    await new Transcripts(home, record).read([ada({ id: 'b' }), ada(), { id: 'c', owner: null, since: null }], day(2))
+    const after = new Transcripts(home, record)
+    await after.read([], day(4))
+    expect(after.lastOpen()).toEqual(new Map([['Ada', at(20)]]))
+  })
+
+  it('comes from what an older record holds, which says no last moment', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(2))
+    const old = JSON.parse(readFileSync(record, 'utf8'))
+    delete old.sessions.a.digest.last
+    for (const extra of ['since', 'seen']) delete old.sessions.a[extra]
+    writeFileSync(record, JSON.stringify(old))
+    const after = new Transcripts(home, record)
+    await after.read([], day(4))
+    expect(after.lastOpen().get('Ada')).toBe(at(5))
+  })
+})
+
 describe('who an agent last wrote to', () => {
   // Each case is read from the start, not from where the one before it ended.
   const afresh = () => rmSync(record, { force: true })

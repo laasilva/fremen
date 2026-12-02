@@ -42,13 +42,14 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen` or `parts`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts` or `panels`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
 | `look/renders/screen-night.png` | The whole page at night, with an agent's panel open |
 | `look/renders/screen-daylight.png` | The same in daylight |
 | `look/renders/parts-night.png`, `parts-daylight.png` | Each kind of node by itself: in trouble, pending on someone else, merged, none, closed with something open, closed and folded |
+| `look/renders/panels-night.png`, `panels-daylight.png` | Everything pending, by kind: an agent's panel, a project's, the same with "Not started" opened, and an issue's facts. `?show=panels` |
 | `look/renders/tree-right.png` | A view option, proposed: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option, proposed: compact nodes |
 
@@ -284,6 +285,49 @@ In this order:
 **A row** is the title, then one line: the number and where it stands. A row for her starts with the diamond and is heavier, and the count above the lists says "for you" in solid amber. Trouble is a third line in red. Pressing the row opens the pull request's facts in the panel. The arrow at the row's right opens it on GitHub directly.
 
 **Seventeen pull requests** are seventeen rows in one scrolling panel and one node on the canvas, as in `agent-many-pull-requests.png`. The heading and the line of counts come before the lists, so the sum is seen first.
+
+### Everything pending, by kind
+
+For issue #40. The owner, after using the first version: "when I click on the agent, or on the project, I should be able to see all the pending PRs/Issues assigned to that agent, or on the project, devided by category (PR, Issue,etc). I shouldn't have to just rely on the 'Needs You' button." It is drawn in `look/renders/panels-night.png` and `panels-daylight.png`, and it replaces the lists of "An agent" and the first two of "A group" above.
+
+**The kinds, in this order:** Pull requests, Issues, Merged today. A kind with nothing in it is left out. Then what was there before: activity, messages, spending and sessions for an agent; spending by agent for a group.
+
+**Each kind starts the same way:** its heading with how many are open, then one line of counts in words, most pressing first: `3 for you · 2 blocked · 4 in progress · 54 not started`.
+
+**Inside a kind the order never changes:**
+
+| Kind | Order | Which one an item is in |
+| --- | --- | --- |
+| Pull requests | For you, In trouble, Other open | As "What the node says in words" has it |
+| Issues | For you, Blocked, In progress, Not started | The first that fits: the owner's label; an open "blocked by"; assigned; none of these |
+
+**How much is open at once:**
+
+- Up to five rows, a kind is one list in that order, and each row says its own state.
+- With more, it is split under a heading for each state, with its count.
+- A state with more than seven rows is closed to its heading and count, and opens in place.
+- "For you", "In trouble" and "Blocked" are never closed. They are what she came to see.
+- "Not started" is always closed. Opened, it is one closed heading for each milestone, the oldest issue first inside each. A project with a hundred issues nobody started is one line: "Not started 100".
+
+**Whose it is.** In a project's panel every row says it: a pull request's facts start with its agent, or "No author named"; an issue in progress says its agent, or "Assigned, agent not named". In an agent's panel no row says it. A project's panel lists every open pull request of its repositories, whoever wrote it.
+
+**"Decisions and things only you can do" is no longer a section.** They are issues, so they are the "For you" of Issues, first in their kind, each with the solid amber block, its kind ("A decision", "Only you can do") and its `Recommendation:` line. "Needs you" in the bar still walks them in its own order.
+
+**An issue's row** is a pull request's row: the title, then one line with its number, its state and how long ago it was opened. A blocked issue has a third line, "Blocked by orchard-app#60", in plain ink. It is not red: red is a pull request in trouble, and a blocked issue is waiting, not broken.
+
+**An issue's facts,** opened from its row: the title as a sentence, then what is recorded, each line with where it comes from under it.
+
+| Fact | Says | And under it |
+| --- | --- | --- |
+| State | "In progress, and blocked" | "Assigned on GitHub. One open issue blocks it." |
+| Held by | The agent, "Agent not named" or "Nobody" | How the hub knows: the pull request that closes it, the claim comment's own words, or that it is assigned and nothing names an agent |
+| Blocked by | Each issue and whether it is open | Its title, and "A decision for you" when it is one |
+| Holds up | The issues it blocks, or "Nothing" | |
+| Milestone, Labels, Opened | As GitHub has them | |
+
+Then "Open on GitHub", and one sentence on why it is, or is not, for her: "It is not for you. What blocks it is: orchard-app#60 waits for your decision."
+
+**The node on the canvas does not change.** Its colour and its line of words are its pull requests, as before. An agent's issues are in its panel.
 
 ### Where a pull request stands
 

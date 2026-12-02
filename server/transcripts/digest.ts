@@ -21,6 +21,8 @@ export type Call = { id: string; name: string; at: string; end: string | null }
  */
 export type Digest = {
   offset: number
+  /** The latest moment a line recorded. A record from before this was read has none. */
+  last?: string | null
   calls: Call[]
   pending: Record<string, { name: string; at: string }>
   /** When each call of the hour before the last one was made, by its id. */
@@ -37,6 +39,7 @@ export type Digest = {
 
 export const emptyDigest = (): Digest => ({
   offset: 0,
+  last: null,
   calls: [],
   pending: {},
   lastHour: {},
@@ -89,6 +92,7 @@ function addMessage(digest: Digest, m: MessageAt): void {
 /** Adds one line's facts. `position` and `length` say where the line is, for its messages. */
 export function add(digest: Digest, facts: Fact[], position: number, length: number): void {
   for (const f of facts) {
+    if ('at' in f && f.at > (digest.last ?? '')) digest.last = f.at
     if (f.kind === 'active') mark(digest, f.at, f.at)
     if (f.kind === 'call') {
       digest.pending[f.id] = { name: f.name, at: f.at }
@@ -135,6 +139,13 @@ export function add(digest: Digest, facts: Fact[], position: number, length: num
       })
   }
 }
+
+/** The latest moment a digest knows of, or null. */
+export const lastOf = ({ last, calls, messages }: Digest): string | null =>
+  [last, ...calls.flatMap((c) => [c.at, c.end]), ...messages.map((m) => m.at)]
+    .filter((at) => typeof at === 'string')
+    .toSorted()
+    .at(-1) ?? null
 
 /** Adds an answer's tokens to its day. The caller has made sure the answer is counted once. */
 export function addUsage(digest: Digest, { at, model, tokens }: Usage): void {

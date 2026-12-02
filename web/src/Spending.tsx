@@ -32,6 +32,13 @@ export function today(node: TreeNode, { agents }: Spendings): Spent | null {
   return known.length > 0 ? total(known) : null
 }
 
+/** What a node says of today: nothing for an unknown session, or for a closed agent that used nothing. */
+export function spentOn(node: TreeNode, spending: Spendings): Spent | null {
+  if (node.type === 'session') return null
+  const spent = today(node, spending)
+  return node.status === 'closed' && spent && sum(spent) === 0 ? null : spent
+}
+
 export const everyone = ({ agents }: Spendings): Spent =>
   total(Object.values(agents).flatMap((a) => a.week.at(-1) ?? []))
 
