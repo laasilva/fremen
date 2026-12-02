@@ -33,6 +33,15 @@ small local server and one page in the browser. Named Fremen by the owner on 202
 - **It shows token use and spending,** per agent and per project.
 - **It is started by hand** at first. Starting with the computer comes later, and is the owner's to
   set up.
+- **The look is "Esper"** (the owner, 2026-12-02, in the designer's session, choosing from three
+  drawn variants after saying the first build looked too simple): blue-black glass, ice-white ink,
+  no colour beyond the four status colours, scan lines on, and two lights, night and daylight. She
+  wants a look of its own, kept and added to, with a design document. Alia writes the design
+  issue and the design system page; nothing of the look is built before that issue exists.
+- **Proposed, not decided: view options for the tree.** The owner said the tree should be more
+  customisable, "like direction for the tree and stuff like that". Alia is designing a small set
+  (direction, how much a node shows, texture, light); it is Alia's proposal until the owner
+  confirms it.
 
 Not decided: hooks. A session stopped on a permission prompt can't be seen without them, and adding
 them changes a settings file that applies to every session on the machine. The first version is
