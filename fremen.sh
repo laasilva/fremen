@@ -94,6 +94,7 @@ try_node() {
 node=""
 IFS=:
 for folder in $PATH; do
+  [ -e "$folder/node.exe" ] && seen=windows
   [ -x "$folder/node" ] && try_node "$folder/node" && node=$folder/node && break
 done
 unset IFS

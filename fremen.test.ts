@@ -74,6 +74,10 @@ describe('without a Node it can use, the script says so in one sentence and inst
     program('node', 'echo win32 24.0.0')
     refuses('the Windows one')
   })
+  it('when it is the Windows one, which is called node.exe', () => {
+    program('node.exe', 'exit 1')
+    refuses('the Windows one')
+  })
   it('when it is too old', () => {
     program('node', 'echo linux 22.17.1')
     refuses('Node 22.17.1 is too old')
