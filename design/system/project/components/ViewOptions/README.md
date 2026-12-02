@@ -1,4 +1,4 @@
-**A proposal, not a decision.** The owner said the tree should be more customisable, "like direction for the tree and stuff like that". These are the options the designer drew from that. They wait for her word.
+**Confirmed by the owner on 2026-12-02,** all four. She had said the tree should be more customisable, "like direction for the tree and stuff like that", and the designer drew these options from that.
 
 | Option | Positions | What changes |
 | --- | --- | --- |
