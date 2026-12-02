@@ -111,8 +111,10 @@ page. No database at first: memory, and a small local file of how far each trans
 
 ## How the work flows
 
-- **Work comes from an issue here.** The milestone `v0.1: this PC, read-only` is the first version,
-  in issue order.
+- **Work comes from an issue here.** The milestone `v0.1: this PC, read-only` was the first
+  version, and all of it is on `main` since 2026-12-02. `v0.2: the Esper look` is next, in issue
+  order: the look is built; what remains is the smaller issues around it and, once the owner has
+  confirmed them on #29, the view options. `Later` holds hooks and other machines.
 - **Claim an issue before starting:** assign it and comment that you've started, naming yourself.
 - **Branches are `ixw-NNNN_short_title`,** from the issue's number in four digits. Never `wave-`.
   Work in a worktree under `.worktrees/<agent>/`.
