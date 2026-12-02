@@ -1,0 +1,8 @@
+<!-- @dsCard group="Canvas" height=130 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Michroma&display=swap">
+<div id="root" class="fr" style="padding:28px;display:flex;flex-wrap:wrap;gap:26px 30px;align-items:flex-start;background:var(--glass)"></div>
+<script>
+  var F = window.Fremen, A = F.demo.agents, root = document.getElementById("root");
+  root.style.flexDirection = 'column'; root.style.alignItems = 'stretch'; root.style.maxWidth = '420px';
+  root.innerHTML = '<div>' + F.DayStrip({ on: A.tomas.on, now: 35, hours: true }) + '</div><div style="width:220px">' + F.DayStrip({ on: A.ines.on, now: 35 }) + '</div>';
+</script>

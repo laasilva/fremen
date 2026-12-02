@@ -1,0 +1,9 @@
+<!-- @dsCard group="Canvas" height=120 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Michroma&display=swap">
+<div id="root" class="fr" style="padding:28px;display:flex;flex-wrap:wrap;gap:26px 30px;align-items:flex-start;background:var(--glass)"></div>
+<script>
+  var F = window.Fremen, A = F.demo.agents, root = document.getElementById("root");
+  root.style.flexDirection = 'column'; root.style.background = 'var(--panel)';
+  root.innerHTML = F.Readout({ items: [['Today', 'est. $8.62', '10.7M tok']], live: 'Sessions live · activity 4 s · GitHub 40 s' }).replace('fr-readout', 'fr-readout" style="margin:0') +
+    '<span class="fr-label">ZM 100 · NS +0000 · EW +0000 · 9 on screen</span>';
+</script>

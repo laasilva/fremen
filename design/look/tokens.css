@@ -1,0 +1,69 @@
+/* Fremen — generated from tokens.json by design/system/build.py */
+:root, [data-theme="night"] {
+  --glass: #05090c;
+  --panel: #0a1116;
+  --raised: #101c23;
+  --line: #1d323c;
+  --edge: #416a7b;
+  --ink: #d6ecf2;
+  --ink-2: #9db8c2;
+  --ink-3: #7f9ba7;
+  --bad: #ef5350;
+  --bad-text: #ff8f8a;
+  --bad-wash: #281a1e;
+  --pend: #ffc04a;
+  --pend-text: #ffc966;
+  --pend-wash: #2a281d;
+  --pend-fill: #ffc04a;
+  --pend-ink: #2a1700;
+  --ok: #35c9ba;
+  --ok-text: #69dccf;
+  --ok-wash: #10292b;
+  --work: #4fb6ff;
+  --idle: #7a8591;
+  --scan: rgba(0, 0, 0, 0.34);
+  --vignette: rgba(0, 0, 0, 0.55);
+  --glow: rgba(160, 225, 245, 0.45);
+}
+[data-theme="day"] {
+  --glass: #f0f2ed;
+  --panel: #fcfdfa;
+  --raised: #ffffff;
+  --line: #c9d2ca;
+  --edge: #6b7f76;
+  --ink: #0f1f1e;
+  --ink-2: #3a4e4c;
+  --ink-3: #4f625f;
+  --bad: #a3180f;
+  --bad-text: #96150d;
+  --bad-wash: #f6edea;
+  --pend: #c27a00;
+  --pend-text: #8a4b00;
+  --pend-wash: #f8f4e8;
+  --pend-fill: #f0a23b;
+  --pend-ink: #2a1700;
+  --ok: #0f7c74;
+  --ok-text: #0b625c;
+  --ok-wash: #ebf4f1;
+  --work: #1f8fe0;
+  --idle: #7a838d;
+  --scan: rgba(0, 0, 0, 0.07);
+  --vignette: rgba(0, 0, 0, 0);
+  --glow: rgba(0, 0, 0, 0);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --bracket: 11px;
+  --grid: 48px;
+  --node-width: 244px;
+  --panel-width: 360px;
+  --bar-height: 52px;
+  --square: 0px;
+  --lamp: 50%;
+  --font-display: "Michroma", "Eurostile", "Segoe UI", sans-serif;
+  --font-text: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}

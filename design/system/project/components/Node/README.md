@@ -1,0 +1,10 @@
+One agent on the canvas, or one group. It is the only thing on the canvas that carries a status colour.
+
+- **The frame and its four brackets** take the colour of the first rule that fits: `bad` (an open pull request with a failed check or a conflict), `pend` (anything open), `ok` (nothing open, something merged today), else `edge`. The ground takes the matching wash.
+- **Trouble is also a shape:** a hazard band across the top. A reader who doesn't tell red from amber still sees it.
+- **Closed** is a dashed frame with no brackets, no wash and no strip. It keeps its words.
+- **The lines, top to bottom:** name, role and state; what it is doing; the strip of its day; its pull requests in words, most pressing first; today's spending. The words are the brief's and don't change with the look.
+- **A long tool name is the only thing cut.** Its time and "2 sessions" stay whole.
+- A group's node has no colour of its own. What is the owner's on it stands in a `ForYou` block.
+
+**What the consumer provides:** the name, role, state, the tool with the words before and after it, the lit half hours, the words, the spending and the status. `compact: true` leaves the name, the state and the words.
