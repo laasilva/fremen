@@ -175,3 +175,28 @@ header .needs h2 {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.spent,
+.basis {
+  opacity: 0.75;
+}
+.week {
+  width: 100%;
+  height: 48px;
+  fill: currentColor;
+}
+.bars {
+  list-style: none;
+}
+.bar-words {
+  display: flex;
+  justify-content: space-between;
+}
+.meter {
+  height: 4px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}

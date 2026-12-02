@@ -1,4 +1,4 @@
-import type { Fact } from './line.ts'
+import type { Fact, Tokens, Usage } from './line.ts'
 
 /** Where a message between agents is in its transcript. Its text stays there and is read on demand. */
 export type MessageAt = {
@@ -25,6 +25,10 @@ export type Digest = {
   day: string
   strip: number[]
   messages: MessageAt[]
+  /** Tokens by day, then by model, for the last week. */
+  usage: Record<string, Record<string, Tokens>>
+  /** How much the session's last answer read: its context now. */
+  context: number
 }
 
 export const emptyDigest = (): Digest => ({
@@ -35,18 +39,29 @@ export const emptyDigest = (): Digest => ({
   day: '',
   strip: [],
   messages: [],
+  usage: {},
+  context: 0,
 })
 
 const LAST_CALLS = 5
 const HOUR = 3_600_000
 const PART = 5 * 60_000
 
-const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A day where the hub runs, as 2030-01-02, so that days sort as text. */
+export const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+
+/** The last seven days, today last. */
+export const weekTo = (now: Date) =>
+  [6, 5, 4, 3, 2, 1, 0].map((n) => dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)))
 
 /** Marks the parts of the day between two times, so a long call fills the strip. */
 function mark(digest: Digest, from: string, to: string): void {
   const end = new Date(to)
   const midnight = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime()
+  // A resumed session's file can repeat older lines.
+  if (dayOf(end) < digest.day) return
   if (digest.day !== dayOf(end)) {
     digest.day = dayOf(end)
     digest.strip = []
@@ -101,4 +116,11 @@ export function add(digest: Digest, facts: Fact[], position: number, length: num
         messageId: f.messageId,
       })
   }
+}
+
+/** Adds an answer's tokens to its day. The caller has made sure the answer is counted once. */
+export function addUsage(digest: Digest, { at, model, tokens }: Usage): void {
+  const models = (digest.usage[dayOf(new Date(at))] ??= {})
+  const before = models[model] ?? [0, 0, 0, 0, 0]
+  models[model] = before.map((n, i) => n + tokens[i]!) as Tokens
 }

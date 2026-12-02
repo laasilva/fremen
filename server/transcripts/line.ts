@@ -15,6 +15,12 @@ export type Fact =
   | { kind: 'delivery'; id: string; ok: boolean; messageId: string | null }
   | { kind: 'received'; from: string; messageId: string | null; at: string }
 
+/** What one answer of the model used. Its line is repeated for each part of the answer, with one id. */
+export type Usage = { id: string; at: string; model: string; tokens: Tokens; aside: boolean }
+
+/** Tokens by what they cost: input, written to the cache for 5 minutes and for an hour, read, output. */
+export type Tokens = [input: number, write5m: number, write1h: number, read: number, output: number]
+
 type Block = {
   type?: string
   id?: string
@@ -23,11 +29,11 @@ type Block = {
   input?: Record<string, unknown>
   content?: unknown
 }
-type Line = {
+export type Line = {
   type?: string
   timestamp?: string
   isSidechain?: boolean
-  message?: { content?: unknown }
+  message?: { content?: unknown; id?: string; model?: string; usage?: Record<string, unknown> }
   origin?: { kind?: string; name?: string; msg_id?: string; body?: string }
 }
 
@@ -43,7 +49,7 @@ export function isTurn(line: Buffer): boolean {
   return type.startsWith('user"') || type.startsWith('assistant"')
 }
 
-function parse(line: Buffer): Line | null {
+export function parse(line: Buffer): Line | null {
   try {
     const value = JSON.parse(line.toString('utf8'))
     return typeof value === 'object' && value !== null ? value : null
@@ -61,8 +67,7 @@ function deliveryOf(block: Block): { ok: boolean; messageId: string | null } {
   }
 }
 
-export function factsOf(raw: Buffer): Fact[] {
-  const line = parse(raw)
+export function factsOf(line: Line | null): Fact[] {
   const at = line?.timestamp
   if (!line || !at || line.isSidechain) return []
   if (line.type !== 'user' && line.type !== 'assistant') return []
@@ -96,4 +101,30 @@ export function messageText(raw: Buffer, sentCall: string | null): string | null
   if (sentCall === null) return line.origin?.kind === 'peer' ? text(line.origin.body) : null
   const block = blocksOf(line).find((b) => b.id === sentCall && b.name === 'SendMessage')
   return text(block?.input?.message)
+}
+
+const count = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0)
+
+/** The tokens an answer used, as the API counted them. `aside` is a helper's, not the session's own. */
+export function usageOf(line: Line | null): Usage | null {
+  const { id, model, usage } = line?.message ?? {}
+  if (line?.type !== 'assistant' || !line.timestamp || !id || !usage) return null
+  // Claude Code writes answers of its own under a name in angle brackets. No model made those.
+  if (!model || model.startsWith('<')) return null
+  const written = (usage.cache_creation ?? {}) as Record<string, unknown>
+  const hour = count(written.ephemeral_1h_input_tokens)
+  return {
+    id,
+    at: line.timestamp,
+    // Fast mode has prices of its own, so it counts as a model of its own.
+    model: usage.speed === 'fast' ? `${model}-fast` : model,
+    tokens: [
+      count(usage.input_tokens),
+      Math.max(0, count(usage.cache_creation_input_tokens) - hour),
+      hour,
+      count(usage.cache_read_input_tokens),
+      count(usage.output_tokens),
+    ],
+    aside: line.isSidechain === true,
+  }
 }

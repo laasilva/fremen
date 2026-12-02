@@ -50,6 +50,12 @@ describe('the configuration', () => {
       changed({ roster: [{ name: 'Ada', role: 'Planner', project: 3, plans: true }] }),
       "project\" of the agent",
     ],
+    ['prices with no date', changed({ prices: { models: {} } }), '"date"'],
+    [
+      'a price with a part missing',
+      changed({ prices: { date: '2030-01-01', models: { a: { input: 1 } } } }),
+      'needs "write5m"',
+    ],
     ['an agent without a role', changed({ roster: [{ name: 'Ada', project: 'X' }] }), '"role"'],
     [
       'two agents with one name',

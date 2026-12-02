@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Activity, Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
+import type { Activity, Need, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
 import { TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ActivitySection, doing, quietSince, Messages } from './Activity.tsx'
@@ -8,6 +8,7 @@ import { ago } from './ago.ts'
 import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
+import { figure, SpendingSection, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
 const later = (s: number) => Date.parse(at) + s * 1000
@@ -158,7 +159,7 @@ describe('the side panel', () => {
     expect(inPanelOrder(mixed, needs).map((p) => p.number)).toEqual([9, 8, 7])
     const agent = { ...grace, holds: { ...grace.holds, pulls: mixed } }
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
+      <Panel activity={undefined} spending={null} node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
     )
     expect([...html.matchAll(/href="(u\d)"/g)].map((m) => m[1])).toEqual(['u9', 'u8', 'u7'])
     expect(html).toContain('aria-current="true"')
@@ -184,7 +185,7 @@ describe('the side panel', () => {
     const session = { id: '1', status: 'busy' as const, since: at, startedAt: at, desktopId: null, folder: path }
     const strangers = node('Unnamed session', { type: 'session', holds: { ...grace.holds, pulls: [], sessions: [session] } })
     const html = renderToStaticMarkup(
-      <Panel activity={undefined} node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
+      <Panel activity={undefined} spending={null} node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
     )
     expect(html).toContain(`title="${path}"`)
     expect(html).toContain(`Unnamed session · ${shown}<`)
@@ -277,5 +278,45 @@ describe('activity', () => {
     const said = [{ from: 'Ada', at, text: '<b>One</b>\nTwo', failed: false }]
     const html = renderToStaticMarkup(<Messages said={said} now={later(60)} />)
     expect(html).toContain('&lt;b&gt;One&lt;/b&gt;\nTwo')
+  })
+})
+
+describe('spending', () => {
+  const day = (input: number, output: number, cost: number | null) => ({ input, output, cost })
+  const quiet = Array.from({ length: 5 }, () => day(0, 0, 0))
+  const spending: Spendings = {
+    agents: {
+      Grace: { week: [...quiet, day(1e6, 0, 1), day(3e6, 1e5, 9.8)], context: 250_000 },
+      Alan: { week: [...quiet, day(0, 0, 0), day(1e6, 0, 2.2)], context: null },
+    },
+    pricesFrom: '2030-01-01',
+    unpriced: [],
+  }
+  const project = node('Example', { type: 'project', children: [node('Grace'), node('Alan')] })
+  const html = (n: TreeNode, change: Partial<Spendings> = {}) =>
+    renderToStaticMarkup(
+      <SpendingSection node={n} spending={{ ...spending, ...change }} now={later(0)} />,
+    )
+
+  it('adds up a project from its agents, for the day and the week', () => {
+    expect(today(project, spending)).toEqual(day(4e6, 1e5, 12))
+    expect(html(project)).toContain('est. $12.00 · 4.1M tokens')
+    expect(html(project)).toContain('The last seven days: est. $13.00 · 5.1M tokens')
+    expect(html(node('Grace'))).toContain('Context now: 250k tokens')
+  })
+
+  it('says every figure in money is an estimate, and from when its prices are', () => {
+    for (const text of [html(project), html(node('Grace'))]) {
+      expect(text.match(/\$/g)!.length).toBe(text.match(/est\. \$/g)!.length)
+      expect(text).toContain('An estimate: tokens counted')
+      expect(text).toContain('list prices of 2030-01-01')
+    }
+  })
+
+  it('shows tokens and no money without prices, or with one missing', () => {
+    expect(figure(day(5, 1, null))).toBe('6 tokens')
+    expect(total([day(1, 1, 2), day(1, 1, null)]).cost).toBeNull()
+    expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
+    expect(html(project, { pricesFrom: null })).toContain('has no prices')
   })
 })

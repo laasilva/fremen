@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
+import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation } from './Activity.tsx'
 import { ago, duration } from './ago.ts'
 import { WORD, Words } from './Canvas.tsx'
 import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
+import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
 
 const Link = ({ url }: { url: string }) => (
@@ -84,6 +85,7 @@ type Props = {
   node: TreeNode
   needs: Need[]
   activity: Activity | undefined
+  spending: Spendings | null
   /** The item to show, when "Needs you" opened the panel. */
   item: string | null
   now: number
@@ -92,7 +94,7 @@ type Props = {
 }
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
-export function Panel({ node, needs, activity, item, now, close, next }: Props) {
+export function Panel({ node, needs, activity, spending, item, now, close, next }: Props) {
   const { sessions, pulls, merged, issues } = node.holds
   const [facts, setFacts] = useState<string | null>(null)
   const [talk, setTalk] = useState<string | null>(null)
@@ -231,6 +233,7 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
         </section>
       )}
       {activity && <ActivitySection activity={activity} now={now} talk={setTalk} />}
+      {spending && <SpendingSection node={node} spending={spending} now={now} />}
     </aside>
   )
 }

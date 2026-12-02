@@ -1,5 +1,14 @@
 import type { Config } from './config.ts'
-import type { Activities, HubState, MergedPull, Need, ServerEvents, Source, TreeNode } from './events.ts'
+import type {
+  Activities,
+  HubState,
+  MergedPull,
+  Need,
+  ServerEvents,
+  Source,
+  Spendings,
+  TreeNode,
+} from './events.ts'
 import type { Pulls } from './github/pulls.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { rankNeeds } from './needs.ts'
@@ -19,6 +28,7 @@ export class Hub {
   #tree: TreeNode
   #needs: Need[] = []
   #activity: Activities = {}
+  #spending: Spendings = { agents: {}, pricesFrom: null, unpriced: [] }
   #sessions: OpenSession[] | null = null
   #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
 
@@ -88,12 +98,23 @@ export class Hub {
     return this.#activity
   }
 
-  async refreshActivity(read: () => Promise<Activities>): Promise<void> {
+  spending(): Spendings {
+    return this.#spending
+  }
+
+  /** Activity and spending come out of the same transcripts, so they are read together. */
+  async refreshActivity(
+    read: () => Promise<{ activity: Activities; spending: Spendings }>,
+  ): Promise<void> {
     await this.#refresh('activity', async () => {
-      const activity = await read()
+      const { activity, spending } = await read()
       if (JSON.stringify(activity) !== JSON.stringify(this.#activity)) {
         this.#activity = activity
         this.#send('activity', activity)
+      }
+      if (JSON.stringify(spending) !== JSON.stringify(this.#spending)) {
+        this.#spending = spending
+        this.#send('spending', spending)
       }
       return null
     })

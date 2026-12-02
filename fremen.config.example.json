@@ -3,6 +3,15 @@
   "workspaceFolders": ["~/work/example"],
   "repositories": [{ "name": "example-org/example-app", "project": "Example" }],
   "githubEverySeconds": 120,
+  "prices": {
+    "date": "2026-12-02",
+    "models": {
+      "claude-fable-5-2": { "input": 8, "write5m": 10, "write1h": 16, "read": 0.2, "output": 40 },
+      "claude-opus-5-5": { "input": 4, "write5m": 5, "write1h": 8, "read": 0.2, "output": 20 },
+      "claude-sonnet-5-5": { "input": 2, "write5m": 2.5, "write1h": 4, "read": 0.1, "output": 10 },
+      "claude-haiku-5-5": { "input": 0.1, "write5m": 0.125, "write1h": 0.2, "read": 0.01, "output": 0.5 }
+    }
+  },
   "roster": [
     { "name": "Ada", "role": "Planner", "plans": true },
     { "name": "Grace", "role": "Coder", "project": "Example" },

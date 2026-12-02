@@ -57,6 +57,7 @@ export async function start({
       send('merged', hub.merged())
       send('needs', hub.needs())
       send('activity', hub.activity())
+      send('spending', hub.spending())
       const unsubscribe = hub.subscribe(send)
       streams.add(response)
       response.on('close', () => {

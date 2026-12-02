@@ -1,6 +1,6 @@
 import type { Activities, Activity, Said } from '../events.ts'
 import type { OpenSession } from '../sessions/read.ts'
-import type { Digest, MessageAt } from './digest.ts'
+import { dayOf, type Digest, type MessageAt } from './digest.ts'
 
 type TextOf = (sessionId: string, message: MessageAt) => Promise<string | null>
 
@@ -12,8 +12,6 @@ const firstLineOf = (text: string) => {
   const line = text.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
   return line.length > FIRST_LINE ? `${line.slice(0, FIRST_LINE)}…` : line
 }
-
-const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 
 /** Every message the followed sessions recorded, each with who it was to or from, when that is known. */
 function recorded(

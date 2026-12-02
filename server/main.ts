@@ -6,6 +6,7 @@ import { askGitHub } from './github/query.ts'
 import { Hub } from './hub.ts'
 import { poll } from './poll.ts'
 import { start } from './server.ts'
+import { spendings } from './spending.ts'
 import { listSessions } from './sessions/command.ts'
 import { checkProcess } from './sessions/process.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
@@ -44,8 +45,19 @@ try {
       () =>
         hub.refreshActivity(async () => {
           const sessions = hub.sessions()
-          digests = await transcripts.read(sessions.map((s) => s.id))
-          return activities(names, sessions, digests, textOf)
+          const owned = sessions.map((s) => ({
+            id: s.id,
+            owner: s.name !== null && names.has(s.name) ? s.name : null,
+          }))
+          digests = await transcripts.read(owned)
+          const contexts = new Map<string, number>()
+          for (const { id, owner } of owned)
+            if (owner)
+              contexts.set(owner, Math.max(contexts.get(owner) ?? 0, digests.get(id)?.context ?? 0))
+          return {
+            activity: await activities(names, sessions, digests, textOf),
+            spending: spendings(names, transcripts.used(), contexts, config.prices),
+          }
         }),
       SESSIONS_EVERY_MS,
     ),
@@ -64,7 +76,9 @@ try {
 
   const stop = () => {
     for (const stopPolling of polls) stopPolling()
-    void running.close().then(() => process.exit(0))
+    void Promise.all([running.close(), transcripts.save().catch(() => {})]).then(() =>
+      process.exit(0),
+    )
   }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
