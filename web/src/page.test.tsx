@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { TreeNode } from '../../server/events.ts'
 import { TopBar } from './App.tsx'
-import { NodeText } from './Canvas.tsx'
+import { NodeText, shortFolder } from './Canvas.tsx'
 import { ago } from './ago.ts'
 import { layout } from './layout.ts'
 
@@ -57,6 +57,19 @@ describe('the tree on the canvas', () => {
     const text = (n: TreeNode) => renderToStaticMarkup(<NodeText node={n} now={later(240)} />)
     expect(text(node('Ada', { status: 'busy' }))).toContain('Busy for 4 min')
     expect(text(node('Ada', { status: 'closed', since: null }))).toContain('Closed<')
+  })
+
+  it.each([
+    ['/work/example/tools', '…/example/tools'],
+    ['/work/a/b/c/example/tools', '…/example/tools'],
+    ['/work/tools', '/work/tools'],
+    ['/', '/'],
+  ])('shows the folder %s as %s', (path, shown) => {
+    expect(shortFolder(path)).toBe(shown)
+    const html = renderToStaticMarkup(
+      <NodeText node={node('x', { name: 'Unnamed session', folder: path })} now={later(0)} />,
+    )
+    expect(html).toContain(`>${shown}<`)
   })
 
   it('places every node once, no two in one place, and parents before their children', () => {

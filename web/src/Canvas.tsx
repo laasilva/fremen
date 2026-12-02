@@ -14,12 +14,18 @@ const WORD: Record<Status, string> = {
   unknown: 'Not read yet',
 }
 
+/** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
+export function shortFolder(path: string): string {
+  const parts = path.split('/').filter(Boolean)
+  return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : path
+}
+
 export function NodeText({ node, now }: { node: TreeNode; now: number }) {
   return (
     <>
       <strong>{node.name}</strong>
       {node.role && <span>{node.role}</span>}
-      {node.folder && <span className="folder">{node.folder}</span>}
+      {node.folder && <span className="folder">{shortFolder(node.folder)}</span>}
       {node.status && (
         <span className={`status status-${node.status}`}>
           {WORD[node.status]}
@@ -33,7 +39,7 @@ export function NodeText({ node, now }: { node: TreeNode; now: number }) {
 function FlowNode({ data }: NodeProps<TreeFlowNode>) {
   const now = useNow()
   return (
-    <div className={`node node-${data.node.type}`}>
+    <div className={`node node-${data.node.type}`} title={data.node.folder ?? undefined}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <NodeText node={data.node} now={now} />
       <Handle type="source" position={Position.Right} isConnectable={false} />
