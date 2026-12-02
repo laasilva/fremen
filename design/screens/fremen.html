@@ -8,7 +8,7 @@
   A drawing, not the product. Every agent, repository, pull request, decision, time and
   amount on this page is invented. Open it in a browser. Drag to move, scroll to zoom,
   click a node. The address takes: ?theme=dark|light  &panel=agent|talk|pull|decision|project
-  &only=you  &state=first|github  &zoom=0.8
+  &only=you  &state=first|github  &zoom=0.8  &x=0  &y=-380
 -->
 <style>
 :root{--bg:#0E1116;--dot:#1B222B;--surface:#161B22;--raised:#1D242D;--line:#2A323D;--line2:#3A4553;--text:#E8E6E1;--text2:#A7AEB8;--text3:#8B93A0;--you:#FFB65A;--you-ink:#2A1700;--you-text:#FFB65A;--you-wash:#2B2114;--work:#4FB6FF;--work-text:#6CC2FF;--bad:#FF8A80;--idle:#5B6470;--shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -277,12 +277,7 @@ body:not([data-state="github"]) .gh-down{display:none}
           <li><button class="leaf" data-open="pull"><span class="what">Larger text in the reader</span><span class="ref">lantern-app#15</span><span class="stage bad">Draft · conflicts</span></button></li>
         </ul>
       </li>
-      <li>
-        <button class="node agent closed" data-open="agent">
-          <span class="top"><span class="name">Noor</span><span class="faint">Designer</span><span class="state"><span class="mk closed" aria-hidden="true"></span>Closed · 3 days</span></span>
-          <p>No session is open. It holds nothing.</p>
-        </button>
-      </li>
+      <li><button class="leaf fold" data-open="agent"><span class="mk closed" aria-hidden="true"></span>Noor · Designer · closed 3 days · holds nothing</button></li>
     </ul>
   </li>
 
@@ -434,7 +429,7 @@ body:not([data-state="github"]) .gh-down{display:none}
 (function () {
   var q = new URLSearchParams(location.search), root = document.documentElement, body = document.body;
   var world = document.getElementById('world'), canvas = document.getElementById('canvas');
-  var z = parseFloat(q.get('zoom')) || 1, x = 0, y = 0;
+  var z = parseFloat(q.get('zoom')) || 1, x = parseFloat(q.get('x')) || 0, y = parseFloat(q.get('y')) || 0;
   function theme(t) { root.dataset.theme = t; document.getElementById('theme').textContent = t === 'light' ? 'Dark' : 'Light'; }
   theme(q.get('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   document.getElementById('theme').onclick = function () { theme(root.dataset.theme === 'light' ? 'dark' : 'light'); };

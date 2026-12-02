@@ -9,12 +9,13 @@ The information design and the drawings for the first version, for issue #7. By 
 - `screens/fremen.html` is the drawing. Open it in a browser. It needs no server and loads nothing from the network. Drag to move, scroll to zoom, click a node.
 - `renders/` holds pictures of it, taken with headless Chrome on 2026-12-02, for reading on GitHub.
 
-The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `talk`, `pull`, `decision` or `project`; `&only=you`; `&state=first` or `github`; `&zoom=0.8`.
+The address chooses what the drawing shows: `?theme=dark` or `light`; `&panel=agent`, `talk`, `pull`, `decision` or `project`; `&only=you`; `&state=first` or `github`; `&zoom=0.8`; `&x=` and `&y=` to start moved.
 
 | Picture | What it shows |
 | --- | --- |
 | `wide-dark.png` | The whole page on a wide screen |
 | `laptop-light.png` | The same on a laptop, in light |
+| `wide-dark-moved.png` | The canvas moved down, to the foot of the tree and a folded branch |
 | `wide-light-agent.png` | One agent's panel: activity, messages, spending |
 | `laptop-dark-conversation.png` | A conversation between two agents, opened in the panel |
 | `needs-you-only.png` | "Only what needs you", with a decision's panel |
@@ -52,7 +53,9 @@ Left to right, not top to bottom, because every node is a line of words. Rows st
 
 A decision asked of the owner belongs to a project, not to an agent, so it hangs from the project, above its agents.
 
-**Folding.** A closed agent's node is dashed and has no strip. Helpers fold to one line. "Only what needs you" folds away every branch with nothing amber on it.
+**Where the shape comes from.** The sessions themselves are peers: nothing on the machine says one session works for another. The tree's shape comes from the roster in the hub's configuration, which says who plans and who is on which project.
+
+**Folding.** A branch where nothing moves folds to one line: a closed agent that holds nothing is "Noor · Designer · closed 3 days · holds nothing". A closed agent that still holds work keeps its node, dashed and with no strip, so what it holds can be seen. Helpers fold to one line. "Only what needs you" folds away every branch with nothing amber on it.
 
 **Moving.** Drag to pan. Scroll, or the buttons, to zoom. "Fit" shows the whole tree. A small map shows where the view is. With the keyboard: Tab goes through the nodes in reading order, Enter opens one, Escape closes the panel.
 
