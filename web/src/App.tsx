@@ -5,12 +5,13 @@ import { Canvas } from './Canvas.tsx'
 import { allNodes, holderOf } from './holding.ts'
 import { NeedsList, SinceLine } from './Needs.tsx'
 import { Panel } from './Panel.tsx'
+import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
 import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
-  const { hub, tree, merged, needs, activity, connected } = useHub()
+  const { hub, tree, merged, needs, activity, spending, connected } = useHub()
   const now = useNow()
   const [shown, setShown] = useState<{ node: string; item: string | null } | null>(null)
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
@@ -27,6 +28,7 @@ export function App() {
   return (
     <main>
       <TopBar hub={hub} merged={merged} connected={connected} now={now}>
+        {spending && <p>Today, everyone: {figure(everyone(spending))}</p>}
         <NeedsList needs={needs} now={now} open={open} />
         <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
       </TopBar>
@@ -37,6 +39,7 @@ export function App() {
               tree={tree}
               needs={needs}
               activity={activity}
+              spending={spending}
               selected={shown?.node ?? null}
               moveTo={moveTo}
               select={(id) => setShown({ node: id, item: null })}
@@ -48,6 +51,7 @@ export function App() {
             node={node}
             needs={needs}
             activity={node.type === 'agent' ? activity[node.name] : undefined}
+            spending={spending}
             item={shown?.item ?? null}
             now={now}
             close={close}

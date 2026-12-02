@@ -48,6 +48,7 @@ can read what the page shows.
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
+| `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
 | `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
 
 ### An agent's colour
@@ -79,8 +80,28 @@ text.
 - "Could not be delivered" is recorded. Whether a message was read or answered isn't, so the page
   doesn't say.
 - `local/transcripts.json` holds how far each transcript was read, so a restart doesn't read it all
-  again. It also holds tool names and times, and each message's address or its sender's recorded
-  name. It holds no message text. Only you can read the file, and git ignores it.
+  again. It also holds tool names and times, each message's address or its sender's recorded name,
+  and the ids and tokens of the answers counted. It holds no message text. Only you can read the file, and git ignores it.
+
+### What it costs
+
+A node says what its agent used today, and the panel has the last seven days. A project adds up its
+agents.
+
+- **Tokens** are the fact: what the API counted for each answer, each answer once, helpers included.
+  "In" counts the cache.
+- **Money is an estimate,** and every figure says so. It is those tokens at the prices in `prices`,
+  in US dollars for a million tokens. The example has the list prices of 2026-12-02, from
+  <https://platform.claude.com/docs/en/about-claude/pricing>. Change them, and their `date`, when the
+  list changes. Without `prices` the page shows tokens only. With a model that has no price, the sum
+  in money is left out, and the panel names the model.
+- **Not in the estimate:** web searches, the higher price for US-only requests, and Haiku 5.5's
+  higher price for prompts over 100,000 tokens. Fast mode needs a price of its own, named
+  `<model>-fast`.
+- It counts the sessions this hub has followed, and keeps a week. A session that closed before the
+  hub first saw it isn't counted.
+- Your plan's limits aren't shown. Claude Code gives them only to `/usage` and to a status line
+  command, which is a setting the hub doesn't change.
 
 ### What needs you
 

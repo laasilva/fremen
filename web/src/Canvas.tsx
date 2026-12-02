@@ -9,12 +9,22 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
-import type { Activities, Activity, Need, Status, Summary, TreeNode } from '../../server/events.ts'
+import type {
+  Activities,
+  Activity,
+  Need,
+  Spendings,
+  Spent,
+  Status,
+  Summary,
+  TreeNode,
+} from '../../server/events.ts'
 import { doing, quietSince, Strip } from './Activity.tsx'
 import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
 import { Mark } from './Mark.tsx'
+import { figure, today } from './Spending.tsx'
 import { useNow } from './useHub.ts'
 
 export const WORD: Record<Status, string> = {
@@ -41,9 +51,9 @@ function StateMark({ summary, needs }: { summary: Summary | null; needs: number 
 }
 
 /** Who and how, its sessions and what it is doing, what it holds in words, and a strip of its day. */
-type TextProps = { node: TreeNode; needs: number; activity?: Activity; now: number }
+type TextProps = { node: TreeNode; needs: number; activity?: Activity; spent?: Spent | null; now: number }
 
-export function NodeText({ node, needs, activity, now }: TextProps) {
+export function NodeText({ node, needs, activity, spent, now }: TextProps) {
   const quiet = quietSince(node.status, activity, now)
   const since = quiet ?? node.since
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
@@ -77,6 +87,7 @@ export function NodeText({ node, needs, activity, now }: TextProps) {
         )}
       </span>
       {activity && <Strip parts={activity.strip} />}
+      {spent && <span className="spent">Today {figure(spent)}</span>}
     </>
   )
 }
@@ -84,16 +95,18 @@ export function NodeText({ node, needs, activity, now }: TextProps) {
 const Select = createContext<{
   selected: string | null
   activity: Activities
+  spending: Spendings | null
   select: (id: string) => void
 }>({
   selected: null,
   activity: {},
+  spending: null,
   select: () => {},
 })
 
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
-  const { selected, activity, select } = useContext(Select)
+  const { selected, activity, spending, select } = useContext(Select)
   return (
     <button
       type="button"
@@ -107,6 +120,7 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
         node={node}
         needs={needs}
         activity={node.type === 'agent' ? activity[node.name] : undefined}
+        spent={spending && node.type !== 'session' ? today(node, spending) : null}
         now={now}
       />
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
@@ -127,6 +141,7 @@ type Props = {
   tree: TreeNode
   needs: Need[]
   activity: Activities
+  spending: Spendings | null
   selected: string | null
   select: (id: string) => void
   /** The node to bring into view. It changes when "Needs you" opens an item. */
@@ -140,7 +155,7 @@ export const Canvas = (props: Props) => (
   </ReactFlowProvider>
 )
 
-function Flow({ tree, needs, activity, selected, select, moveTo }: Props) {
+function Flow({ tree, needs, activity, spending, selected, select, moveTo }: Props) {
   const { nodes, edges } = useMemo(() => layout(tree, needs), [tree, needs])
   const { setCenter, getZoom } = useReactFlow()
   useEffect(() => {
@@ -153,7 +168,7 @@ function Flow({ tree, needs, activity, selected, select, moveTo }: Props) {
     // Only a new target moves the canvas. A later reading of the tree must not.
   }, [moveTo])
   return (
-    <Select value={{ selected, activity, select }}>
+    <Select value={{ selected, activity, spending, select }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

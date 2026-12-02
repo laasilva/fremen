@@ -1,9 +1,10 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenSession } from '../sessions/read.ts'
 import { activities, conversation } from './activity.ts'
+import { spendings } from '../spending.ts'
 import { Transcripts } from './follow.ts'
 
 // Every line here is invented. No line of a real transcript belongs in this repository.
@@ -76,7 +77,11 @@ const session = (id: string, name: string | null, change: Partial<OpenSession> =
 })
 const names = new Set(['Ada', 'Grace', 'Alan'])
 const see = async (sessions: OpenSession[], follower = new Transcripts(home, record)) => {
-  const digests = await follower.read(sessions.map((s) => s.id))
+  const digests = await follower.read(
+    sessions.map((s) => ({ id: s.id, owner: s.name })),
+    now,
+  )
+  await follower.save(now)
   const text = follower.text.bind(follower)
   return {
     shown: await activities(names, sessions, digests, text, now),
@@ -258,17 +263,128 @@ describe('what a line can get wrong', () => {
   })
 })
 
+describe('the tokens', () => {
+  const answer = (id: string, minute: number, tokens: number[], change: object = {}) =>
+    line({
+      parentUuid: null,
+      type: 'assistant',
+      timestamp: at(minute),
+      message: {
+        id,
+        model: 'model-a',
+        content: [],
+        usage: {
+          input_tokens: tokens[0],
+          cache_creation_input_tokens: tokens[1]! + tokens[2]!,
+          cache_creation: { ephemeral_5m_input_tokens: tokens[1], ephemeral_1h_input_tokens: tokens[2] },
+          cache_read_input_tokens: tokens[3],
+          output_tokens: tokens[4],
+        },
+        ...change,
+      },
+    })
+  const prices = {
+    date: '2030-01-01',
+    models: { 'model-a': { input: 4, write5m: 5, write1h: 8, read: 0.5, output: 20 } },
+  }
+  const spend = async (sessions: OpenSession[]) => {
+    const follower = new Transcripts(home, record)
+    const digests = await follower.read(sessions.map((s) => ({ id: s.id, owner: s.name })), now)
+    const contexts = new Map(sessions.map((s) => [s.name!, digests.get(s.id)?.context ?? 0]))
+    await follower.save(now)
+    return spendings(names, follower.used(), contexts, prices, now)
+  }
+
+  it('match a count done by hand, and an answer repeated on several lines counts once', async () => {
+    writeFileSync(
+      path('a'),
+      answer('msg_1', 1, [100, 200, 1000, 10_000, 50]).repeat(3) +
+        answer('msg_2', 2, [10, 0, 500, 12_000, 150]) +
+        answer('msg_x', 3, [9, 9, 9, 9, 9], { model: '<synthetic>' }),
+    )
+    const { agents, unpriced } = await spend([session('a', 'Ada')])
+    const today = agents.Ada!.week.at(-1)!
+    // In: 100+200+1000+10000 and 10+500+12000. Out: 50+150.
+    expect([today.input, today.output]).toEqual([11_300 + 12_510, 200])
+    // 110*4 + 200*5 + 1500*8 + 22000*0.5 + 200*20 = 28440, for a million tokens.
+    expect(today.cost).toBeCloseTo(0.02844, 10)
+    expect(agents.Ada!.week.slice(0, 6).every((d) => d.input === 0 && d.cost === 0)).toBe(true)
+    expect(agents.Ada!.context).toBe(12_510)
+    expect(unpriced).toEqual([])
+  })
+
+  it('count an answer once when two files hold it, and a helper as its session', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]))
+    writeFileSync(path('g'), answer('msg_1', 1, [100, 0, 0, 0, 10]) + answer('msg_2', 2, [5, 0, 0, 0, 1]))
+    mkdirSync(join(home, 'projects', 'example', 'a', 'subagents'), { recursive: true })
+    writeFileSync(
+      join(home, 'projects', 'example', 'a', 'subagents', 'h.jsonl'),
+      answer('msg_3', 3, [7, 0, 0, 0, 2]).replace('"type"', '"isSidechain":true,"type"'),
+    )
+    const { agents } = await spend([session('a', 'Ada'), session('g', 'Grace')])
+    expect(agents.Ada!.week.at(-1)).toMatchObject({ input: 107, output: 12 })
+    expect(agents.Grace!.week.at(-1)).toMatchObject({ input: 5, output: 1 })
+    expect(agents.Ada!.context).toBe(100)
+  })
+
+  it('still count after the session has closed and the hub was started again', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]))
+    await spend([session('a', 'Ada')])
+    expect((await spend([])).agents.Ada!.week.at(-1)).toMatchObject({ input: 100, output: 10 })
+  })
+
+  it('still count after its file is gone, while the others are read', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]))
+    writeFileSync(path('g'), answer('msg_2', 1, [5, 0, 0, 0, 1]))
+    await spend([session('a', 'Ada'), session('g', 'Grace')])
+    rmSync(path('a'))
+    appendFileSync(path('g'), answer('msg_3', 2, [7, 0, 0, 0, 2]))
+    const { agents } = await spend([session('a', 'Ada'), session('g', 'Grace')])
+    expect(agents.Ada!.week.at(-1)).toMatchObject({ input: 100, output: 10 })
+    expect(agents.Grace!.week.at(-1)).toMatchObject({ input: 12, output: 3 })
+  })
+
+  it('stay when a shorter file takes the place of the one they were in', async () => {
+    const two = answer('msg_1', 1, [100, 0, 0, 0, 10]) + answer('msg_2', 2, [100, 0, 0, 0, 10])
+    writeFileSync(path('a'), two + answer('msg_3', 3, [100, 0, 0, 0, 10]))
+    await spend([session('a', 'Ada')])
+    writeFileSync(path('a'), two)
+    expect((await spend([session('a', 'Ada')])).agents.Ada!.week.at(-1)).toMatchObject({ input: 300, output: 30 })
+  })
+
+  it('and the activity go on when a helper cannot be read', async () => {
+    writeFileSync(path('a'), answer('msg_1', 1, [100, 0, 0, 0, 10]) + call('t1', 'Read', 1))
+    const helpers = join(home, 'projects', 'example', 'a', 'subagents')
+    mkdirSync(helpers, { recursive: true })
+    symlinkSync(join(home, 'gone'), join(helpers, 'a.jsonl'))
+    writeFileSync(join(helpers, 'b.jsonl'), answer('msg_2', 2, [7, 0, 0, 0, 2]))
+    expect((await spend([session('a', 'Ada')])).agents.Ada!.week.at(-1)).toMatchObject({ input: 107, output: 12 })
+    expect((await see([session('a', 'Ada')])).shown.Ada!.calls).toHaveLength(1)
+  })
+
+  it('give no money for a model without a price, rather than a part of it', async () => {
+    writeFileSync(
+      path('a'),
+      answer('msg_1', 1, [100, 0, 0, 0, 10]) + answer('msg_2', 2, [1, 0, 0, 0, 1], { model: 'model-b' }),
+    )
+    const { agents, unpriced } = await spend([session('a', 'Ada')])
+    expect(agents.Ada!.week.at(-1)).toEqual({ input: 101, output: 11, cost: null })
+    expect(unpriced).toEqual(['model-b'])
+  })
+})
+
 describe('following a transcript', () => {
   it('goes on with the others when one cannot be read, and looks for that one again', async () => {
     const follower = new Transcripts(home, record)
     writeFileSync(path('a'), call('t1', 'Read', 1))
     writeFileSync(path('g'), call('t1', 'Read', 1))
-    await follower.read(['a', 'g'])
+    const both = [{ id: 'a', owner: 'Ada' }, { id: 'g', owner: 'Grace' }]
+    await follower.read(both)
     rmSync(path('a'))
-    expect([...(await follower.read(['a', 'g'])).keys()]).toEqual(['g'])
+    expect([...(await follower.read(both)).keys()]).toEqual(['g'])
     mkdirSync(join(home, 'projects', 'moved'))
     writeFileSync(join(home, 'projects', 'moved', 'a.jsonl'), call('t1', 'Read', 1) + call('t2', 'Edit', 2))
-    expect((await follower.read(['a', 'g'])).get('a')!.calls.map((c) => c.name)).toEqual(['Read', 'Edit'])
+    expect((await follower.read(both)).get('a')!.calls.map((c) => c.name)).toEqual(['Read', 'Edit'])
   })
 
   it('waits for an unfinished line, then reads only what is new', async () => {
@@ -303,6 +419,9 @@ describe('following a transcript', () => {
   it('opens no file for a session it is not given, or whose id is not a file name', async () => {
     writeFileSync(path('b'), call('t1', 'Read', 1))
     const follower = new Transcripts(home, record)
-    expect([...(await follower.read(['../example/b', 'missing']))]).toEqual([])
+    expect([...(await follower.read([
+      { id: '../example/b', owner: 'Ada' },
+      { id: 'missing', owner: 'Ada' },
+    ]))]).toEqual([])
   })
 })

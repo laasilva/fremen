@@ -10,12 +10,19 @@ export type Agent = { name: string; role: string; project: string | null; plans:
 /** `project` is null when the configuration doesn't tie the repository to one. */
 export type Repository = { name: string; project: string | null }
 
+/** US dollars for a million tokens. `write5m` and `write1h` write the cache, and `read` reads it. */
+export type Price = { input: number; write5m: number; write1h: number; read: number; output: number }
+
+/** `date` is when the prices were read off the list, and shows beside every estimate. */
+export type Prices = { date: string; models: Record<string, Price> }
+
 export type Config = {
   port: number
   workspaceFolders: string[]
   repositories: Repository[]
   githubEverySeconds: number
   roster: Agent[]
+  prices: Prices | null
 }
 
 /** A problem the person starting the hub can fix. Its message is one sentence, shown as it is. */
@@ -41,6 +48,23 @@ function folder(value: unknown, home: string): string {
   const path = value === '~' ? home : value.startsWith('~/') ? join(home, value.slice(2)) : value
   if (!isAbsolute(path)) fail(`the workspace folder "${value}" must start with / or ~/`)
   return resolve(path)
+}
+
+const KINDS = ['input', 'write5m', 'write1h', 'read', 'output'] as const
+
+function pricesOf(raw: unknown): Prices | null {
+  if (raw === undefined) return null
+  if (!isRecord(raw) || !isText(raw.date) || !/^\d{4}-\d{2}-\d{2}$/.test(raw.date))
+    fail('"prices" must have a "date", as 2030-01-31, and "models"')
+  if (!isRecord(raw.models)) fail('"prices" must have "models"')
+  const models = Object.entries(raw.models).map(([model, p]): [string, Price] => {
+    const price = isRecord(p) ? p : {}
+    for (const kind of KINDS)
+      if (typeof price[kind] !== 'number' || !(price[kind] >= 0))
+        fail(`the price of "${model}" needs "${kind}", in US dollars for a million tokens`)
+    return [model, price as Price]
+  })
+  return { date: raw.date, models: Object.fromEntries(models) }
 }
 
 export function parseConfig(text: string, home = homedir()): Config {
@@ -88,6 +112,7 @@ export function parseConfig(text: string, home = homedir()): Config {
     fail('exactly one agent in "roster" must have "plans": true')
 
   return {
+    prices: pricesOf(raw.prices),
     port,
     workspaceFolders: folders.map((f) => folder(f, home)),
     repositories,

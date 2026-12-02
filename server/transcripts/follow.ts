@@ -1,18 +1,30 @@
 import { mkdir, open, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { add, emptyDigest, type Digest, type MessageAt } from './digest.ts'
-import { factsOf, isTurn, messageText } from './line.ts'
+import { add, addUsage, dayOf, emptyDigest, weekTo, type Digest, type MessageAt } from './digest.ts'
+import { factsOf, isTurn, messageText, parse, usageOf } from './line.ts'
 
 const CHUNK = 4 * 1024 * 1024
 const NEWLINE = 10
 
-/** Reads what was added since `digest.offset`. An unfinished last line waits for the next read. */
-export async function readOn(path: string, digest: Digest): Promise<Digest> {
+/** The answers already counted, with their day. A resumed session's file repeats another's answers. */
+export type Counted = Record<string, string>
+
+/**
+ * Reads what was added since `digest.offset`. An unfinished last line waits for the next read. Of a
+ * helper's transcript only the tokens are taken.
+ */
+export async function readOn(
+  path: string,
+  digest: Digest,
+  counted: Counted,
+  helper = false,
+): Promise<Digest> {
   const file = await open(path, 'r')
   try {
     const { size } = await file.stat()
-    // A file shorter than what was read is another file under the same name.
-    const next = size < digest.offset ? emptyDigest() : digest
+    // A file shorter than what was read is another file under the same name. The tokens were spent, and
+    // `counted` has their answers, so they stay.
+    const next = size < digest.offset ? { ...emptyDigest(), usage: digest.usage } : digest
     let rest: Buffer = Buffer.alloc(0)
     let at = next.offset
     while (at < size) {
@@ -24,7 +36,17 @@ export async function readOn(path: string, digest: Digest): Promise<Digest> {
       let from = 0
       for (let to = data.indexOf(NEWLINE); to >= 0; to = data.indexOf(NEWLINE, from)) {
         const line = data.subarray(from, to)
-        if (isTurn(line)) add(next, factsOf(line), next.offset, line.length)
+        if (isTurn(line)) {
+          const turn = parse(line)
+          if (!helper) add(next, factsOf(turn), next.offset, line.length)
+          const usage = usageOf(turn)
+          if (usage && !helper && !usage.aside)
+            next.context = usage.tokens.slice(0, 4).reduce((a, b) => a + b, 0)
+          if (usage && !(usage.id in counted)) {
+            counted[usage.id] = dayOf(new Date(usage.at))
+            addUsage(next, usage)
+          }
+        }
         next.offset += line.length + 1
         from = to + 1
       }
@@ -50,8 +72,24 @@ async function find(folder: string, sessionId: string): Promise<string | null> {
   return null
 }
 
-/** `path` is null when the file couldn't be read there, and is looked for again. */
-type Saved = Record<string, { path: string | null; digest: Digest }>
+/** The transcripts of the helpers a session started, beside its own. */
+async function helpersOf(path: string): Promise<string[]> {
+  const folder = join(path.replace(/\.jsonl$/, ''), 'subagents')
+  const names = await readdir(folder).catch(() => [])
+  return names.filter((n) => n.endsWith('.jsonl')).map((n) => join(folder, n))
+}
+
+/** `owner` is the roster's agent it belongs to. Its tokens still count after the session closes. */
+type Followed = {
+  /** Null when the file couldn't be read there, and is looked for again. */
+  path: string | null
+  owner: string | null
+  digest: Digest
+  helpers: Record<string, Digest>
+}
+type Saved = { version: 3; sessions: Record<string, Followed>; counted: Counted }
+
+const SAVE_EVERY_MS = 10_000
 
 /** Follows the transcripts of the sessions it is given, and of no other. */
 export class Transcripts {
@@ -59,6 +97,7 @@ export class Transcripts {
   readonly #record: string
   #known: Saved | null = null
   #saved = ''
+  #savedAt = 0
 
   /** `record` is the hub's own local file. It holds what `Digest` does, for each session. */
   constructor(folder: string, record: string) {
@@ -66,29 +105,47 @@ export class Transcripts {
     this.#record = record
   }
 
-  async read(sessionIds: string[]): Promise<Map<string, Digest>> {
+  async read(
+    sessions: { id: string; owner: string | null }[],
+    now = new Date(),
+  ): Promise<Map<string, Digest>> {
     const known = (this.#known ??= await this.#load())
     const read = new Map<string, Digest>()
-    for (const id of sessionIds) {
-      const path = known[id]?.path ?? (await find(this.#folder, id))
+    for (const { id, owner } of sessions) {
+      const before = known.sessions[id]
+      const path = before?.path ?? (await find(this.#folder, id))
       if (!path) continue
-      const before = known[id]?.digest ?? emptyDigest()
+      const digest = before?.digest ?? emptyDigest()
+      const helpers = before?.helpers ?? {}
+      const followed: Followed = (known.sessions[id] = { path, owner, digest, helpers })
       try {
-        const digest = await readOn(path, before)
-        known[id] = { path, digest }
-        read.set(id, digest)
+        followed.digest = await readOn(path, digest, known.counted)
+        read.set(id, followed.digest)
       } catch {
-        // One that can't be read, such as a deleted one, doesn't stop the others.
-        known[id] = { path: null, digest: before }
+        // One that can't be read, such as a deleted one, doesn't stop the others. Its tokens still count.
+        followed.path = null
+        continue
+      }
+      for (const h of await helpersOf(path)) {
+        const helper = (helpers[h] ??= emptyDigest())
+        helpers[h] = await readOn(h, helper, known.counted, true).catch(() => helper)
       }
     }
-    await this.#save(known)
+    this.#forget(known, weekTo(now)[0]!)
+    if (now.getTime() - this.#savedAt >= SAVE_EVERY_MS) await this.save(now)
     return read
+  }
+
+  /** Every transcript's tokens, with whose they are, a closed session's that was followed included. */
+  used(): { owner: string | null; usage: Digest['usage'] }[] {
+    return Object.values(this.#known?.sessions ?? {}).flatMap(({ owner, digest, helpers }) =>
+      [digest, ...Object.values(helpers)].map((d) => ({ owner, usage: d.usage })),
+    )
   }
 
   /** The text of one message, read again from where it is. */
   async text(sessionId: string, m: MessageAt): Promise<string | null> {
-    const path = this.#known?.[sessionId]?.path
+    const path = this.#known?.sessions[sessionId]?.path
     if (!path) return null
     const file = await open(path, 'r')
     try {
@@ -100,17 +157,28 @@ export class Transcripts {
     }
   }
 
+  /** Only the last week is shown, so nothing older is kept. */
+  #forget(known: Saved, first: string): void {
+    for (const [id, day] of Object.entries(known.counted)) if (day < first) delete known.counted[id]
+    for (const { digest, helpers } of Object.values(known.sessions))
+      for (const d of [digest, ...Object.values(helpers)])
+        for (const day of Object.keys(d.usage)) if (day < first) delete d.usage[day]
+  }
+
   async #load(): Promise<Saved> {
     try {
       const saved = JSON.parse(await readFile(this.#record, 'utf8'))
-      return saved?.version === 2 ? saved.sessions : {}
+      if (saved?.version === 3) return saved
     } catch {
-      return {}
+      // There is none yet, or it was cut off. The transcripts are read again from the start.
     }
+    return { version: 3, sessions: {}, counted: {} }
   }
 
-  async #save(sessions: Saved): Promise<void> {
-    const text = JSON.stringify({ version: 2, sessions })
+  async save(now = new Date()): Promise<void> {
+    if (!this.#known) return
+    this.#savedAt = now.getTime()
+    const text = JSON.stringify(this.#known)
     if (text === this.#saved) return
     await mkdir(dirname(this.#record), { recursive: true })
     await writeFile(`${this.#record}.new`, text, { mode: 0o600 })

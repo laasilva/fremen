@@ -179,7 +179,24 @@ export type Activity = {
 /** By the name of the roster's agent. */
 export type Activities = Record<string, Activity>
 
+/** Tokens in (the cache included) and out, and what they would cost at list prices. */
+export type Spent = {
+  input: number
+  output: number
+  /** An estimate in US dollars, or null when a model used has no price in the configuration. */
+  cost: number | null
+}
+
+export type Spendings = {
+  /** By the name of the roster's agent: the last seven days, today last, and its context now. */
+  agents: Record<string, { week: Spent[]; context: number | null }>
+  /** The date of the price table, or null without one. */
+  pricesFrom: string | null
+  /** Models used this week that the table has no price for. */
+  unpriced: string[]
+}
+
 /** One message of a conversation the page opened. */
 export type Said = { from: string; at: string; text: string; failed: boolean }
 
-export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[]; activity: Activities }
+export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[]; activity: Activities; spending: Spendings }
