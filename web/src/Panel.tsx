@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation } from './Activity.tsx'
 import { ago, duration } from './ago.ts'
-import { WORD } from './Canvas.tsx'
-import { groupWords, inPanelOrder, itemOf, needsIn, shortFolder, summaryWords } from './holding.ts'
+import { WORD, Words } from './Canvas.tsx'
+import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
 import { checks, shortName, standing } from './standing.ts'
 
 const Link = ({ url }: { url: string }) => (
@@ -160,9 +160,11 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
       </h2>
       <p>{node.role ?? ''}</p>
       <p>
-        {node.summary
-          ? summaryWords(node.summary, needsIn(node, needs)) || 'No pull request'
-          : groupWords(node)}
+        {node.summary?.state === 'none' ? (
+          'No pull request'
+        ) : (
+          <Words parts={partsOf(node, needsIn(node, needs))} />
+        )}
       </p>
       {next && (
         <button type="button" onClick={next}>
@@ -183,7 +185,7 @@ export function Panel({ node, needs, activity, item, now, close, next }: Props) 
       )}
       {pulls.length > 0 && (
         <section>
-          <h3>{node.type === 'agent' ? 'Open pull requests' : 'Open, with no agent of the roster'}</h3>
+          <h3>{node.type === 'agent' ? 'Open pull requests' : `Pull requests ${noAuthor(node)}`}</h3>
           <ul>
             {inPanelOrder(pulls, needs).map((p) => (
               <li key={p.url} {...at(itemOf('pull', p))}>

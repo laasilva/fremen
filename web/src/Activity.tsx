@@ -4,11 +4,19 @@ import { ago, duration } from './ago.ts'
 
 const QUIET_AFTER = 10 * 60_000
 
-/** In a turn, with no tool call for 10 minutes and none running. */
-export function isQuiet(status: Status | null, activity: Activity | undefined, now: number) {
+/**
+ * When an agent went quiet: in a turn, with no tool call for 10 minutes and none running. It is the
+ * time of its last call, or null when it isn't quiet.
+ */
+export function quietSince(
+  status: Status | null,
+  activity: Activity | undefined,
+  now: number,
+): string | null {
   const last = activity?.calls[0]
-  if (status !== 'busy' || !last || activity.calls.some((c) => c.end === null)) return false
-  return now - Date.parse(last.end ?? last.at) > QUIET_AFTER
+  if (status !== 'busy' || !last || activity.calls.some((c) => c.end === null)) return null
+  const at = last.end ?? last.at
+  return now - Date.parse(at) > QUIET_AFTER ? at : null
 }
 
 /** One line on what an agent is doing: tool names and times, and nothing a tool was given. */

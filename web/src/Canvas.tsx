@@ -8,11 +8,11 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { createContext, useContext, useEffect, useMemo } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
 import type { Activities, Activity, Need, Status, TreeNode } from '../../server/events.ts'
-import { doing, isQuiet, Strip } from './Activity.tsx'
+import { doing, quietSince, Strip } from './Activity.tsx'
 import { duration } from './ago.ts'
-import { groupWords, shortFolder, summaryWords } from './holding.ts'
+import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
 import { useNow } from './useHub.ts'
 
@@ -24,27 +24,46 @@ export const WORD: Record<Status, string> = {
   unknown: 'Not read yet',
 }
 
+export const Words = ({ parts }: { parts: Part[] }) =>
+  parts.map((p, i) => (
+    <Fragment key={p.text}>
+      {i > 0 && ' · '}
+      {p.forYou && <span className="for-you">◆ </span>}
+      {p.text}
+    </Fragment>
+  ))
+
+/** Who and how, its sessions and what it is doing, what it holds in words, and a strip of its day. */
 type TextProps = { node: TreeNode; needs: number; activity?: Activity; now: number }
 
 export function NodeText({ node, needs, activity, now }: TextProps) {
+  const quiet = quietSince(node.status, activity, now)
+  const since = quiet ?? node.since
   return (
     <>
-      <strong>{node.name}</strong>
-      {node.role && <span>{node.role}</span>}
-      {node.status && (
-        <span className={`status status-${node.status}`}>
-          {isQuiet(node.status, activity, now) ? 'Quiet' : WORD[node.status]}
-          {node.since && ` for ${duration(node.since, now)}`}
+      <div className="top">
+        <strong>{node.name}</strong>
+        {node.role && <span className="role">{node.role}</span>}
+        {node.status && (
+          <span className={`status status-${node.status}`}>
+            {quiet ? 'Quiet' : WORD[node.status]}
+            {since && ` for ${duration(since, now)}`}
+          </span>
+        )}
+      </div>
+      {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
+      {node.type === 'agent' && node.status !== 'closed' && (
+        <span>
+          {[
+            node.holds.sessions.length > 1 && `${node.holds.sessions.length} sessions`,
+            doing(activity, now),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       )}
-      {activity && node.status !== 'closed' && <span>{doing(activity, now)}</span>}
-      {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
-      {node.type === 'agent' && node.holds.sessions.length > 1 && (
-        <span>{node.holds.sessions.length} sessions</span>
-      )}
       <span className="words">
-        {needs > 0 && <span className="for-you">◆ </span>}
-        {node.summary ? summaryWords(node.summary, needs) : groupWords(node)}
+        <Words parts={partsOf(node, needs)} />
       </span>
       {activity && <Strip parts={activity.strip} />}
     </>

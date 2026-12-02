@@ -59,7 +59,7 @@ It comes from the agent's open pull requests and those merged today, the first t
 - **Green:** none is open and at least one merged today.
 - **No highlight:** none of these.
 
-The node says the same in words, such as "1 in trouble · 2 for you · 3 open · 2 merged today".
+The node says the same in words, such as "1 in trouble · 2 for you · 3 more open · 2 merged today".
 
 ### What an agent is doing
 
