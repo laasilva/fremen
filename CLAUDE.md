@@ -11,6 +11,12 @@ small local server and one page in the browser. Named Fremen by the owner on 202
 - **It lives here,** in a repository of its own, and is called Fremen.
 - **This PC first** (Linux under WSL, with the browser on Windows). It must stay possible to run it
   on macOS and on plain Linux later, so nothing is written that only works under WSL.
+- **The page is a canvas to move around, not a board of cards.** The owner looked at the first
+  design, a ranked queue with columns of cards, and said it should be more like a navigable canvas
+  with the orchestrator and its agents as a live tree (her reference is affectUI's "Agent Tree")
+  and less like an issue tracker's dashboard. So: the planner at the root, the projects and their
+  agents below, what each agent holds hanging from it, and the page panned and zoomed. What needs
+  the owner shows on the tree itself, on the node it belongs to, with a small bar of totals.
 - **Read-only at first.** It shows when something needs the owner, with links to the pull requests
   and issues; it sends no message and changes nothing.
 - **It never shows the text of a prompt.** The planning session and the coder add: nor what a tool
