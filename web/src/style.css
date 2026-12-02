@@ -59,12 +59,14 @@ header details {
 header details ul {
   flex-direction: column;
 }
-.node strong,
-.node a,
-.node .folder {
+.node > * {
+  flex: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.node .react-flow__handle {
+  overflow: visible;
 }
 .node-project {
   border-style: dashed;
