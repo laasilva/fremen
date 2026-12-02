@@ -31,9 +31,10 @@ export function viewOf(state: unknown): View {
 /**
  * Whether the thing whose facts are open is no longer there, such as a pull request that merged. A hub
  * that just started has read nothing yet, and then nothing has gone: the pull requests and the issues
- * come in answers of their own.
+ * come in answers of their own. With `there` null the page itself has no list yet, though the hub does.
  */
-export function gone({ inside }: View, there: Set<string>, sources: Source[]): boolean {
+export function gone({ inside }: View, there: Set<string> | null, sources: Source[]): boolean {
+  if (there === null) return false
   if (inside?.what !== 'facts' || there.has(inside.id)) return false
   const from = inside.id.startsWith('issue:') ? 'issues' : 'github'
   return sources.some((s) => s.id === from && s.lastReadAt !== null)

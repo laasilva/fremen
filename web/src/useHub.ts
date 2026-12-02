@@ -7,7 +7,8 @@ export function useHub(): {
   tree: TreeNode | null
   merged: MergedPull[]
   needs: Need[]
-  pending: Pending
+  /** Null until it has come: an empty list would say that nothing is pending. */
+  pending: Pending | null
   activity: Activities
   spending: Spendings | null
   connected: boolean
@@ -16,7 +17,7 @@ export function useHub(): {
   const [tree, setTree] = useState<TreeNode | null>(null)
   const [merged, setMerged] = useState<MergedPull[]>([])
   const [needs, setNeeds] = useState<Need[]>([])
-  const [pending, setPending] = useState<Pending>({ issues: [], nodes: {} })
+  const [pending, setPending] = useState<Pending | null>(null)
   const [activity, setActivity] = useState<Activities>({})
   const [spending, setSpending] = useState<Spendings | null>(null)
   const [connected, setConnected] = useState(false)
