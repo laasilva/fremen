@@ -128,6 +128,14 @@ button.fr-sub:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px
 .fr-facts dt { font: 500 10px/19px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
 .fr-facts dd { margin: 0; }
 .fr-facts dd small { display: block; font: 400 11px/17px var(--font-mono); color: var(--ink-3); }
+/* Why a message is listed under "Worth knowing". Never amber: nothing here is the owner's turn. */
+.fr-tag { display: inline-block; padding: 1px 5px; border: 1px solid var(--edge); font: 500 10px/12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.fr-tag.bad { border-color: var(--bad); color: var(--bad-text); }
+/* The agent's own words: one line, in quotation marks, under a label that says whose they are. */
+.fr-own { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--ink-3); }
+.fr-own q { quotes: "\201C" "\201D"; color: var(--ink); }
+.fr-call { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: baseline; }
+.fr-call q { grid-column: 1 / -1; quotes: "\201C" "\201D"; color: var(--ink-2); font-size: 12px; line-height: 17px; }
 .fr-rows { display: flex; flex-direction: column; gap: 5px; }
 .fr-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0 6px 10px; border-left: 2px solid var(--edge); }
 .fr-row.you { border-left-color: var(--pend); } .fr-row.bad { border-left-color: var(--bad); }

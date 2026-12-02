@@ -42,7 +42,7 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts` or `panels`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels` or `agent`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
@@ -50,8 +50,9 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/screen-daylight.png` | The same in daylight |
 | `look/renders/parts-night.png`, `parts-daylight.png` | Each kind of node by itself: in trouble, pending on someone else, merged, none, closed with something open, closed and folded |
 | `look/renders/panels-night.png`, `panels-daylight.png` | Everything pending, by kind: an agent's panel, a project's, the same with "Not started" opened, and an issue's facts. `?show=panels` |
-| `look/renders/tree-right.png` | A view option, proposed: the tree reading to the right |
-| `look/renders/tree-compact.png` | A view option, proposed: compact nodes |
+| `look/renders/agent-night.png`, `agent-daylight.png` | More about an agent: a working agent and an idle one. `?show=agent` |
+| `look/renders/tree-right.png` | A view option: the tree reading to the right |
+| `look/renders/tree-compact.png` | A view option: compact nodes |
 
 ### What it is made of
 
@@ -89,9 +90,9 @@ Two things, and both mean "in a turn now": a working agent's lamp breathes, and 
 
 `system/project/tokens.json` is the one source of every colour, face and size. `system/project/components/bundle.css` is the look as classes, and each part has its guidelines beside it under `system/project/components/`. `system/README.md` says how to rebuild. The owner's design system page is built from these files.
 
-### View options, proposed
+### View options
 
-The owner said the tree should be more customisable, "like direction for the tree and stuff like that". This set is the designer's proposal from that sentence, and waits for her word in issue #29:
+The owner said the tree should be more customisable, "like direction for the tree and stuff like that". The designer proposed this set from that sentence, and the owner confirmed all four on 2026-12-02, on issue #29:
 
 | Option | Positions | What changes |
 | --- | --- | --- |
@@ -299,7 +300,7 @@ For issue #40. The owner, after using the first version: "when I click on the ag
 | Kind | Order | Which one an item is in |
 | --- | --- | --- |
 | Pull requests | For you, In trouble, Other open | As "What the node says in words" has it |
-| Issues | For you, Blocked, In progress, Not started | The first that fits: the owner's label; an open "blocked by"; assigned; none of these |
+| Issues | For you, Blocked, In progress, Not started | The first that fits: the owner's label; an open "blocked by"; assigned on GitHub or naming an agent; none of these |
 
 **How much is open at once:**
 
@@ -307,9 +308,9 @@ For issue #40. The owner, after using the first version: "when I click on the ag
 - With more, it is split under a heading for each state, with its count.
 - A state with more than seven rows is closed to its heading and count, and opens in place.
 - "For you", "In trouble" and "Blocked" are never closed. They are what she came to see.
-- "Not started" is always closed. Opened, it is one closed heading for each milestone, the oldest issue first inside each. A project with a hundred issues nobody started is one line: "Not started 100".
+- Once a kind is split, "Not started" is always closed. In a kind of five rows or fewer its rows stand in the one list like the others. Opened, it is one closed heading for each milestone, the oldest issue first inside each. A project with a hundred issues nobody started is one line: "Not started 100".
 
-**Whose it is.** In a project's panel every row says it: a pull request's facts start with its agent, or "No author named"; an issue in progress says its agent, or "Assigned, agent not named". In an agent's panel no row says it. A project's panel lists every open pull request of its repositories, whoever wrote it.
+**Whose it is.** The owner decided it on 2026-12-02, on #40: issues show at the project, and at an agent only when the issue says so explicitly, with `Agent: <name>` at its beginning, as a pull request does. Nothing is inferred, not from a pull request that closes the issue and not from a comment. So an agent's Issues are the issues whose description starts with that agent's line, and an assigned issue without the line is the project's. In a project's panel every row says whose it is: a pull request's facts start with its agent, or "No author named"; an issue in progress says its agent, or "No agent named". In an agent's panel no row says it. A project's panel lists every open pull request of its repositories, whoever wrote it.
 
 **"Decisions and things only you can do" is no longer a section.** They are issues, so they are the "For you" of Issues, first in their kind, each with the solid amber block, its kind ("A decision", "Only you can do") and its `Recommendation:` line. "Needs you" in the bar still walks them in its own order.
 
@@ -319,15 +320,46 @@ For issue #40. The owner, after using the first version: "when I click on the ag
 
 | Fact | Says | And under it |
 | --- | --- | --- |
-| State | "In progress, and blocked" | "Assigned on GitHub. One open issue blocks it." |
-| Held by | The agent, "Agent not named" or "Nobody" | How the hub knows: the pull request that closes it, the claim comment's own words, or that it is assigned and nothing names an agent |
-| Blocked by | Each issue and whether it is open | Its title, and "A decision for you" when it is one |
+| State | "In progress, and blocked". For an issue that waits for the owner, the first that fits, as in the lists: "Waits for you: a decision" or "Waits for you: only you can do" | "Assigned on GitHub. One open issue blocks it." For the owner's: "It has your label." |
+| Held by | The agent, or "No agent named" | "Its description starts with 'Agent: Tomas'.", or "Its description doesn't start with an 'Agent:' line." Nothing else gives an issue to an agent |
+| Assigned | "Yes" or "No" | "On GitHub." It says that somebody took it, not who |
+| Blocked by | Each issue and whether it is open | Its title, and "Waits for you" when it is the owner's |
 | Holds up | The issues it blocks, or "Nothing" | |
 | Milestone, Labels, Opened | As GitHub has them | |
 
-Then "Open on GitHub", and one sentence on why it is, or is not, for her: "It is not for you. What blocks it is: orchard-app#60 waits for your decision."
+Then "Open on GitHub", and one sentence on why it is, or is not, for her: "It is not for you. What blocks it is: orchard-app#60 waits for you."
 
 **The node on the canvas does not change.** Its colour and its line of words are its pull requests, as before. An agent's issues are in its panel.
+
+### More about an agent
+
+For issue #45. The owner, after using the first version: "when you click on the agents, the side panel should also show more details about the agents, their last or current activities and if there are any relevant conversation topics I should know about". It is drawn in `look/renders/agent-night.png` and `agent-daylight.png`: a working agent and an idle one.
+
+**The owner answered both of #45's questions on 2026-12-02.** The panel may show the agent's own words, one line each. And "worth knowing" is picked by plain rules said on the page, never by a model.
+
+**An agent's panel, top to bottom:** the head; about the agent; Now; Worth knowing; Pull requests, Issues and Merged today; Activity; Messages; Spending; Sessions. First who this is and what it is doing now, then what was said that she should hear, then what is pending, then the record.
+
+**About the agent** has no heading. Three lines: "Working in" with the folder, from the workspace folder down and never a full path, and the branch, and under them the issue the branch names when the hub knows it; "Model" as recorded, with its effort; "Sessions" with how many are open and since when.
+
+**Now.** A working agent: "Running Bash for 2 min.", then "This turn · since 19:02 · 31 tool calls · mostly Bash and Edit". An idle one: who it last wrote to, then "The last turn · ended 19:38 · ran 12 min · 14 tool calls". A closed one has no "Now".
+
+**The agent's own words:** the first line of its last reply above everything in "Now", and its own description beside a tool call. One line each, cut at 140 characters, in quotation marks under a label that says whose words they are, so nobody takes them for the hub's. In the panel only: never on the canvas, and never a prompt, a command, a file or what a tool returned.
+
+**Worth knowing** must not become a second "Needs you":
+
+- It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there: "Names you", "Says a decision waits", "Nothing back for 5 h", and "Could not be delivered" in red, as that already is.
+- It has no count outside the panel: nothing in the bar, nothing on a node.
+- A row opens the conversation, to read. It does not open GitHub.
+- The rule stands under the heading in one quiet sentence, ending "Picked by these rules, not by reading them."
+- It keeps the last two days, the newest first, and a message with nothing back leaves when an answer comes.
+- What is hers to do reaches "Needs you" by its own source, a label or a pull request's state, never because a message mentions it.
+- With nothing picked, the section is left out.
+
+**Activity** is the day: the strip and its words, the count for the last hour, then the tool calls by turn. "This turn 31" shows its last four; "Earlier in this turn 27" and "The turn before 58" are closed and open in place.
+
+**Sessions** has a row for each: its state, when it started, its model and effort, its folder and branch.
+
+**How fresh the issues are.** The hub reads issues less often than pull requests, because they cost more of GitHub's limit. When the issues are the older reading, a quiet line under the "Issues" heading says so: "Issues read 7 min ago".
 
 ### Where a pull request stands
 
