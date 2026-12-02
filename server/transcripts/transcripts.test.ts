@@ -217,6 +217,23 @@ describe('when an agent was last open', () => {
     expect(follower.lastOpen().get('Ada')).toBe(day(4, 11).toISOString())
   })
 
+  it('counts when the hub last saw it at once, before the next reading of the transcripts', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(4))
+    expect(follower.lastOpen().get('Ada')).toBe(day(4).toISOString())
+  })
+
+  it('is when the list of sessions was last read, not when an old list was looked at again', async () => {
+    line1()
+    const follower = new Transcripts(home, record)
+    await follower.read([ada()], day(3), day(3))
+    await follower.read([ada()], day(5), day(3))
+    expect(follower.lastOpen().get('Ada')).toBe(day(3).toISOString())
+    await follower.read([], day(5, 11), day(5, 11))
+    expect(follower.lastOpen().get('Ada')).toBe(day(3).toISOString())
+  })
+
   it('is when the hub stopped, for one that was open then', async () => {
     line1()
     const follower = new Transcripts(home, record)

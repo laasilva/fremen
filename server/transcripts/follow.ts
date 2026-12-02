@@ -113,12 +113,14 @@ export class Transcripts {
   async read(
     sessions: { id: string; owner: string | null; since?: number | null }[],
     now = new Date(),
+    /** When the list they come from was read, which is when they were seen open. */
+    listed = now,
   ): Promise<Map<string, Digest>> {
     const known = (this.#known ??= await this.#load())
     const read = new Map<string, Digest>()
     this.#closed(known, new Set(sessions.map((s) => s.id)))
     for (const { id, owner, since } of sessions) {
-      this.#open.set(id, now)
+      this.#open.set(id, listed)
       const before = known.sessions[id]
       const path = before?.path ?? (await find(this.#folder, id))
       if (!path) continue
@@ -166,8 +168,9 @@ export class Transcripts {
    */
   lastOpen(): Map<string, string> {
     const latest = new Map<string, string>()
-    for (const { owner, digest, since, seen } of Object.values(this.#known?.sessions ?? {}))
-      for (const at of [lastOf(digest), since, seen])
+    for (const [id, { owner, digest, since, seen }] of Object.entries(this.#known?.sessions ?? {}))
+      // The list and the transcripts are read apart, so a closed one can still be in memory only.
+      for (const at of [lastOf(digest), since, seen, this.#open.get(id)?.toISOString()])
         if (owner && at && at > (latest.get(owner) ?? '')) latest.set(owner, at)
     return latest
   }

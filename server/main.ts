@@ -49,7 +49,8 @@ try {
             owner: s.name !== null && names.has(s.name) ? s.name : null,
             since: s.statusSince,
           }))
-          digests = await transcripts.read(owned)
+          const now = new Date()
+          digests = await transcripts.read(owned, now, hub.sessionsReadAt() ?? now)
           const contexts = new Map<string, number>()
           for (const { id, owner } of owned)
             if (owner)

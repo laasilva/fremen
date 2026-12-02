@@ -98,6 +98,12 @@ export class Hub {
     return this.#sessions ?? []
   }
 
+  /** When that list was read. A list that can't be read leaves the one before it, and its time. */
+  sessionsReadAt(): Date | null {
+    const at = this.#sources.find((s) => s.id === 'sessions')!.lastReadAt
+    return at === null ? null : new Date(at)
+  }
+
   activity(): Activities {
     return this.#activity
   }
