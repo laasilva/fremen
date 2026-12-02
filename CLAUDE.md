@@ -15,8 +15,15 @@ small local server and one page in the browser. Named Fremen by the owner on 202
   design, a ranked queue with columns of cards, and said it should be more like a navigable canvas
   with the orchestrator and its agents as a live tree (her reference is affectUI's "Agent Tree")
   and less like an issue tracker's dashboard. So: the planner at the root, the projects and their
-  agents below, what each agent holds hanging from it, and the page panned and zoomed. What needs
-  the owner shows on the tree itself, on the node it belongs to, with a small bar of totals.
+  agents below, and the page panned and zoomed. What needs the owner shows on the tree itself, on
+  the agent's node, with a small bar of totals. (Paul first wrote "what each agent holds hanging
+  from it"; the next decision replaces that.)
+- **The canvas shows agents and nothing else** (the owner, 2026-12-02, after running the first build
+  with pull requests drawn as nodes: "this shouldn't exist"). The planner, the groups and the
+  agents are the only nodes. A pull request is never a node: an agent's pull requests show in the
+  side panel that opens from the agent, so they don't pollute the screen. An agent's node is
+  highlighted in a colour that sums up its pull requests: in her example, three opened with two
+  merged and one pending is a warning colour, and three merged is green.
 - **Read-only at first.** It shows when something needs the owner, with links to the pull requests
   and issues; it sends no message and changes nothing.
 - **It never shows the text of a prompt.** The planning session and the coder add: nor what a tool
