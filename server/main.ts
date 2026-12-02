@@ -5,7 +5,7 @@ import { readPage } from './files.ts'
 import { parseIssues } from './github/issues.ts'
 import { parsePulls } from './github/pulls.ts'
 import { Hub } from './hub.ts'
-import { poll } from './poll.ts'
+import { poll, slowerOnceRead } from './poll.ts'
 import { start } from './server.ts'
 import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
@@ -53,7 +53,7 @@ try {
             since: s.statusSince,
           }))
           const now = new Date()
-          digests = await transcripts.read(owned, now, hub.sessionsReadAt() ?? now)
+          digests = await transcripts.read(owned, now, hub.readAt('sessions') ?? now)
           const contexts = new Map<string, number>()
           for (const { id, owner } of owned)
             if (owner)
@@ -79,7 +79,7 @@ try {
       ),
       poll(
         () => hub.refreshIssues(async () => parseIssues(await issues(repositories), repositories)),
-        githubEveryMs * ISSUES_EVERY,
+        slowerOnceRead(() => hub.readAt('issues'), githubEveryMs, ISSUES_EVERY),
       ),
     )
 
