@@ -31,6 +31,11 @@ describe('the configuration', () => {
       changed({ roster: [1, 2].map(() => ({ name: 'Ada', role: 'Coder', project: 'X' })) }),
       'same name',
     ],
+    [
+      'nobody who plans',
+      changed({ roster: [{ name: 'Ada', role: 'Planner', project: 'X' }] }),
+      'exactly one agent',
+    ],
   ])('says what is wrong: %s', (_, text, message) => {
     expect(() => parseConfig(text)).toThrow(message)
   })

@@ -39,6 +39,7 @@ export async function start({ port, hub, page, everyMs = 5000 }: Options): Promi
       const send = (event: string, data: unknown) =>
         response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
       send('hub', hub.state())
+      send('tree', hub.tree())
       const unsubscribe = hub.subscribe(send)
       streams.add(response)
       response.on('close', () => {
