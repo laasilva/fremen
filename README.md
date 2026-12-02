@@ -69,8 +69,9 @@ or the project that holds it, and "Next thing for you" goes on to the next.
 1. **Decisions that hold up work:** an issue labelled `needs: owner` that blocks an open issue somebody
    has been assigned, or that an open pull request closes.
 2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` on its last
-   commit (named on the line, or else newer than it), no check failed or pending, and no conflict. A repository with no checks says "No
-   checks" and still counts. One whose description says `needs #N first` comes after that one.
+   commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no conflict. Any reader whose latest line asks
+   for changes holds it back. A repository with no checks says "No
+   checks" and still counts. One whose description says `needs #N first` (or `needs #N and #M first`) comes after those.
 3. **Only you can do:** an issue labelled `needs: owner` with no "Decide first" section.
 4. **Other decisions,** folded to one line.
 

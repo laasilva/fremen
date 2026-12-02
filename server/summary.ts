@@ -1,6 +1,6 @@
 import type { MergedPull, OpenPull, Summary } from './events.ts'
 
-const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts
+const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
 
 /** The rule of issue #18. `merged` holds only those merged today. */
 export function summarise(open: OpenPull[], merged: MergedPull[]): Summary {

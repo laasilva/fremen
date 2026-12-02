@@ -21,6 +21,7 @@ export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
       <div>
         <span className={failed ? 'trouble' : undefined}>{checks(pull, now)}</span>
         {pull.conflicts && <span className="trouble"> · Conflicts</span>}
+        {pull.conflicts === null && ' · Conflicts not known yet'}
         {` · opened ${ago(pull.openedAt, now)}`}
       </div>
     </>

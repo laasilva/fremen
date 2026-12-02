@@ -43,6 +43,7 @@ describe('a pull request waits for the owner', () => {
     ['with a failed check', { checks: { state: 'failed', at: null, dated: 'check' } }, false],
     ['with a pending check', { checks: { state: 'pending', at: null, dated: 'check' } }, false],
     ['with a conflict', { conflicts: true }, false],
+    ['with its conflicts not worked out yet', { conflicts: null }, false],
   ] as [string, Partial<OpenPull>, boolean][])('%s: %s %s', (_, change, waits) =>
     expect(canMerge(pull(1, change))).toBe(waits),
   )
@@ -62,6 +63,12 @@ describe('the order', () => {
   it('puts a pull request after the one its description needs first', () => {
     const second = pull(1, { needsFirst: [`${APP}#3`] })
     expect(order([second, pull(2), pull(3)])).toEqual(['2 2', '2 3', '2 1'])
+  })
+
+  it('puts a pull request after every one its description needs first', () => {
+    const last = pull(1, { needsFirst: [`${APP}#2`, `${APP}#3`] })
+    expect(order([last, pull(3), pull(2)])).toEqual(['2 2', '2 3', '2 1'])
+    expect(order([last, pull(3), pull(2, { draft: true })])).toEqual(['2 3'])
   })
 
   it('leaves out one that waits for an open pull request that is not mergeable', () => {

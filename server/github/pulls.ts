@@ -41,15 +41,23 @@ function changedSince(read: ReadLine | null, last: Commit | undefined): boolean 
   return Date.parse(last.committedDate ?? '') > Date.parse(read.at)
 }
 
-/** The latest reader's word. The author's own comment is never a read of their own work. */
-function latestRead(author: string | null, comments: { body: string; createdAt: string }[]) {
-  return (
-    comments
-      .flatMap((c) => readLineOf(c) ?? [])
-      .filter((r) => r.by !== author)
-      .toSorted((a, b) => a.at.localeCompare(b.at))
-      .at(-1) ?? null
+/**
+ * The word that counts: the latest line of each reader is kept, and while any of those asks for
+ * changes the latest such one decides. Otherwise the latest line does. The author's own comment is
+ * never a read of their own work.
+ */
+function decidingRead(
+  author: string | null,
+  comments: { body: string; createdAt: string }[],
+): ReadLine | null {
+  const inOrder = comments
+    .flatMap((c) => readLineOf(c) ?? [])
+    .filter((r) => r.by !== author)
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+  const latest = [...new Map(inOrder.map((r) => [r.by, r])).values()].toSorted((a, b) =>
+    a.at.localeCompare(b.at),
   )
+  return latest.findLast((r) => r.verdict === 'changes asked') ?? latest.at(-1) ?? null
 }
 
 type Commit = {
@@ -89,10 +97,19 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
   }
 }
 
-/** The pull requests a description names in `needs #N first`, as `owner/name#N`. */
+const REF = /([\w.-]+\/[\w.-]+)?#(\d+)/
+const LIST = new RegExp(
+  `\\bneeds\\s+(${REF.source}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${REF.source})*)\\s+first\\b`,
+  'gi',
+)
+
+/**
+ * The pull requests a description names in `needs #N first`, as `owner/name#N`. Several can be named
+ * at once, joined by commas and "and".
+ */
 export function needsFirst(text: string, repository: string): string[] {
-  const found = text.matchAll(/\bneeds ([\w.-]+\/[\w.-]+)?#(\d+) first\b/gi)
-  return [...new Set([...found].map((m) => `${m[1] ?? repository}#${m[2]}`))]
+  const refs = [...text.matchAll(LIST)].flatMap((m) => [...m[1]!.matchAll(new RegExp(REF, 'g'))])
+  return [...new Set(refs.map((m) => `${m[1] ?? repository}#${m[2]}`))]
 }
 
 type RawPull = { number: number; title: string; url: string; body: string }
@@ -184,7 +201,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
       .flatMap((r) =>
         r.open.nodes.map((p) => {
           const commit = p.commits.nodes[0]?.commit
-          const read = latestRead(agentOf(p.body), p.comments.nodes)
+          const read = decidingRead(agentOf(p.body), p.comments.nodes)
           return {
             ...shared(r.nameWithOwner, p),
             draft: p.isDraft,
@@ -192,7 +209,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             read,
             changedSinceRead: changedSince(read, commit),
             checks: checksOf(commit),
-            conflicts: p.mergeable === 'CONFLICTING',
+            conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
             needsFirst: needsFirst(p.body, r.nameWithOwner),
           }
         }),
