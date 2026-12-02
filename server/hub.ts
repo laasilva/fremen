@@ -1,7 +1,8 @@
 import type { Config } from './config.ts'
-import type { HubState, MergedPull, ServerEvents, Source, TreeNode } from './events.ts'
+import type { HubState, MergedPull, Need, ServerEvents, Source, TreeNode } from './events.ts'
 import type { Pulls } from './github/pulls.ts'
 import type { OpenSession } from './sessions/read.ts'
+import { rankNeeds } from './needs.ts'
 import { buildTree } from './tree.ts'
 
 type Listener = <K extends keyof ServerEvents>(event: K, data: ServerEvents[K]) => void
@@ -16,8 +17,9 @@ export class Hub {
   readonly #now: () => Date
   readonly #config: Config
   #tree: TreeNode
+  #needs: Need[] = []
   #sessions: OpenSession[] | null = null
-  #pulls: Pulls = { open: [], merged: [], problem: null }
+  #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
 
   constructor(config: Config, now: () => Date = () => new Date()) {
     this.#now = now
@@ -65,6 +67,10 @@ export class Hub {
     return this.#pulls.merged
   }
 
+  needs(): Need[] {
+    return this.#needs
+  }
+
   async refreshSessions(read: () => Promise<OpenSession[]>): Promise<void> {
     await this.#refresh('sessions', async () => {
       this.#sessions = await read()
@@ -77,6 +83,11 @@ export class Hub {
       const before = JSON.stringify(this.#pulls.merged)
       this.#pulls = await read()
       if (JSON.stringify(this.#pulls.merged) !== before) this.#send('merged', this.#pulls.merged)
+      const needs = rankNeeds(this.#pulls.open, this.#pulls.issues)
+      if (JSON.stringify(needs) !== JSON.stringify(this.#needs)) {
+        this.#needs = needs
+        this.#send('needs', needs)
+      }
       return this.#pulls.problem
     })
   }
@@ -93,6 +104,7 @@ export class Hub {
         this.#sessions,
         this.#pulls.open,
         this.#config.repositories,
+        this.#pulls.issues,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree

@@ -5,7 +5,8 @@ export const OWNER_LABEL = 'needs: owner'
 
 /**
  * One request for every watched repository, each asked directly. GitHub's search would take fewer
- * points, but it can leave a repository out without saying so.
+ * points, but it can leave a repository out without saying so. GitHub charges for every list inside
+ * a list, so what is in progress comes from two flat lists, not from each blocked issue.
  */
 export function buildQuery(repositories: string[]): string {
   const asked = repositories.map((r, i) => {
@@ -20,6 +21,7 @@ fragment pulls on Repository {
     nodes {
       number title url isDraft createdAt body mergeable
       comments(last: 50) { nodes { body createdAt } }
+      closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
       commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
         state
         contexts(first: 20) { nodes {
@@ -36,14 +38,10 @@ fragment pulls on Repository {
     totalCount
     nodes {
       number title url createdAt body
-      blocking(first: 20) { nodes {
-        number state
-        repository { nameWithOwner }
-        assignees(first: 1) { totalCount }
-        closedByPullRequestsReferences(first: 5) { nodes { state } }
-      } }
+      blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
     }
   }
+  assigned: issues(states: OPEN, first: 100, filterBy: {assignee: "*"}) { nodes { number } }
 }`
 }
 

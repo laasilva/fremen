@@ -4,7 +4,7 @@ import type { TreeNode } from '../../server/events.ts'
 export type TreeFlowNode = Node<{ node: TreeNode }, 'tree'>
 
 export const NODE = { width: 300, height: 84 }
-/** A pull request's lines are longer. Nothing hangs from it, so it can be wider than its column. */
+/** A pull request's and an issue's lines are longer. Nothing hangs from it, so it can be wider than its column. */
 const PULL = { ...NODE, width: 420 }
 const STEP = { x: NODE.width + 80, y: NODE.height + 24 }
 
@@ -16,6 +16,9 @@ export function shownChildren(node: TreeNode): TreeNode[] {
     : node.children
 }
 
+/** The node waits for the owner, or something below it does: the path to it is marked too. */
+export const needsYou = (node: TreeNode): boolean => node.needsYou || node.children.some(needsYou)
+
 /** Left to right: a column for each level, each parent centred on its children. */
 export function layout(root: TreeNode): { nodes: TreeFlowNode[]; edges: Edge[] } {
   const nodes: TreeFlowNode[] = []
@@ -24,7 +27,12 @@ export function layout(root: TreeNode): { nodes: TreeFlowNode[]; edges: Edge[] }
 
   const place = (node: TreeNode, depth: number): number => {
     const rows = shownChildren(node).map((child) => {
-      edges.push({ id: `${node.id}>${child.id}`, source: node.id, target: child.id })
+      edges.push({
+        id: `${node.id}>${child.id}`,
+        source: node.id,
+        target: child.id,
+        className: needsYou(child) ? 'needs-you' : undefined,
+      })
       return place(child, depth + 1)
     })
     const at = rows.length > 0 ? (rows[0]! + rows.at(-1)!) / 2 : row++
@@ -33,7 +41,7 @@ export function layout(root: TreeNode): { nodes: TreeFlowNode[]; edges: Edge[] }
       type: 'tree',
       position: { x: depth * STEP.x, y: at * STEP.y },
       data: { node },
-      ...(node.type === 'pull' ? PULL : NODE),
+      ...(node.type === 'pull' || node.type === 'issue' ? PULL : NODE),
     })
     return at
   }

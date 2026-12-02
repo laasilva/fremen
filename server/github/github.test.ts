@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
-import { agentOf, parsePulls, readLineOf } from './pulls.ts'
+import { agentOf, needsFirst, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
@@ -16,14 +16,29 @@ const raw = (change: object = {}) => ({
   createdAt: day(1),
   body: 'Agent: Grace\n\nCloses #3',
   mergeable: 'MERGEABLE',
+  closingIssuesReferences: { nodes: [] },
   comments: { nodes: [] },
   commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...change,
 })
 const APP = 'example-org/example-app'
-const answer = (open: object[], merged: object[] = [], totalCount = open.length) =>
+const answer = (
+  open: object[],
+  merged: object[] = [],
+  totalCount = open.length,
+  issues: object[] = [],
+  assigned: number[] = [],
+) =>
   JSON.stringify({
-    data: { r0: { nameWithOwner: APP, open: { totalCount, nodes: open }, merged: { nodes: merged } } },
+    data: {
+      r0: {
+        nameWithOwner: APP,
+        open: { totalCount, nodes: open },
+        merged: { nodes: merged },
+        issues: { totalCount: issues.length, nodes: issues },
+        assigned: { nodes: assigned.map((number) => ({ number })) },
+      },
+    },
   })
 const parse = (json: string, now?: Date) => parsePulls(json, [APP], now)
 const one = (change: object) => parse(answer([raw(change)])).open[0]!
@@ -113,6 +128,41 @@ describe('an open pull request', () => {
     expect(one({ mergeable: 'CONFLICTING' }).conflicts).toBe(true)
     expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBe(false)
   })
+})
+
+describe('an issue for the owner', () => {
+  const ref = (number: number, state = 'OPEN') => ({ number, state, repository: { nameWithOwner: APP } })
+  const issue = (body: string, blocking: object[] = [], open: object[] = [], assigned: number[] = []) =>
+    parse(
+      answer(
+        open,
+        [],
+        open.length,
+        [{ ...raw({ number: 20 }), body, blocking: { nodes: blocking } }],
+        assigned,
+      ),
+    ).issues[0]!
+
+  it('is a decision when it has a "Decide first" section, with its own recommendation lines', () => {
+    const body = '## Decide first\n\n- How long?\n\nRecommendation: 30 days.\r\n\nA Recommendation: not one'
+    expect(issue(body)).toMatchObject({ decides: true, recommendations: ['Recommendation: 30 days.'] })
+    expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
+  })
+
+  it('holds up only open issues that are assigned or that an open pull request closes', () => {
+    const closes = raw({ closingIssuesReferences: { nodes: [ref(2)] } })
+    const blocking = [ref(1), ref(2), ref(3), ref(4, 'CLOSED')]
+    expect(issue('', blocking, [closes], [1, 4]).holdsUp).toEqual([`${APP}#1`, `${APP}#2`])
+  })
+})
+
+describe('what a description says must merge first', () => {
+  it.each([
+    ['Needs #10 first.', [`${APP}#10`]],
+    ['needs other-org/api#3 first, and needs #4 first', ['other-org/api#3', `${APP}#4`]],
+    ['Needs #10.', []],
+    ['Part of #10', []],
+  ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))
 })
 
 describe('what is asked', () => {

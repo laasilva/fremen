@@ -1,7 +1,7 @@
 import { Controls, Handle, Position, ReactFlow, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useMemo } from 'react'
-import type { OpenPull, Status, TreeNode } from '../../server/events.ts'
+import type { OpenPull, OwnerIssue, Status, TreeNode } from '../../server/events.ts'
 import { ago, duration } from './ago.ts'
 import { layout, type TreeFlowNode } from './layout.ts'
 import { checks, shortName, standing } from './standing.ts'
@@ -34,6 +34,21 @@ export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
   )
 }
 
+export function IssueText({ issue, now }: { issue: OwnerIssue; now: number }) {
+  return (
+    <>
+      <a href={issue.url} target="_blank" rel="noreferrer" title={issue.title}>
+        {issue.title}
+      </a>
+      <span>
+        {shortName(issue)} · {issue.decides ? 'A decision' : 'Only you can do'} ·{' '}
+        {ago(issue.openedAt, now)}
+      </span>
+      {issue.holdsUp.length > 0 && <span>Holds up {issue.holdsUp.length}</span>}
+    </>
+  )
+}
+
 /** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
 export function shortFolder(path: string): string {
   const parts = path.split('/').filter(Boolean)
@@ -42,6 +57,7 @@ export function shortFolder(path: string): string {
 
 export function NodeText({ node, now }: { node: TreeNode; now: number }) {
   if (node.pull) return <PullText pull={node.pull} now={now} />
+  if (node.issue) return <IssueText issue={node.issue} now={now} />
   return (
     <>
       <strong>{node.name}</strong>
@@ -60,7 +76,10 @@ export function NodeText({ node, now }: { node: TreeNode; now: number }) {
 function FlowNode({ data }: NodeProps<TreeFlowNode>) {
   const now = useNow()
   return (
-    <div className={`node node-${data.node.type}`} title={data.node.folder ?? undefined}>
+    <div
+      className={`node node-${data.node.type} ${data.node.needsYou ? 'needs-you' : ''}`}
+      title={data.node.folder ?? undefined}
+    >
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <NodeText node={data.node} now={now} />
       <Handle type="source" position={Position.Right} isConnectable={false} />

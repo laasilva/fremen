@@ -44,6 +44,8 @@ const node = (id: string, change: Partial<TreeNode> = {}): TreeNode => ({
   role: null,
   folder: null,
   pull: null,
+  issue: null,
+  needsYou: false,
   status: 'idle',
   since: at,
   startedAt: at,
@@ -106,6 +108,8 @@ describe('a pull request', () => {
     read: null,
     checks: { state: 'passed', at, dated: 'check' },
     conflicts: false,
+    changedSinceRead: false,
+    needsFirst: [],
   }
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)

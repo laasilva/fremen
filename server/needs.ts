@@ -6,12 +6,13 @@ export const pullId = (p: Ref) => `pull:${nameOf(p)}`
 export const issueId = (i: Ref) => `issue:${nameOf(i)}`
 
 /**
- * It is the owner's turn to merge: out of draft, with a reader's `Read: can leave draft.`, no failed
- * or running check, and no conflict. A repository with no checks has none to wait for.
+ * It is the owner's turn to merge: out of draft, with a reader's `Read: can leave draft.` on what is there now, no failed
+ * or pending check, and no conflict. A repository with no checks has none to wait for.
  */
 export const canMerge = (p: OpenPull): boolean =>
   !p.draft &&
   p.read?.verdict === 'can leave draft' &&
+  !p.changedSinceRead &&
   (p.checks.state === 'passed' || p.checks.state === 'none') &&
   !p.conflicts
 
@@ -24,10 +25,10 @@ function inOrder(pulls: OpenPull[], open: Set<string>): OpenPull[] {
   for (let moved = true; moved; ) {
     moved = false
     for (const p of left) {
-      if (done.has(nameOf(p))) continue
-      if (p.needsFirst.some((n) => open.has(n.toLowerCase()) && !done.has(n))) continue
+      if (done.has(nameOf(p).toLowerCase())) continue
+      if (p.needsFirst.map((n) => n.toLowerCase()).some((n) => open.has(n) && !done.has(n))) continue
       placed.push(p)
-      done.add(nameOf(p))
+      done.add(nameOf(p).toLowerCase())
       moved = true
       break
     }

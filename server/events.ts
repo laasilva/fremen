@@ -42,6 +42,8 @@ export type OpenPull = {
     dated: 'check' | 'commit'
   }
   conflicts: boolean
+  /** The last commit is later than the read, so what was read isn't what is there now. */
+  changedSinceRead: boolean
   /** What its description says must merge first: `needs #N first`. */
   needsFirst: string[]
 }

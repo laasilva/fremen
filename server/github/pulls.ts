@@ -74,6 +74,9 @@ export function needsFirst(text: string, repository: string): string[] {
 }
 
 type RawPull = { number: number; title: string; url: string; body: string }
+type IssueRef = { number: number; repository: { nameWithOwner: string } }
+const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
+
 type RawRepository = {
   nameWithOwner: string
   open: {
@@ -82,6 +85,7 @@ type RawRepository = {
       isDraft: boolean
       createdAt: string
       mergeable: string
+      closingIssuesReferences: { nodes: IssueRef[] }
       comments: { nodes: { body: string; createdAt: string }[] }
       commits: { nodes: { commit: Commit }[] }
     })[]
@@ -91,20 +95,18 @@ type RawRepository = {
     totalCount: number
     nodes: (RawPull & {
       createdAt: string
-      blocking: {
-        nodes: {
-          number: number
-          state: string
-          repository: { nameWithOwner: string }
-          assignees: { totalCount: number }
-          closedByPullRequestsReferences: { nodes: { state: string }[] }
-        }[]
-      }
+      blocking: { nodes: (IssueRef & { state: string })[] }
     })[]
   }
+  assigned: { nodes: { number: number }[] }
 }
 
-const ownerIssue = (repository: string, i: RawRepository['issues']['nodes'][number]): OwnerIssue => ({
+/** `inProgress` holds the issues that are assigned, or that an open pull request closes. */
+const ownerIssue = (
+  repository: string,
+  i: RawRepository['issues']['nodes'][number],
+  inProgress: Set<string>,
+): OwnerIssue => ({
   repository,
   number: i.number,
   title: i.title,
@@ -113,13 +115,9 @@ const ownerIssue = (repository: string, i: RawRepository['issues']['nodes'][numb
   decides: /^#+\s*decide first\b/im.test(i.body),
   recommendations: lines(i.body).filter((l) => l.startsWith('Recommendation:')),
   holdsUp: i.blocking.nodes
-    .filter(
-      (b) =>
-        b.state === 'OPEN' &&
-        (b.assignees.totalCount > 0 ||
-          b.closedByPullRequestsReferences.nodes.some((p) => p.state === 'OPEN')),
-    )
-    .map((b) => `${b.repository.nameWithOwner}#${b.number}`),
+    .filter((b) => b.state === 'OPEN')
+    .map(refOf)
+    .filter((b) => inProgress.has(b)),
 })
 
 const shared = (repository: string, p: RawPull) => ({
@@ -144,6 +142,12 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
   const unseen = repositories.filter((_, i) => !data[`r${i}`])
   const cut = read.filter((r) => r.open.totalCount > r.open.nodes.length)
   const cutIssues = read.filter((r) => r.issues.totalCount > r.issues.nodes.length)
+  const inProgress = new Set(
+    read.flatMap((r) => [
+      ...r.assigned.nodes.map((i) => `${r.nameWithOwner}#${i.number}`),
+      ...r.open.nodes.flatMap((p) => p.closingIssuesReferences.nodes.map(refOf)),
+    ]),
+  )
   const problems = [
     unseen.length > 0 && `GitHub didn't show ${unseen.join(', ')}.`,
     cut.length > 0 &&
@@ -156,19 +160,25 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
     problem: problems.length > 0 ? problems.join(' ') : null,
     open: read
       .flatMap((r) =>
-        r.open.nodes.map((p) => ({
-          ...shared(r.nameWithOwner, p),
-          draft: p.isDraft,
-          openedAt: p.createdAt,
-          read: latestRead(agentOf(p.body), p.comments.nodes),
-          checks: checksOf(p.commits.nodes[0]?.commit),
-          conflicts: p.mergeable === 'CONFLICTING',
-          needsFirst: needsFirst(p.body, r.nameWithOwner),
-        })),
+        r.open.nodes.map((p) => {
+          const commit = p.commits.nodes[0]?.commit
+          const read = latestRead(agentOf(p.body), p.comments.nodes)
+          return {
+            ...shared(r.nameWithOwner, p),
+            draft: p.isDraft,
+            openedAt: p.createdAt,
+            read,
+            changedSinceRead:
+              read !== null && Date.parse(commit?.committedDate ?? '') > Date.parse(read.at),
+            checks: checksOf(commit),
+            conflicts: p.mergeable === 'CONFLICTING',
+            needsFirst: needsFirst(p.body, r.nameWithOwner),
+          }
+        }),
       )
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     issues: read
-      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i)))
+      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i, inProgress)))
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     merged: read
       .flatMap((r) =>
