@@ -29,6 +29,7 @@ const pullNode = (pull: OpenPull): TreeNode => ({
   type: 'pull',
   name: pull.title,
   role: null,
+  folder: null,
   status: null,
   since: null,
   startedAt: null,

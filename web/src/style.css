@@ -53,7 +53,14 @@ header ul {
   color: CanvasText;
   font-size: 0.875rem;
 }
+header details {
+  font-size: 0.875rem;
+}
+header details ul {
+  flex-direction: column;
+}
 .node strong,
+.node a,
 .node .folder {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -68,4 +75,7 @@ header ul {
 }
 .node:has(.status-closed) {
   color: GrayText;
+}
+.trouble {
+  font-weight: 600;
 }

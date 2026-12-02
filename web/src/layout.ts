@@ -3,7 +3,7 @@ import type { TreeNode } from '../../server/events.ts'
 
 export type TreeFlowNode = Node<{ node: TreeNode }, 'tree'>
 
-export const NODE = { width: 220, height: 84 }
+export const NODE = { width: 300, height: 84 }
 const STEP = { x: NODE.width + 80, y: NODE.height + 24 }
 
 /** An agent's only session is the agent's own node. It gets nodes of its own when it has several. */
