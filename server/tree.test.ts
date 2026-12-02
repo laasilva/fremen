@@ -19,6 +19,7 @@ const config = parseConfig(
 )
 const open = (id: string, name: string | null, status = 'idle'): OpenSession => ({
   id,
+  pid: 1,
   name,
   folder: '/work/example/app',
   status,

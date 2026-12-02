@@ -113,12 +113,13 @@ describe('the stream', () => {
       ['configuration', '1 agent in the roster', true],
       ['sessions', '1 workspace folder', false],
       ['github', '0 repositories', false],
+      ['activity', '1 workspace folder', false],
     ])
   })
 
   it('never carries the name of a session the roster does not know', async () => {
     const hub = new Hub(config)
-    const session = { status: 'busy', statusSince: null, startedAt: null, desktopId: null }
+    const session = { pid: 1, status: 'busy', statusSince: null, startedAt: null, desktopId: null }
     const typed = 'Please fix the sign-up page before Friday'
     await hub.refreshSessions(async () => [
       { ...session, id: '1', name: typed, folder: '/work/example/app' },
