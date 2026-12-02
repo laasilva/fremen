@@ -41,12 +41,17 @@ const LAST_CALLS = 5
 const HOUR = 3_600_000
 const PART = 5 * 60_000
 
-const dayOf = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A day where the hub runs, as 2030-01-02, so that days sort as text. */
+export const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 
 /** Marks the parts of the day between two times, so a long call fills the strip. */
 function mark(digest: Digest, from: string, to: string): void {
   const end = new Date(to)
   const midnight = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime()
+  // A resumed session's file can repeat older lines.
+  if (dayOf(end) < digest.day) return
   if (digest.day !== dayOf(end)) {
     digest.day = dayOf(end)
     digest.strip = []

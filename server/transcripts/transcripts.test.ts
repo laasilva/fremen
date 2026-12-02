@@ -170,6 +170,12 @@ describe('what an agent is doing', () => {
   })
 })
 
+it('keeps the strip of today when an older line comes after it', async () => {
+  const yesterday = call('t2', 'Read', 0).replace(at(0), new Date(2030, 0, 1, 9).toISOString())
+  writeFileSync(path('a'), call('t1', 'Read', 0) + yesterday)
+  expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
+})
+
 describe('following a transcript', () => {
   it('waits for an unfinished line, then reads only what is new', async () => {
     const follower = new Transcripts(home, record)
