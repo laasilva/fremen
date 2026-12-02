@@ -56,8 +56,8 @@ can read what the page shows.
 
 1. **Decisions that hold up work:** an issue labelled `needs: owner` that blocks an open issue somebody
    has been assigned, or that an open pull request closes.
-2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` newer than the
-   last commit, no check failed or pending, and no conflict. A repository with no checks says "No
+2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` on its last
+   commit (named on the line, or else newer than it), no check failed or pending, and no conflict. A repository with no checks says "No
    checks" and still counts. One whose description says `needs #N first` comes after that one.
 3. **Only you can do:** an issue labelled `needs: owner` with no "Decide first" section.
 4. **Other decisions,** folded to one line.

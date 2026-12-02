@@ -65,13 +65,16 @@ describe("a reader's word", () => {
     ['Agent: Ada\nRead: can leave draft', undefined],
     ['Agent: Ada\nOne thing first.\nRead: can leave draft.', undefined],
     ["*Ada's read.* It can leave draft.", undefined],
+    ['Agent: Ada\nRead: can leave draft at 398e8e4.', 'can leave draft'],
+    ['Agent: Ada\nRead: changes asked at 398e8e4a1b2.', 'changes asked'],
+    ['Agent: Ada\nRead: can leave draft at the last commit.', undefined],
   ])('%o: %s', (body, verdict) => expect(readLineOf(comment(body))?.verdict).toBe(verdict))
 
   it('is the latest one, and never the author reading their own work', () => {
     const read = (...nodes: object[]) => one({ comments: { nodes } }).read
     expect(
       read(comment('Agent: Ada\nRead: can leave draft.', 3), comment('Agent: Ada\nRead: changes asked.', 2)),
-    ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3) })
+    ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3), commit: null })
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
   })
 })
@@ -89,6 +92,23 @@ describe('a read older than the last commit', () => {
     expect(canMerge(pushed(2, 3))).toBe(true)
     expect(pushed(4, 3)).toMatchObject({ changedSinceRead: true })
     expect(canMerge(pushed(4, 3))).toBe(false)
+  })
+})
+
+describe('a read that names its commit', () => {
+  const read = (head: string, named: string) =>
+    one({
+      isDraft: false,
+      comments: { nodes: [comment(`Agent: Ada\nRead: can leave draft at ${named}.`, 3)] },
+      commits: {
+        // Made before the read, so the dates alone would call it unchanged.
+        nodes: [{ commit: { oid: head, committedDate: day(1), statusCheckRollup: null } }],
+      },
+    }).changedSinceRead
+
+  it('is compared with the last commit itself, whatever the dates say', () => {
+    expect(read('398e8e4a1b2c3d4e5f60718293a4b5c6d7e8f901', '398e8e4')).toBe(false)
+    expect(read('c1d22f0a1b2c3d4e5f60718293a4b5c6d7e8f901', '398e8e4')).toBe(true)
   })
 })
 

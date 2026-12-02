@@ -18,7 +18,13 @@ export type HubState = {
   sources: Source[]
 }
 
-export type ReadLine = { by: string; verdict: 'can leave draft' | 'changes asked'; at: string }
+export type ReadLine = {
+  by: string
+  verdict: 'can leave draft' | 'changes asked'
+  at: string
+  /** The commit the reader named, shortened as they wrote it, or null. */
+  commit: string | null
+}
 
 /** An open pull request: only what GitHub records, and the fixed lines in its texts. */
 export type OpenPull = {
@@ -44,7 +50,8 @@ export type OpenPull = {
   conflicts: boolean
   /**
    * The last commit is later than the read, so what was read isn't what is there now. GitHub no
-   * longer gives when a commit was pushed: one made before the read and pushed after it is missed.
+   * longer gives when a commit was pushed: when the reader names no commit, one made before the read
+   * and pushed after it is missed.
    */
   changedSinceRead: boolean
   /** What its description says must merge first: `needs #N first`. */

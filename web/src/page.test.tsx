@@ -114,7 +114,7 @@ describe('a pull request', () => {
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)
       .replace(/<[^>]+>/g, '')
-  const read = (verdict: 'can leave draft' | 'changes asked') => ({ by: 'Ada', verdict, at })
+  const read = (verdict: 'can leave draft' | 'changes asked') => ({ by: 'Ada', verdict, at, commit: null })
 
   it.each([
     [{ draft: true }, 'Draft · no read yet'],

@@ -22,7 +22,7 @@ fragment pulls on Repository {
       number title url isDraft createdAt body mergeable
       comments(last: 50) { nodes { body createdAt } }
       closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
-      commits(last: 1) { nodes { commit { committedDate statusCheckRollup {
+      commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup {
         state
         contexts(first: 20) { nodes {
           ... on CheckRun { startedAt completedAt }
