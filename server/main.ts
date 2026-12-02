@@ -1,28 +1,32 @@
 import { fileURLToPath } from 'node:url'
-import { ConfigError, loadConfig } from './config.ts'
+import { ConfigError } from './config.ts'
+import { demo, DEMO_PORT } from './demo.ts'
 import { readPage } from './files.ts'
 import { parsePulls } from './github/pulls.ts'
-import { askGitHub } from './github/query.ts'
 import { Hub } from './hub.ts'
 import { poll } from './poll.ts'
 import { start } from './server.ts'
 import { spendings } from './spending.ts'
-import { listSessions } from './sessions/command.ts'
-import { checkProcess } from './sessions/process.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
-import { claudeFolder, readRecorded } from './sessions/registry.ts'
+import { machine, type Sources } from './sources.ts'
 import { activities, conversation } from './transcripts/activity.ts'
 import type { Digest } from './transcripts/digest.ts'
 import { Transcripts } from './transcripts/follow.ts'
 
 const SESSIONS_EVERY_MS = 3000
 
+const demoPort = process.argv.find((a) => a.startsWith('--demo'))?.split('=')
+
+let sources: Sources | undefined
 try {
-  const config = loadConfig(process.cwd())
+  sources = demoPort
+    ? await demo(Number(demoPort[1] ?? DEMO_PORT))
+    : machine(process.cwd())
+  const { config, sessions: readers, github, githubEveryMs, end } = sources
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
-  const hub = new Hub(config)
+  const hub = new Hub(config, sources.demo)
   const names = new Set(config.roster.map((a) => a.name))
-  const transcripts = new Transcripts(claudeFolder(), 'local/transcripts.json')
+  const transcripts = new Transcripts(sources.transcripts, sources.record)
   const textOf = transcripts.text.bind(transcripts)
   let digests = new Map<string, Digest>()
   const running = await start({
@@ -34,11 +38,6 @@ try {
   console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it)`)
 
   const folders = config.workspaceFolders.flatMap(bothNames)
-  const readers = {
-    list: listSessions,
-    recorded: (pid: number) => readRecorded(claudeFolder(), pid),
-    check: checkProcess,
-  }
   const polls = [
     poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
     poll(
@@ -68,21 +67,25 @@ try {
       poll(
         () =>
           hub.refreshPulls(async () =>
-            parsePulls(await askGitHub(repositories), repositories),
+            parsePulls(await github(repositories), repositories),
           ),
-        config.githubEverySeconds * 1000,
+        githubEveryMs,
       ),
     )
 
+  let stopping = false
   const stop = () => {
+    if (stopping) return
+    stopping = true
     for (const stopPolling of polls) stopPolling()
-    void Promise.all([running.close(), transcripts.save().catch(() => {})]).then(() =>
-      process.exit(0),
-    )
+    void Promise.all([running.close(), transcripts.save().catch(() => {})])
+      .then(end)
+      .finally(() => process.exit(0))
   }
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  // A closed terminal sends SIGHUP, and the script that started it can send SIGTERM after that.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop)
 } catch (error) {
+  await sources?.end()
   const code = (error as NodeJS.ErrnoException).code
   if (error instanceof ConfigError) console.error(error.message)
   else if (code === 'EADDRINUSE')
