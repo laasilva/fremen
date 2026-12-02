@@ -67,6 +67,7 @@ describe("a reader's word", () => {
     ["*Ada's read.* It can leave draft.", undefined],
     ['Agent: Ada\nRead: can leave draft at 398e8e4.', 'can leave draft'],
     ['Agent: Ada\nRead: changes asked at 398e8e4a1b2.', 'changes asked'],
+    ['Agent: Ada\nRead: can leave draft at 398e8e4', undefined],
     ['Agent: Ada\nRead: can leave draft at the last commit.', undefined],
   ])('%o: %s', (body, verdict) => expect(readLineOf(comment(body))?.verdict).toBe(verdict))
 
@@ -75,6 +76,7 @@ describe("a reader's word", () => {
     expect(
       read(comment('Agent: Ada\nRead: can leave draft.', 3), comment('Agent: Ada\nRead: changes asked.', 2)),
     ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3), commit: null })
+    expect(read(comment('Agent: Ada\nRead: can leave draft at 398e8e4.'))?.commit).toBe('398e8e4')
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
   })
 })
