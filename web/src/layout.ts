@@ -5,7 +5,7 @@
 import { Position, type Edge, type Node } from '@xyflow/react'
 import tokens from '../../design/system/project/tokens.json'
 import type { Need, TreeNode } from '../../server/events.ts'
-import { needsIn } from './holding.ts'
+import { forOwner, needsIn } from './holding.ts'
 import type { Options } from './options.ts'
 
 /** `needs` is how many of the things the node holds wait for the owner. */
@@ -52,9 +52,11 @@ export const PORTS = {
 
 type Put = (node: TreeNode, x: number, y: number) => void
 type HeightOf = (node: TreeNode) => number
+/** A group's agents, or the ones of them that are drawn. */
+type Under = (group: TreeNode) => TreeNode[]
 
 /** The planner, its groups side by side under it, and each group's agents in one column. */
-function down(root: TreeNode, heightOf: HeightOf, put: Put) {
+function down(root: TreeNode, under: Under, heightOf: HeightOf, put: Put) {
   const step = NODE.width + INDENT + GAP.x
   const last = Math.max(root.children.length - 1, 0)
   const groups = heightOf(root) + UNDER.planner
@@ -63,7 +65,7 @@ function down(root: TreeNode, heightOf: HeightOf, put: Put) {
   root.children.forEach((group, column) => {
     put(group, column * step, groups)
     let y = agents
-    for (const child of group.children) {
+    for (const child of under(group)) {
       put(child, column * step + INDENT, y)
       y += heightOf(child) + GAP.y
     }
@@ -71,26 +73,29 @@ function down(root: TreeNode, heightOf: HeightOf, put: Put) {
 }
 
 /** The planner, its groups in a column beside it, and each group's agents in one row. */
-function right(root: TreeNode, heightOf: HeightOf, put: Put) {
+function right(root: TreeNode, under: Under, heightOf: HeightOf, put: Put) {
   const groups = NODE.width + UNDER.planner
   const agents = groups + NODE.width + GAP.x
   let y = 0
   const tops = root.children.map((group) => {
     const top = y
     put(group, groups, top)
-    group.children.forEach((child, n) => put(child, agents + n * (NODE.width + GAP.x), top + INDENT))
-    y += Math.max(heightOf(group), ...group.children.map((c) => INDENT + heightOf(c))) + GAP.y
+    const children = under(group)
+    children.forEach((child, n) => put(child, agents + n * (NODE.width + GAP.x), top + INDENT))
+    y += Math.max(heightOf(group), ...children.map((c) => INDENT + heightOf(c))) + GAP.y
     return top
   })
   // Its trace leaves from the middle of its side, between the first group's and the last one's.
   put(root, 0, ((tops[0] ?? 0) + (tops.at(-1) ?? 0)) / 2 + NAME - heightOf(root) / 2)
 }
 
+/** With `only`, a group keeps its node and its words, and of its agents those with something for the owner. */
 export function layout(
   root: TreeNode,
   needs: Need[],
   heights: Map<string, number> = new Map(),
   direction: Options['direction'] = 'down',
+  only = false,
 ): { nodes: TreeFlowNode[]; edges: TraceEdge[] } {
   const nodes: TreeFlowNode[] = []
   const heightOf: HeightOf = (node) => heights.get(node.id) ?? NODE.height
@@ -113,10 +118,11 @@ export function layout(
     targetHandle: into,
     data: { to },
   })
-  ;({ down, right })[direction](root, heightOf, put)
+  const under: Under = ({ children }) => (only ? forOwner(children, needs) : children)
+  ;({ down, right })[direction](root, under, heightOf, put)
   const edges = root.children.flatMap((group) => [
     trace(root, group, 'out', 'group'),
-    ...group.children.map((child) => trace(group, child, 'rail', 'agent')),
+    ...under(group).map((child) => trace(group, child, 'rail', 'agent')),
   ])
   return { nodes, edges }
 }

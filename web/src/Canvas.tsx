@@ -244,6 +244,8 @@ const edgeTypes = { trace: Trace }
 type Props = {
   tree: TreeNode
   options: Options
+  /** Only the agents with something for the owner. */
+  only: boolean
   needs: Need[]
   activity: Activities
   spending: Spendings | null
@@ -255,13 +257,13 @@ type Props = {
 
 /** Pan by dragging, zoom with the wheel or the buttons. A node opens its panel. */
 export const Canvas = (props: Props) => (
-  // The other direction is another picture, with its traces' ends elsewhere, so it is fitted anew.
-  <ReactFlowProvider key={props.options.direction}>
+  // Another direction, or fewer agents, is another picture, so it is fitted anew.
+  <ReactFlowProvider key={`${props.options.direction} ${props.only}`}>
     <Flow {...props} />
   </ReactFlowProvider>
 )
 
-function Flow({ tree, options, needs, activity, spending, selected, select, moveTo }: Props) {
+function Flow({ tree, options, only, needs, activity, spending, selected, select, moveTo }: Props) {
   const [heights, setHeights] = useState<Map<string, number>>(new Map())
   const measure = useCallback<OnNodesChange<TreeFlowNode>>((changes) => {
     const seen = [...changes].flatMap((c): [string, number][] =>
@@ -269,7 +271,7 @@ function Flow({ tree, options, needs, activity, spending, selected, select, move
     )
     if (seen.length > 0) setHeights((before) => new Map([...before, ...seen]))
   }, [])
-  const { nodes, edges } = useMemo(() => layout(tree, needs, heights, options.direction), [tree, needs, heights, options.direction])
+  const { nodes, edges } = useMemo(() => layout(tree, needs, heights, options.direction, only), [tree, needs, heights, options.direction, only])
   const { setCenter, getZoom, fitView } = useReactFlow()
   // The first fit can only be right once every node has its height.
   const ready = nodes.every((n) => n.measured)

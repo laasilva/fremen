@@ -22,6 +22,16 @@ export function needsIn(node: TreeNode, needs: Need[]): number {
   return needs.filter((n) => own.has(n.item)).length
 }
 
+/** Those of a group that "Only what needs you" leaves. */
+export const forOwner = (children: TreeNode[], needs: Need[]): TreeNode[] =>
+  children.filter((child) => needsIn(child, needs) > 0)
+
+/** How many agents that leaves on the canvas, and of how many. The planner is always there. */
+export function agentsLeft(tree: TreeNode, needs: Need[]): [left: number, all: number] {
+  const agents = (nodes: TreeNode[]) => nodes.filter((n) => n.type === 'agent').length
+  return [agents([tree, ...tree.children.flatMap((g) => forOwner(g.children, needs))]), agents(allNodes(tree))]
+}
+
 /**
  * A piece of a node's words. The diamond stands before the ones that are the owner's turn, and a mark
  * before the one that says what the node's colour means.

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { HubState, MergedPull, Spent, TreeNode } from '../../server/events.ts'
+import type { HubState, MergedPull, Need, Spent, TreeNode } from '../../server/events.ts'
 import { useDetail } from './AgentDetail.tsx'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
-import { allNodes, holderOf, itemOf } from './holding.ts'
+import { agentsLeft, allNodes, holderOf, itemOf } from './holding.ts'
 import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
@@ -21,6 +21,8 @@ export function App() {
   const { hub, tree, merged, needs, pending, activity, spending, connected } = useHub()
   const now = useNow()
   const [options, choose] = useOptions()
+  /** Never kept: a page that opens with agents hidden is how one in trouble goes unseen. */
+  const [only, setOnly] = useState(false)
   const [view, steps] = useSteps()
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
   const open = (item: string) => {
@@ -54,6 +56,7 @@ export function App() {
           view={<ViewKey options={options} choose={choose} />}
         >
           <NeedsList needs={needs} now={now} open={open} />
+          <OnlyKey only={only} set={setOnly} />
         </TopBar>
         <div className="under">
           <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
@@ -61,6 +64,7 @@ export function App() {
               <Canvas
                 tree={tree}
                 options={options}
+                only={only}
                 needs={needs}
                 activity={activity}
                 spending={spending}
@@ -70,6 +74,7 @@ export function App() {
               />
             )}
             <div className="notes">
+              {tree && only && <Left tree={tree} needs={needs} />}
               <Problems hub={hub} now={now} />
               <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
             </div>
@@ -124,6 +129,22 @@ function LastVisit({ hub, tree, merged, now }: Omit<Props, 'connected'> & { tree
     if (whole) keepVisit(localStorage, open, new Date().toISOString())
   }, [whole, open])
   return whole && last ? <SinceLine since={since(last, open, merged)} now={now} /> : null
+}
+
+/** It hides agents, so it says whether it is pressed, and `Left` says what it left out. */
+export const OnlyKey = ({ only, set }: { only: boolean; set: (only: boolean) => void }) => (
+  <button type="button" className="fr-key" aria-pressed={only} onClick={() => set(!only)}>
+    Only what needs you
+  </button>
+)
+
+export function Left({ tree, needs }: { tree: TreeNode; needs: Need[] }) {
+  const [left, all] = agentsLeft(tree, needs)
+  return (
+    <p className="quiet">
+      Showing {left} of {all} {all === 1 ? 'agent' : 'agents'}.
+    </p>
+  )
 }
 
 /** Always there in a demo, above everything, so a picture of it can't be taken for real work. */

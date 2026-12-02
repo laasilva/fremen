@@ -178,6 +178,9 @@ points of the hourly limit for a repository.
 
 What a colour means, the words and what the page never shows are the same in every position.
 
+"Only what needs you" leaves the planner, the groups, and the agents with something for you. While it is on, a
+note says how many agents are shown of how many. It isn't kept: the page always opens with everyone.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
