@@ -71,6 +71,29 @@ describe('who may ask', () => {
   })
 })
 
+describe('a conversation', () => {
+  it('is answered to the page only, with what the two names ask for', async () => {
+    const said = [{ from: 'Ada', at: '2030-01-01T10:00:00Z', text: 'Hello', failed: false }]
+    const asked: string[][] = []
+    await running.close()
+    running = await start({
+      port: 0,
+      hub: new Hub(config),
+      page,
+      conversation: async (a, b) => (asked.push([a, b]), said),
+    })
+    const path = '/conversation?a=Ada&b=Grace%20Hopper'
+    expect(JSON.parse((await ask({ path })).body)).toEqual(said)
+    expect(asked).toEqual([['Ada', 'Grace Hopper']])
+    const others: Record<string, string>[] = [
+      { Origin: 'https://other.example' },
+      { Host: 'rebound.example' },
+    ]
+    for (const headers of others) expect((await ask({ path, headers })).status).toBe(403)
+    expect(asked).toHaveLength(1)
+  })
+})
+
 describe('where it listens', () => {
   it('is 127.0.0.1 and nothing else', async () => {
     expect(running.server.address()).toMatchObject({ address: '127.0.0.1', family: 'IPv4' })
@@ -113,12 +136,13 @@ describe('the stream', () => {
       ['configuration', '1 agent in the roster', true],
       ['sessions', '1 workspace folder', false],
       ['github', '0 repositories', false],
+      ['activity', '1 workspace folder', false],
     ])
   })
 
   it('never carries the name of a session the roster does not know', async () => {
     const hub = new Hub(config)
-    const session = { status: 'busy', statusSince: null, startedAt: null, desktopId: null }
+    const session = { pid: 1, status: 'busy', statusSince: null, startedAt: null, desktopId: null }
     const typed = 'Please fix the sign-up page before Friday'
     await hub.refreshSessions(async () => [
       { ...session, id: '1', name: typed, folder: '/work/example/app' },

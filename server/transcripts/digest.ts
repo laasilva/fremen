@@ -1,0 +1,127 @@
+import type { Fact } from './line.ts'
+
+/** Where a message between agents is in its transcript. Its text stays there and is read on demand. */
+export type MessageAt = {
+  /** The call that sent it, or null for one received. */
+  call: string | null
+  /** The address it was sent to, or the sender's name. */
+  other: string
+  at: string
+  position: number
+  length: number
+  ok: boolean
+  messageId: string | null
+}
+
+export type Call = { id: string; name: string; at: string; end: string | null }
+
+/**
+ * What has been read of one transcript: how far, and what it added up to. It holds tool names, and
+ * each message's address or its sender's recorded name, but no message's text.
+ */
+export type Digest = {
+  offset: number
+  calls: Call[]
+  pending: Record<string, { name: string; at: string }>
+  /** When each call of the hour before the last one was made, by its id. */
+  lastHour: Record<string, string>
+  /** The five-minute parts of the day something happened in, counted from local midnight. */
+  day: string
+  strip: number[]
+  messages: MessageAt[]
+}
+
+export const emptyDigest = (): Digest => ({
+  offset: 0,
+  calls: [],
+  pending: {},
+  lastHour: {},
+  day: '',
+  strip: [],
+  messages: [],
+})
+
+const LAST_CALLS = 5
+const HOUR = 3_600_000
+const PART = 5 * 60_000
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A day where the hub runs, as 2030-01-02, so that days sort as text. */
+export const dayOf = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+
+/** Marks the parts of the day between two times, so a long call fills the strip. */
+function mark(digest: Digest, from: string, to: string): void {
+  const end = new Date(to)
+  const midnight = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime()
+  // A resumed session's file can repeat older lines.
+  if (dayOf(end) < digest.day) return
+  if (digest.day !== dayOf(end)) {
+    digest.day = dayOf(end)
+    digest.strip = []
+  }
+  const first = Math.max(0, Math.floor((Date.parse(from) - midnight) / PART))
+  const parts = new Set(digest.strip)
+  for (let p = first; p <= Math.floor((end.getTime() - midnight) / PART); p++) parts.add(p)
+  digest.strip = [...parts].toSorted((a, b) => a - b)
+}
+
+/** Adds a message, unless it is an older line repeated. */
+function addMessage(digest: Digest, m: MessageAt): void {
+  const known = digest.messages.some((o) =>
+    m.call !== null || m.messageId !== null
+      ? o.call === m.call && (m.call !== null || o.messageId === m.messageId)
+      : o.call === null && o.other === m.other && o.at === m.at,
+  )
+  if (!known) digest.messages.push(m)
+}
+
+/** Adds one line's facts. `position` and `length` say where the line is, for its messages. */
+export function add(digest: Digest, facts: Fact[], position: number, length: number): void {
+  for (const f of facts) {
+    if (f.kind === 'active') mark(digest, f.at, f.at)
+    if (f.kind === 'call') {
+      digest.pending[f.id] = { name: f.name, at: f.at }
+      // The file can repeat an older line, so the last calls are the latest by time, each once.
+      if (!digest.calls.some((c) => c.id === f.id))
+        digest.calls = [...digest.calls, { id: f.id, name: f.name, at: f.at, end: null }]
+          .toSorted((a, b) => a.at.localeCompare(b.at))
+          .slice(-LAST_CALLS)
+      digest.lastHour[f.id] = f.at
+      for (const [id, at] of Object.entries(digest.lastHour))
+        if (Date.parse(f.at) - Date.parse(at) >= HOUR) delete digest.lastHour[id]
+    }
+    if (f.kind === 'end') {
+      const call = digest.pending[f.id]
+      if (!call) continue
+      delete digest.pending[f.id]
+      mark(digest, call.at, f.at)
+      const shown = digest.calls.find((c) => c.id === f.id && !c.end)
+      if (shown) shown.end = f.at
+    }
+    if (f.kind === 'sent')
+      addMessage(digest, {
+        call: f.id,
+        other: f.to,
+        at: f.at,
+        position,
+        length,
+        ok: true,
+        messageId: null,
+      })
+    if (f.kind === 'delivery') {
+      const message = digest.messages.find((m) => m.call === f.id)
+      if (message) Object.assign(message, { ok: f.ok, messageId: f.messageId })
+    }
+    if (f.kind === 'received')
+      addMessage(digest, {
+        call: null,
+        other: f.from,
+        at: f.at,
+        position,
+        length,
+        ok: true,
+        messageId: f.messageId,
+      })
+  }
+}

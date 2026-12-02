@@ -66,6 +66,22 @@ clock waits on someone else. The colours were chosen to be told apart without re
 
 The node says the same in words, such as "1 in trouble · 2 for you · 3 more open · 2 merged today".
 
+### What an agent is doing
+
+The hub follows the transcripts of the open sessions in your workspace folders, and takes only three
+things out of them: the names of the tools called, their times, and the messages agents sent each
+other. It never shows or sends what you typed, what a tool was given or returned, or the model's own
+text.
+
+- A node names the tool running, or the last one, and has a strip of the day.
+- The panel shows the last calls and the last message with each other agent. A message opens to the
+  conversation between the two.
+- "Could not be delivered" is recorded. Whether a message was read or answered isn't, so the page
+  doesn't say.
+- `local/transcripts.json` holds how far each transcript was read, so a restart doesn't read it all
+  again. It also holds tool names and times, and each message's address or its sender's recorded
+  name. It holds no message text. Only you can read the file, and git ignores it.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent

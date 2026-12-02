@@ -9,7 +9,8 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
-import type { Need, Status, Summary, TreeNode } from '../../server/events.ts'
+import type { Activities, Activity, Need, Status, Summary, TreeNode } from '../../server/events.ts'
+import { doing, quietSince, Strip } from './Activity.tsx'
 import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
@@ -39,23 +40,33 @@ function StateMark({ summary, needs }: { summary: Summary | null; needs: number 
   return <Mark of={summary.state} />
 }
 
-/** Four lines at most: who and how, its sessions or folder, and what it holds in words. */
-export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; now: number }) {
+/** Who and how, its sessions and what it is doing, what it holds in words, and a strip of its day. */
+type TextProps = { node: TreeNode; needs: number; activity?: Activity; now: number }
+
+export function NodeText({ node, needs, activity, now }: TextProps) {
+  const quiet = quietSince(node.status, activity, now)
+  const since = quiet ?? node.since
+  const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
+  const [before, tool, after] = doing(activity, now) ?? ['', '', '']
   return (
     <>
       <div className="top">
         <strong>{node.name}</strong>
         {node.role && <span className="role">{node.role}</span>}
         {node.status && (
-          <span className={`status status-${node.status}`}>
-            {WORD[node.status]}
-            {node.since && ` for ${duration(node.since, now)}`}
+          <span className={`status status-${quiet ? 'quiet' : node.status}`}>
+            {quiet ? 'Quiet' : WORD[node.status]}
+            {since && ` for ${duration(since, now)}`}
           </span>
         )}
       </div>
       {node.type === 'session' && <span>{shortFolder(node.holds.sessions[0]?.folder ?? '')}</span>}
-      {node.type === 'agent' && node.holds.sessions.length > 1 && (
-        <span>{node.holds.sessions.length} sessions</span>
+      {node.type === 'agent' && node.status !== 'closed' && (
+        <span className="doing">
+          <span>{[sessions, before].filter(Boolean).join(' · ')}</span>
+          <span className="tool">{tool}</span>
+          <span>{after}</span>
+        </span>
       )}
       <span className="words">
         <StateMark summary={node.summary} needs={needs} />
@@ -65,18 +76,24 @@ export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; 
           <Words parts={partsOf(node, needs)} />
         )}
       </span>
+      {activity && <Strip parts={activity.strip} />}
     </>
   )
 }
 
-const Select = createContext<{ selected: string | null; select: (id: string) => void }>({
+const Select = createContext<{
+  selected: string | null
+  activity: Activities
+  select: (id: string) => void
+}>({
   selected: null,
+  activity: {},
   select: () => {},
 })
 
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
-  const { selected, select } = useContext(Select)
+  const { selected, activity, select } = useContext(Select)
   return (
     <button
       type="button"
@@ -86,7 +103,12 @@ function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
     >
       <Handle id="top" type="target" position={Position.Top} isConnectable={false} />
       <Handle id="side" type="target" position={Position.Left} isConnectable={false} />
-      <NodeText node={node} needs={needs} now={now} />
+      <NodeText
+        node={node}
+        needs={needs}
+        activity={node.type === 'agent' ? activity[node.name] : undefined}
+        now={now}
+      />
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       <Handle
         id="column"
@@ -104,6 +126,7 @@ const nodeTypes = { tree: FlowNode }
 type Props = {
   tree: TreeNode
   needs: Need[]
+  activity: Activities
   selected: string | null
   select: (id: string) => void
   /** The node to bring into view. It changes when "Needs you" opens an item. */
@@ -117,7 +140,7 @@ export const Canvas = (props: Props) => (
   </ReactFlowProvider>
 )
 
-function Flow({ tree, needs, selected, select, moveTo }: Props) {
+function Flow({ tree, needs, activity, selected, select, moveTo }: Props) {
   const { nodes, edges } = useMemo(() => layout(tree, needs), [tree, needs])
   const { setCenter, getZoom } = useReactFlow()
   useEffect(() => {
@@ -130,7 +153,7 @@ function Flow({ tree, needs, selected, select, moveTo }: Props) {
     // Only a new target moves the canvas. A later reading of the tree must not.
   }, [moveTo])
   return (
-    <Select value={{ selected, select }}>
+    <Select value={{ selected, activity, select }}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

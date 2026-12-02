@@ -6,6 +6,7 @@ import type { Recorded } from './registry.ts'
 
 export type OpenSession = {
   id: string
+  pid: number
   name: string | null
   folder: string
   status: string | null
@@ -48,6 +49,7 @@ export async function readSessions(folders: string[], readers: Readers): Promise
       return [
         {
           id: s.sessionId,
+          pid: s.pid,
           name: s.name,
           folder: s.cwd,
           status: s.status,

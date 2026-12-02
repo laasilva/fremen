@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { HubState, MergedPull, Need, TreeNode } from '../../server/events.ts'
+import type { Activities, HubState, MergedPull, Need, TreeNode } from '../../server/events.ts'
 
 /** What the server last sent, and whether the stream is open now. */
 export function useHub(): {
@@ -7,12 +7,14 @@ export function useHub(): {
   tree: TreeNode | null
   merged: MergedPull[]
   needs: Need[]
+  activity: Activities
   connected: boolean
 } {
   const [hub, setHub] = useState<HubState | null>(null)
   const [tree, setTree] = useState<TreeNode | null>(null)
   const [merged, setMerged] = useState<MergedPull[]>([])
   const [needs, setNeeds] = useState<Need[]>([])
+  const [activity, setActivity] = useState<Activities>({})
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
@@ -24,10 +26,11 @@ export function useHub(): {
     stream.addEventListener('tree', (e) => setTree(JSON.parse(e.data) as TreeNode))
     stream.addEventListener('merged', (e) => setMerged(JSON.parse(e.data) as MergedPull[]))
     stream.addEventListener('needs', (e) => setNeeds(JSON.parse(e.data) as Need[]))
+    stream.addEventListener('activity', (e) => setActivity(JSON.parse(e.data) as Activities))
     return () => stream.close()
   }, [])
 
-  return { hub, tree, merged, needs, connected }
+  return { hub, tree, merged, needs, activity, connected }
 }
 
 export function useNow(everyMs = 1000): number {

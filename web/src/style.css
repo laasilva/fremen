@@ -122,6 +122,20 @@ header details ul {
   display: flex;
   gap: 0.5rem;
 }
+/* The tool's name is the only part that is cut. */
+.node .doing {
+  display: flex;
+  white-space: pre;
+}
+.node .doing > * {
+  flex: none;
+}
+.node .doing .tool {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .node .role {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -198,6 +212,9 @@ header .needs > summary {
   border-color: var(--work);
   background: var(--work);
 }
+.status-quiet::before {
+  border-color: var(--work);
+}
 .status-closed::before {
   height: 0;
   border-width: 0 0 2px;
@@ -214,4 +231,16 @@ header .needs {
 header .needs h2 {
   font-size: 0.875rem;
   margin: 0.5rem 0 0;
+}
+.strip {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  height: 6px;
+  fill: currentColor;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

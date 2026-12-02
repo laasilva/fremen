@@ -1,7 +1,7 @@
 /** What the server sends to the page. Types only, so the page can import them too. */
 
 export type Source = {
-  id: 'configuration' | 'sessions' | 'github'
+  id: 'configuration' | 'sessions' | 'github' | 'activity'
   name: string
   /** What the configuration asks this source to cover, in words. */
   covers: string
@@ -151,4 +151,35 @@ export type TreeNode = {
   children: TreeNode[]
 }
 
-export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[] }
+/** The last message between an agent and another, with its first line. */
+export type Exchange = {
+  /** The other agent, by the roster's name. */
+  with: string
+  /** The agent whose panel this is wrote it. */
+  out: boolean
+  at: string
+  firstLine: string
+  /** Sending it failed. Whether a message was read or answered is recorded nowhere. */
+  failed: boolean
+  count: number
+}
+
+/** What an agent is doing: tool names and times, and the messages it exchanged with other agents. */
+export type Activity = {
+  /** The last calls, newest first. `end` is null for one still running. */
+  calls: { name: string; at: string; end: string | null }[]
+  lastHour: number
+  /** The five-minute parts of today something happened in, counted from midnight. */
+  strip: number[]
+  exchanges: Exchange[]
+  /** Messages to or from a session the roster doesn't know now. Only counted. */
+  others: number
+}
+
+/** By the name of the roster's agent. */
+export type Activities = Record<string, Activity>
+
+/** One message of a conversation the page opened. */
+export type Said = { from: string; at: string; text: string; failed: boolean }
+
+export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[]; activity: Activities }

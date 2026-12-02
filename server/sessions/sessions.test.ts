@@ -69,6 +69,7 @@ describe('the open sessions', () => {
     expect(await read([listed(1, 'Ada', '/work/example', 'busy')])).toEqual([
       {
         id: 'id-1',
+        pid: 1,
         name: 'Ada',
         folder: '/work/example',
         status: 'busy',

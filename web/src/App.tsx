@@ -10,7 +10,7 @@ import { useHub, useNow } from './useHub.ts'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
-  const { hub, tree, merged, needs, connected } = useHub()
+  const { hub, tree, merged, needs, activity, connected } = useHub()
   const now = useNow()
   const [shown, setShown] = useState<{ node: string; item: string | null } | null>(null)
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
@@ -36,6 +36,7 @@ export function App() {
             <Canvas
               tree={tree}
               needs={needs}
+              activity={activity}
               selected={shown?.node ?? null}
               moveTo={moveTo}
               select={(id) => setShown({ node: id, item: null })}
@@ -46,6 +47,7 @@ export function App() {
           <Panel
             node={node}
             needs={needs}
+            activity={node.type === 'agent' ? activity[node.name] : undefined}
             item={shown?.item ?? null}
             now={now}
             close={close}

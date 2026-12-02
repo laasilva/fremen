@@ -1,0 +1,142 @@
+import type { Activities, Activity, Said } from '../events.ts'
+import type { OpenSession } from '../sessions/read.ts'
+import { dayOf, type Digest, type MessageAt } from './digest.ts'
+
+type TextOf = (sessionId: string, message: MessageAt) => Promise<string | null>
+
+/** One message as an agent's session recorded it, with the other agent by the roster's name. */
+type Recorded = { session: string; owner: string; other: string | null; m: MessageAt }
+
+const FIRST_LINE = 160
+const firstLineOf = (text: string) => {
+  const line = text.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
+  return line.length > FIRST_LINE ? `${line.slice(0, FIRST_LINE)}…` : line
+}
+
+/** Every message the followed sessions recorded, each with who it was to or from, when that is known. */
+function recorded(
+  names: Set<string>,
+  sessions: OpenSession[],
+  digests: Map<string, Digest>,
+): Recorded[] {
+  const own = sessions.filter((s) => s.name !== null && names.has(s.name))
+  const ownerOf = new Map(own.map((s) => [s.id, s.name!]))
+  // An address can be a name, a socket named by the process id, or the desktop app's id. A process id
+  // is used again, so it is a session's only from the time that session started.
+  const byAddress = (m: MessageAt): string | null => {
+    const pid = /\/(\d+)\.sock$/.exec(m.other)?.[1]
+    const session = own.find((s) =>
+      pid
+        ? s.pid === Number(pid) && s.startedAt !== null && Date.parse(m.at) >= s.startedAt
+        : s.desktopId === m.other,
+    )
+    return session?.name ?? null
+  }
+  // A message the receiver recorded says who got it, even when its address is gone.
+  const receiver = new Map<string, string>()
+  for (const [id, d] of digests)
+    for (const m of d.messages)
+      if (m.call === null && m.messageId && ownerOf.has(id)) receiver.set(m.messageId, ownerOf.get(id)!)
+
+  const addressee = (m: MessageAt): string | null => {
+    const name = m.other.replace(/ \[[^\]]*\]$/, '')
+    if (names.has(name)) return name
+    return (m.messageId && receiver.get(m.messageId)) || byAddress(m)
+  }
+  return [...digests].flatMap(([session, d]) => {
+    const owner = ownerOf.get(session)
+    if (!owner) return []
+    return d.messages.map((m) => ({
+      session,
+      owner,
+      other: m.call === null ? (names.has(m.other) ? m.other : null) : addressee(m),
+      m,
+    }))
+  })
+}
+
+/** Both ends can record one message. The sender's record is kept: it says when sending failed. */
+function between(all: Recorded[], a: string, b: string): (Recorded & { from: string })[] {
+  const mine = all
+    .filter((r) => (r.owner === a && r.other === b) || (r.owner === b && r.other === a))
+    .map((r) => ({ ...r, from: r.m.call === null ? r.other! : r.owner }))
+  const sent = new Set(mine.filter((r) => r.m.call !== null).flatMap((r) => r.m.messageId ?? []))
+  return mine
+    .filter((r) => r.m.call !== null || !r.m.messageId || !sent.has(r.m.messageId))
+    .toSorted((x, y) => x.m.at.localeCompare(y.m.at))
+}
+
+/** What the page may see of each agent of the roster. */
+export async function activities(
+  names: Set<string>,
+  sessions: OpenSession[],
+  digests: Map<string, Digest>,
+  textOf: TextOf,
+  now = new Date(),
+): Promise<Activities> {
+  const all = recorded(names, sessions, digests)
+  const result: Activities = {}
+  for (const name of names) {
+    const own = sessions.filter((s) => s.name === name)
+    const mine = own.flatMap((s) => digests.get(s.id) ?? [])
+    if (mine.length === 0) continue
+    const idle = new Set(own.filter((s) => s.status === 'idle').map((s) => s.id))
+    const calls = own.flatMap((s) =>
+      // A call with no end in an idle session was cut off, so it isn't running.
+      (digests.get(s.id)?.calls ?? []).map((c) => (idle.has(s.id) && !c.end ? { ...c, end: c.at } : c)),
+    )
+    const partners = new Set(all.flatMap((r) => (r.owner === name ? (r.other ?? []) : [])))
+    for (const r of all) if (r.other === name) partners.add(r.owner)
+    partners.delete(name)
+    const exchanges = await Promise.all(
+      [...partners].map(async (other) => {
+        const said = between(all, name, other)
+        const last = said.at(-1)!
+        return {
+          with: other,
+          out: last.from === name,
+          at: last.m.at,
+          // The file can go between the read and this.
+          firstLine: firstLineOf((await textOf(last.session, last.m).catch(() => null)) ?? ''),
+          failed: !last.m.ok,
+          count: said.length,
+        }
+      }),
+    )
+    const hourAgo = now.getTime() - 3_600_000
+    result[name] = {
+      calls: calls
+        .toSorted((a, b) => b.at.localeCompare(a.at))
+        .slice(0, 5)
+        .map(({ name, at, end }) => ({ name, at, end })),
+      lastHour: mine.flatMap((d) => Object.values(d.lastHour)).filter((at) => Date.parse(at) > hourAgo).length,
+      strip: [
+        ...new Set(mine.filter((d) => d.day === dayOf(now)).flatMap((d) => d.strip)),
+      ].toSorted((a, b) => a - b),
+      exchanges: exchanges.toSorted((a, b) => b.at.localeCompare(a.at)),
+      others: all.filter((r) => r.owner === name && r.other === null).length,
+    } satisfies Activity
+  }
+  return result
+}
+
+/** The messages between two agents of the roster, in full and in order. */
+export async function conversation(
+  names: Set<string>,
+  sessions: OpenSession[],
+  digests: Map<string, Digest>,
+  textOf: TextOf,
+  a: string,
+  b: string,
+): Promise<Said[]> {
+  if (!names.has(a) || !names.has(b) || a === b) return []
+  const said = between(recorded(names, sessions, digests), a, b)
+  return Promise.all(
+    said.map(async (r) => ({
+      from: r.from,
+      at: r.m.at,
+      text: (await textOf(r.session, r.m)) ?? '',
+      failed: !r.m.ok,
+    })),
+  )
+}

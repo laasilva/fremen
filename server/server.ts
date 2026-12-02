@@ -1,5 +1,6 @@
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import type { Said } from './events.ts'
 import type { PageFile } from './files.ts'
 import { refusal } from './guard.ts'
 import type { Hub } from './hub.ts'
@@ -18,9 +19,22 @@ const HEADERS = {
 
 export type Running = { server: Server; port: number; close: () => Promise<void> }
 
-type Options = { port: number; hub: Hub; page: Map<string, PageFile>; everyMs?: number }
+type Options = {
+  port: number
+  hub: Hub
+  page: Map<string, PageFile>
+  /** The messages between two agents of the roster. The one answer that holds message text. */
+  conversation?: (a: string, b: string) => Promise<Said[]>
+  everyMs?: number
+}
 
-export async function start({ port, hub, page, everyMs = 5000 }: Options): Promise<Running> {
+export async function start({
+  port,
+  hub,
+  page,
+  conversation = async () => [],
+  everyMs = 5000,
+}: Options): Promise<Running> {
   const streams = new Set<ServerResponse>()
 
   const server = createServer((request, response) => {
@@ -42,12 +56,25 @@ export async function start({ port, hub, page, everyMs = 5000 }: Options): Promi
       send('tree', hub.tree())
       send('merged', hub.merged())
       send('needs', hub.needs())
+      send('activity', hub.activity())
       const unsubscribe = hub.subscribe(send)
       streams.add(response)
       response.on('close', () => {
         unsubscribe()
         streams.delete(response)
       })
+      return
+    }
+
+    if (path === '/conversation') {
+      const asked = new URL(request.url ?? '/', 'http://localhost').searchParams
+      conversation(asked.get('a') ?? '', asked.get('b') ?? '').then(
+        (said) =>
+          response
+            .writeHead(200, { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' })
+            .end(JSON.stringify(said)),
+        () => say(500, 'The conversation could not be read.'),
+      )
       return
     }
 

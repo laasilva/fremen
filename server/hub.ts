@@ -1,5 +1,5 @@
 import type { Config } from './config.ts'
-import type { HubState, MergedPull, Need, ServerEvents, Source, TreeNode } from './events.ts'
+import type { Activities, HubState, MergedPull, Need, ServerEvents, Source, TreeNode } from './events.ts'
 import type { Pulls } from './github/pulls.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { rankNeeds } from './needs.ts'
@@ -18,6 +18,7 @@ export class Hub {
   readonly #config: Config
   #tree: TreeNode
   #needs: Need[] = []
+  #activity: Activities = {}
   #sessions: OpenSession[] | null = null
   #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
 
@@ -48,6 +49,13 @@ export class Hub {
         lastReadAt: null,
         problem: null,
       },
+      {
+        id: 'activity',
+        name: 'Activity',
+        covers: count(config.workspaceFolders.length, 'workspace folder', 'workspace folders'),
+        lastReadAt: null,
+        problem: null,
+      },
     ]
   }
 
@@ -69,6 +77,26 @@ export class Hub {
 
   needs(): Need[] {
     return this.#needs
+  }
+
+  /** The open sessions as last read. Only their transcripts are followed. */
+  sessions(): OpenSession[] {
+    return this.#sessions ?? []
+  }
+
+  activity(): Activities {
+    return this.#activity
+  }
+
+  async refreshActivity(read: () => Promise<Activities>): Promise<void> {
+    await this.#refresh('activity', async () => {
+      const activity = await read()
+      if (JSON.stringify(activity) !== JSON.stringify(this.#activity)) {
+        this.#activity = activity
+        this.#send('activity', activity)
+      }
+      return null
+    })
   }
 
   async refreshSessions(read: () => Promise<OpenSession[]>): Promise<void> {
@@ -110,7 +138,9 @@ export class Hub {
         this.#send('tree', tree)
       }
     } catch (error) {
-      source.problem = error instanceof Error ? error.message : 'It could not be read.'
+      source.problem =
+        // An error about a transcript can name a path or hold a piece of its text.
+        error instanceof Error && id !== 'activity' ? error.message : 'It could not be read.'
     }
     if (source.problem !== before) this.publish()
   }

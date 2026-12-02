@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
+import type { Activity, Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
 import { TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
+import { ActivitySection, doing, quietSince, Messages } from './Activity.tsx'
 import { ago } from './ago.ts'
 import { holderOf, inPanelOrder, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { layout } from './layout.ts'
@@ -175,7 +176,7 @@ describe('the side panel', () => {
     expect(inPanelOrder(mixed, needs).map((p) => p.number)).toEqual([9, 8, 7])
     const agent = { ...grace, holds: { ...grace.holds, pulls: mixed } }
     const html = renderToStaticMarkup(
-      <Panel node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
+      <Panel activity={undefined} node={agent} needs={needs} item={need(8).item} now={later(0)} close={() => {}} next={null} />,
     )
     expect([...html.matchAll(/href="(u\d)"/g)].map((m) => m[1])).toEqual(['u9', 'u8', 'u7'])
     expect(html).toContain('aria-current="true"')
@@ -201,7 +202,7 @@ describe('the side panel', () => {
     const session = { id: '1', status: 'busy' as const, since: at, startedAt: at, desktopId: null, folder: path }
     const strangers = node('Unnamed session', { type: 'session', holds: { ...grace.holds, pulls: [], sessions: [session] } })
     const html = renderToStaticMarkup(
-      <Panel node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
+      <Panel activity={undefined} node={strangers} needs={[]} item={null} now={later(60)} close={() => {}} next={null} />,
     )
     expect(html).toContain(`title="${path}"`)
     expect(html).toContain(`Unnamed session · ${shown}<`)
@@ -253,5 +254,74 @@ describe('a pull request', () => {
   it('links to GitHub', () => {
     const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
     expect(html).toContain('href="https://github.com/example-org/example-app/pull/7"')
+  })
+})
+
+describe('activity', () => {
+  const activity = (calls: Activity['calls']): Activity => ({
+    calls,
+    lastHour: 3,
+    strip: [120, 121],
+    exchanges: [
+      { with: 'Grace', out: true, at, firstLine: 'Hello Grace', failed: true, count: 2 },
+    ],
+    others: 1,
+  })
+  const ended = activity([{ name: 'Read', at, end: at }])
+  const running = activity([{ name: 'Bash', at, end: null }])
+
+  it('names the tool running, or the last one, and when', () => {
+    expect(doing(running, later(120))?.join('')).toBe('Running Bash for 2 min')
+    expect(doing(ended, later(120))?.join('')).toBe('Last tool: Read, 2 min ago')
+    expect(doing(undefined, later(0))).toBeNull()
+  })
+
+  it('names a tool of an MCP server by its own name on a node, and in full in the panel', () => {
+    const name = 'mcp__example-browser__read_console_messages'
+    const far = activity([{ name, at, end: null }])
+    expect(doing(far, later(120))).toEqual(['Running ', 'read_console_messages', ' for 2 min'])
+    expect(doing(activity([{ name: 'my__tool', at, end: null }]), later(120))?.[1]).toBe('my__tool')
+    const two = node('Ada', { status: 'busy' })
+    two.holds.sessions = [1, 2].map((n) => ({ id: `${n}`, folder: null, status: 'busy', since: null })) as never
+    const html = renderToStaticMarkup(<NodeText node={two} needs={0} activity={far} now={later(120)} />)
+    // Only the name may be cut, so it is the one part on its own.
+    expect(html).toContain('<span>2 sessions · Running </span><span class="tool">read_console_messages</span><span> for 2 min</span>')
+    const panel = renderToStaticMarkup(<ActivitySection activity={far} now={later(60)} talk={() => {}} />)
+    expect(panel).toContain(name)
+  })
+
+  it('counts one thing as one', () => {
+    const html = (change: object) =>
+      renderToStaticMarkup(<ActivitySection activity={{ ...ended, ...change }} now={later(60)} talk={() => {}} />)
+        .replaceAll('&#x27;', "'")
+    expect(html({ lastHour: 1 })).toContain('<p>1 tool call in the last hour</p>')
+    expect(html({ lastHour: 3 })).toContain('<p>3 tool calls in the last hour</p>')
+    expect(html({ others: 1 })).toContain("<p>1 message with a session the roster doesn't name isn't shown.</p>")
+    expect(html({ others: 3 })).toContain("<p>3 messages with sessions the roster doesn't name aren't shown.</p>")
+  })
+
+  it('is quiet only in a turn, after 10 minutes with no call and none running', () => {
+    expect(quietSince('busy', ended, later(601))).toBe(at)
+    expect(quietSince('busy', ended, later(599))).toBeNull()
+    expect(quietSince('busy', running, later(3600))).toBeNull()
+    expect(quietSince('idle', ended, later(3600))).toBeNull()
+    const begun = node('Ada', { status: 'busy', since: new Date(later(300)).toISOString() })
+    expect(renderToStaticMarkup(<NodeText node={begun} needs={0} activity={ended} now={later(720)} />)).toContain('Quiet for 12 min')
+  })
+
+  it('shows the first line of a message, and what failed, and never says unread or answered', () => {
+    const html = renderToStaticMarkup(
+      <ActivitySection activity={ended} now={later(60)} talk={() => {}} />,
+    )
+    expect(html).toContain('To Grace')
+    expect(html).toContain('Hello Grace')
+    expect(html).toContain('Could not be delivered')
+    expect(html).not.toMatch(/unread|answered/i)
+  })
+
+  it('shows a conversation as text, whatever is in it', () => {
+    const said = [{ from: 'Ada', at, text: '<b>One</b>\nTwo', failed: false }]
+    const html = renderToStaticMarkup(<Messages said={said} now={later(60)} />)
+    expect(html).toContain('&lt;b&gt;One&lt;/b&gt;\nTwo')
   })
 })
