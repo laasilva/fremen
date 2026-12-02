@@ -1,5 +1,7 @@
 import type { Config } from './config.ts'
-import type { HubState, ServerEvents, Source } from './events.ts'
+import type { HubState, ServerEvents, Source, TreeNode } from './events.ts'
+import type { OpenSession } from './sessions/read.ts'
+import { buildTree } from './tree.ts'
 
 type Listener = <K extends keyof ServerEvents>(event: K, data: ServerEvents[K]) => void
 
@@ -11,9 +13,13 @@ export class Hub {
   readonly #sources: Source[]
   readonly #listeners = new Set<Listener>()
   readonly #now: () => Date
+  readonly #config: Config
+  #tree: TreeNode
 
   constructor(config: Config, now: () => Date = () => new Date()) {
     this.#now = now
+    this.#config = config
+    this.#tree = buildTree(config.roster, null)
     this.#startedAt = now().toISOString()
     this.#sources = [
       {
@@ -21,18 +27,21 @@ export class Hub {
         name: 'Configuration',
         covers: count(config.roster.length, 'agent in the roster', 'agents in the roster'),
         lastReadAt: this.#startedAt,
+        problem: null,
       },
       {
         id: 'sessions',
         name: 'Sessions on this machine',
         covers: count(config.workspaceFolders.length, 'workspace folder', 'workspace folders'),
         lastReadAt: null,
+        problem: null,
       },
       {
         id: 'github',
         name: 'GitHub',
         covers: count(config.repositories.length, 'repository', 'repositories'),
         lastReadAt: null,
+        problem: null,
       },
     ]
   }
@@ -45,13 +54,38 @@ export class Hub {
     }
   }
 
+  tree(): TreeNode {
+    return this.#tree
+  }
+
+  /** Reads the sessions once. A failure keeps the last tree, and the source says what went wrong. */
+  async refreshSessions(read: () => Promise<OpenSession[]>): Promise<void> {
+    const source = this.#sources.find((s) => s.id === 'sessions')!
+    const before = source.problem
+    try {
+      const tree = buildTree(this.#config.roster, await read())
+      source.lastReadAt = this.#now().toISOString()
+      source.problem = null
+      if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
+        this.#tree = tree
+        this.#send('tree', tree)
+      }
+    } catch (error) {
+      source.problem = error instanceof Error ? error.message : 'The sessions could not be read.'
+    }
+    if (source.problem !== before) this.publish()
+  }
+
   subscribe(listener: Listener): () => void {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
   }
 
   publish(): void {
-    const state = this.state()
-    for (const listener of this.#listeners) listener('hub', state)
+    this.#send('hub', this.state())
+  }
+
+  #send<K extends keyof ServerEvents>(event: K, data: ServerEvents[K]): void {
+    for (const listener of this.#listeners) listener(event, data)
   }
 }

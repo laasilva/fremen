@@ -12,7 +12,7 @@ const config = parseConfig(
     port: 4747,
     workspaceFolders: ['/work/example'],
     repositories: [],
-    roster: [{ name: 'Ada', role: 'Planner', project: 'Example' }],
+    roster: [{ name: 'Ada', role: 'Planner', project: 'Example', plans: true }],
   }),
 )
 const page = new Map([['/', { type: 'text/html', body: Buffer.from('the page') }]])

@@ -69,6 +69,8 @@ export function parseConfig(text: string, home = homedir()): Config {
   })
   if (new Set(roster.map((a) => a.name)).size !== roster.length)
     fail('two agents in "roster" have the same name')
+  if (roster.filter((a) => a.plans).length !== 1)
+    fail('exactly one agent in "roster" must have "plans": true')
 
   return { port, workspaceFolders: folders.map((f) => folder(f, home)), repositories, roster }
 }
