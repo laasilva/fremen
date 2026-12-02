@@ -82,3 +82,20 @@ header details ul {
 .trouble {
   font-weight: 600;
 }
+/* Amber means the owner, and nothing else. Plain values until the design's tokens land. */
+.node.needs-you {
+  border: 2px solid light-dark(#b45309, #fbb040);
+}
+.react-flow__edge.needs-you .react-flow__edge-path {
+  stroke: light-dark(#b45309, #fbb040);
+}
+header .needs {
+  border-left: 3px solid light-dark(#b45309, #fbb040);
+  padding-left: 0.5rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+header .needs h2 {
+  font-size: 0.875rem;
+  margin: 0.5rem 0 0;
+}

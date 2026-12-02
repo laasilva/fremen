@@ -44,6 +44,8 @@ const node = (id: string, change: Partial<TreeNode> = {}): TreeNode => ({
   role: null,
   folder: null,
   pull: null,
+  issue: null,
+  needsYou: false,
   status: 'idle',
   since: at,
   startedAt: at,
@@ -107,6 +109,7 @@ describe('a pull request', () => {
     checks: { state: 'passed', at, dated: 'check' },
     conflicts: false,
     changedSinceRead: false,
+    needsFirst: [],
   }
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)
@@ -120,6 +123,10 @@ describe('a pull request', () => {
     [{}, 'Out of draft · no Read line'],
     [{ read: read('can leave draft') }, 'Out of draft · read by Ada'],
     [{ read: read('changes asked') }, 'Out of draft · changes asked by Ada'],
+    [
+      { read: read('can leave draft'), changedSinceRead: true },
+      'Out of draft · read by Ada · changed since',
+    ],
   ])('%o stands at "%s", and is never called ready', (change, words) => {
     expect(text(change)).toContain(`example-app#7 · ${words}`)
     expect(text(change)).not.toMatch(/ready/i)

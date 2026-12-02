@@ -48,7 +48,21 @@ can read what the page shows.
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
-| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
+
+### What needs you
+
+"Needs you" in the bar lists what waits for you, in this order. Each item is also amber on the tree.
+
+1. **Decisions that hold up work:** an issue labelled `needs: owner` that blocks an open issue somebody
+   has been assigned, or that an open pull request closes.
+2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` on its last
+   commit (named on the line, or else newer than it), no check failed or pending, and no conflict. A repository with no checks says "No
+   checks" and still counts. One whose description says `needs #N first` comes after that one.
+3. **Only you can do:** an issue labelled `needs: owner` with no "Decide first" section.
+4. **Other decisions,** folded to one line.
+
+An issue's own lines that start with `Recommendation:` show under it.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
 

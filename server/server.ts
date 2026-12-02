@@ -41,6 +41,7 @@ export async function start({ port, hub, page, everyMs = 5000 }: Options): Promi
       send('hub', hub.state())
       send('tree', hub.tree())
       send('merged', hub.merged())
+      send('needs', hub.needs())
       const unsubscribe = hub.subscribe(send)
       streams.add(response)
       response.on('close', () => {

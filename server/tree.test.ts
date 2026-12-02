@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from './config.ts'
-import type { TreeNode } from './events.ts'
+import type { OpenPull, TreeNode } from './events.ts'
 import { Hub } from './hub.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { buildTree } from './tree.ts'
@@ -26,6 +26,20 @@ const open = (id: string, name: string | null, status = 'idle'): OpenSession => 
   startedAt: 1_000,
   desktopId: null,
 })
+const pull = (number: number): OpenPull => ({
+  repository: 'example-org/example-app',
+  number,
+  title: `Pull ${number}`,
+  url: '',
+  agent: 'Grace',
+  draft: true,
+  openedAt: '2030-01-01T10:00:00Z',
+  read: null,
+  changedSinceRead: false,
+  checks: { state: 'none', at: null, dated: 'check' },
+  conflicts: false,
+  needsFirst: [],
+})
 const draw = (node: TreeNode): unknown => [
   `${node.name}${node.status ? ` ${node.status}` : ''}`,
   ...node.children.map(draw),
@@ -38,6 +52,46 @@ describe('the tree', () => {
       ['Ada idle'],
       ['Example', ['Grace busy', ['Grace busy']]],
       ['Other', ['Alan closed']],
+    ])
+  })
+
+  it('puts agents with no project first, in a group that counts them and holds nothing else', () => {
+    const across = (name: string) => ({ name, role: 'Operations', project: null, plans: false })
+    const roster = [...config.roster, across('Edsger'), across('Barbara')]
+    const repositories = [{ name: 'example-org/example-app', project: 'Example' }]
+    const pulls = [{ ...pull(7), agent: 'Edsger' }, { ...pull(8), agent: null }]
+    const tree = buildTree(roster, [open('1', 'Edsger', 'busy')], pulls, repositories)
+    expect(draw(tree)).toEqual([
+      'Ada closed',
+      [
+        'Across every project',
+        ['Edsger busy', ['Edsger busy'], ['Pull 7']],
+        ['Barbara closed'],
+      ],
+      ['Example', ['Grace closed'], ['Author not named', ['Pull 8']]],
+      ['Other', ['Alan closed']],
+    ])
+    expect(tree.children[0]).toMatchObject({ type: 'project', role: '2 agents' })
+    expect(buildTree([...config.roster, across('Edsger')], []).children[0]!.role).toBe('1 agent')
+    expect(draw(buildTree(config.roster, []))).not.toContainEqual(
+      expect.arrayContaining(['Across every project']),
+    )
+  })
+
+  it('shows a group the roster names as a project, such as one for the overseers', () => {
+    const roster = [
+      ...config.roster,
+      { name: 'Edsger', role: 'Operations', project: 'Overseers', plans: false },
+    ]
+    expect(draw(buildTree(roster, []))).toContainEqual(['Overseers', ['Edsger closed']])
+  })
+
+  it('moves an agent when the roster gives another project, with its pull requests', () => {
+    const move = (project: string) =>
+      config.roster.map((a) => (a.name === 'Grace' ? { ...a, project } : a))
+    expect(draw(buildTree(move('Other'), [], [pull(7)]))).toEqual([
+      'Ada closed',
+      ['Other', ['Grace closed', ['Pull 7']], ['Alan closed']],
     ])
   })
 

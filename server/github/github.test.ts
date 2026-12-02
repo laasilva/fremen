@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
-import { agentOf, parsePulls, readLineOf } from './pulls.ts'
+import { canMerge } from '../needs.ts'
+import { agentOf, needsFirst, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
@@ -16,14 +17,29 @@ const raw = (change: object = {}) => ({
   createdAt: day(1),
   body: 'Agent: Grace\n\nCloses #3',
   mergeable: 'MERGEABLE',
+  closingIssuesReferences: { nodes: [] },
   comments: { nodes: [] },
   commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...change,
 })
 const APP = 'example-org/example-app'
-const answer = (open: object[], merged: object[] = [], totalCount = open.length) =>
+const answer = (
+  open: object[],
+  merged: object[] = [],
+  totalCount = open.length,
+  issues: object[] = [],
+  assigned: number[] = [],
+) =>
   JSON.stringify({
-    data: { r0: { nameWithOwner: APP, open: { totalCount, nodes: open }, merged: { nodes: merged } } },
+    data: {
+      r0: {
+        nameWithOwner: APP,
+        open: { totalCount, nodes: open },
+        merged: { nodes: merged },
+        issues: { totalCount: issues.length, nodes: issues },
+        assigned: { nodes: assigned.map((number) => ({ number })) },
+      },
+    },
   })
 const parse = (json: string, now?: Date) => parsePulls(json, [APP], now)
 const one = (change: object) => parse(answer([raw(change)])).open[0]!
@@ -64,6 +80,22 @@ describe("a reader's word", () => {
     ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3), commit: null })
     expect(read(comment('Agent: Ada\nRead: can leave draft at 398e8e4.'))?.commit).toBe('398e8e4')
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
+  })
+})
+
+describe('a read older than the last commit', () => {
+  const pushed = (committed: number, read: number) =>
+    one({
+      isDraft: false,
+      comments: { nodes: [comment('Agent: Ada\nRead: can leave draft.', read)] },
+      commits: { nodes: [{ commit: { committedDate: day(committed), statusCheckRollup: null } }] },
+    })
+
+  it('does not mark a pull request pushed to after its read, until it is read again', () => {
+    expect(pushed(2, 3)).toMatchObject({ changedSinceRead: false })
+    expect(canMerge(pushed(2, 3))).toBe(true)
+    expect(pushed(4, 3)).toMatchObject({ changedSinceRead: true })
+    expect(canMerge(pushed(4, 3))).toBe(false)
   })
 })
 
@@ -150,6 +182,43 @@ describe('an open pull request', () => {
     expect(one({ mergeable: 'CONFLICTING' }).conflicts).toBe(true)
     expect(one({ mergeable: 'UNKNOWN' }).conflicts).toBe(false)
   })
+})
+
+describe('an issue for the owner', () => {
+  const ref = (number: number, state = 'OPEN') => ({ number, state, repository: { nameWithOwner: APP } })
+  const issue = (body: string, blocking: object[] = [], open: object[] = [], assigned: number[] = []) =>
+    parse(
+      answer(
+        open,
+        [],
+        open.length,
+        [{ ...raw({ number: 20 }), body, blocking: { nodes: blocking } }],
+        assigned,
+      ),
+    ).issues[0]!
+
+  it('is a decision when it has a "Decide first" section, with its own recommendation lines', () => {
+    const body = '## Decide first\n\n- How long?\n\nRecommendation: 30 days.\r\n\nA Recommendation: not one'
+    expect(issue(body)).toMatchObject({ decides: true, recommendations: ['Recommendation: 30 days.'] })
+    const indented = '## Decide first\n\n- **How long?**\n  Recommendation: 30 days.\n'
+    expect(issue(indented).recommendations).toEqual(['Recommendation: 30 days.'])
+    expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
+  })
+
+  it('holds up only open issues that are assigned or that an open pull request closes', () => {
+    const closes = raw({ closingIssuesReferences: { nodes: [ref(2)] } })
+    const blocking = [ref(1), ref(2), ref(3), ref(4, 'CLOSED')]
+    expect(issue('', blocking, [closes], [1, 4]).holdsUp).toEqual([`${APP}#1`, `${APP}#2`])
+  })
+})
+
+describe('what a description says must merge first', () => {
+  it.each([
+    ['Needs #10 first.', [`${APP}#10`]],
+    ['needs other-org/api#3 first, and needs #4 first', ['other-org/api#3', `${APP}#4`]],
+    ['Needs #10.', []],
+    ['Part of #10', []],
+  ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))
 })
 
 describe('what is asked', () => {

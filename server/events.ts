@@ -53,6 +53,36 @@ export type OpenPull = {
    * when the reader names no commit, one made before the read and pushed after it is missed.
    */
   changedSinceRead: boolean
+  /** What its description says must merge first: `needs #N first`. */
+  needsFirst: string[]
+}
+
+/** An open issue labelled for the owner. */
+export type OwnerIssue = {
+  repository: string
+  number: number
+  title: string
+  url: string
+  openedAt: string
+  /** The issue has a "Decide first" section. Without one, it asks for something only she can do. */
+  decides: boolean
+  /** Its own lines that start with `Recommendation:`. */
+  recommendations: string[]
+  /** The open issues it blocks that are assigned or have an open pull request. */
+  holdsUp: string[]
+}
+
+/** One thing that waits for the owner. `rank` is the order of issue #4, 1 first. */
+export type Need = {
+  rank: 1 | 2 | 3 | 4
+  /** The id of its node in the tree. */
+  node: string
+  name: string
+  title: string
+  url: string
+  since: string
+  recommendations: string[]
+  holdsUp: string[]
 }
 
 export type MergedPull = {
@@ -73,7 +103,7 @@ export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
 /** One node of the tree the page draws. */
 export type TreeNode = {
   id: string
-  type: 'agent' | 'project' | 'group' | 'session' | 'pull'
+  type: 'agent' | 'project' | 'group' | 'session' | 'pull' | 'issue'
   name: string
   role: string | null
   /** The folder of a session the roster doesn't know. Its recorded name is never sent. */
@@ -86,7 +116,11 @@ export type TreeNode = {
   desktopId: string | null
   /** Set on a `pull` node only. */
   pull: OpenPull | null
+  /** Set on an `issue` node only. */
+  issue: OwnerIssue | null
+  /** It waits for the owner, as its source says in so many words. */
+  needsYou: boolean
   children: TreeNode[]
 }
 
-export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[] }
+export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[] }
