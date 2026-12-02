@@ -16,7 +16,7 @@ try {
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
   const hub = new Hub(config)
   const running = await start({ port: config.port, hub, page })
-  console.log(`Fremen is at http://localhost:${running.port} (Ctrl+C stops it)`)
+  console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it)`)
 
   const folders = config.workspaceFolders.flatMap(bothNames)
   const readers = {

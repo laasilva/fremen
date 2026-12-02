@@ -26,6 +26,9 @@ You need Node 22.18 or later, and the `claude` command on your `PATH`.
 3. Start it: `npm start`. It prints the address to open, and Ctrl+C stops it. With
    the hub in WSL and the browser on Windows, the address can need a second to answer.
 
+The hub refuses other web pages. It can't refuse other programs on the same computer: any of them
+can read what the page shows.
+
 | In `fremen.config.json` | What it is |
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
