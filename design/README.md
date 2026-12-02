@@ -110,7 +110,7 @@ They are under one "View" key in the bar and are kept in the browser, with "Rese
 | An agent's pull requests show in a side panel | Clicking an agent opens its panel, and the pull requests are the first thing in it |
 | An agent's node is highlighted in a colour that sums up its pull requests | The node's border and a light wash, with a mark and a line of words that say the same. See "The colour of an agent" |
 | Read-only, with links | Every panel has links out: "Open on GitHub", "Open session". Nothing on the page changes anything |
-| Token use and spending, per agent and per project | A line on every agent and group node, a total on the planner and in the bar, and a section in each panel |
+| Token use and spending, per agent and per project | A line on every agent and group node, the total in the bar, and a section in each panel |
 | A message shows its first line and opens to the conversation | "Messages with other agents" in the agent's panel, opening in the same panel |
 | Never the text of a prompt, nor what a tool returned | Activity is tool names and times. A note under a conversation says what it is |
 | Hooks are not decided | "Stopped on a prompt: not shown without hooks" is a dashed, empty place in the bar. No node has that state |
@@ -121,7 +121,7 @@ It reads top to bottom: the planner, then the groups side by side, then each gro
 
 | Level | Node | At a glance |
 | --- | --- | --- |
-| Top | The planner | Name, state, everyone's spending today, and its own pull requests like any agent |
+| Top | The planner | Name, state, and its own spending today and pull requests, like any agent |
 | Group | "Across every project", then one per project in the roster | How many agents, what is waiting for the owner in words, spending today |
 | Agent | One per agent in the roster, open or closed | Name, role, state and since when, one line on what it is doing, a strip of its day, spending today, and its pull requests as a colour and a line of words |
 
@@ -358,9 +358,11 @@ The bar has a count, "Merged today 8", that opens a short list: each pull reques
 
 ## Spending without a bill
 
-1. **One figure where you look, detail where you ask.** A node carries one quiet line: "$9.80 · 3.1M". The bar carries today's total. Nothing else about money is on the canvas.
+1. **One figure where you look, detail where you ask.** A node carries one quiet line: "Today est. $9.80 · 3.1M tokens". An agent's is its own, the planner's too; a group's adds up its agents. The bar carries everyone's total for today, and it is said nowhere else. Nothing more about money is on the canvas.
 2. **A shape, not a table.** In an agent's panel: today's figure, seven small bars for the week, and one sentence with the week's total. In a project's panel: one bar per agent. No rows of line items, no per-model breakdown, no running counter.
-3. **It says what it is.** "An estimate: tokens counted from this machine's records, at list prices. A plan with a flat fee is not billed this way."
+3. **It says what it is.** Every figure in money starts with "est.", on a node, in the bar and in a panel. Tokens are counted; money is worked out from them. Under the figures in a panel: "An estimate: tokens counted in the transcripts this hub has followed, at list prices of 2026-12-02. A plan with a flat fee is not billed this way." With no prices in the configuration, the page shows tokens only.
+
+The drawing and its pictures were made before this was built, so they show the planner's node with everyone's total and the figures without "est.". The build is right, and the next drawing follows it.
 
 Spending never takes a colour. A limit that warns is a later decision.
 
