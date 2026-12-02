@@ -26,7 +26,7 @@ describe('the values', () => {
 
   /** Where the parts' file writes each type style. It writes them out, so a changed token must change there too. */
   const WRITTEN: Record<string, string> = {
-    wordmark: '.fr-wordmark', title: '.fr-title', name: '.fr-name', body: '.fr', strong: '.fr-you', small: '.fr-state',
+    wordmark: '.fr-wordmark', title: '.fr-title', name: '.fr-name', body: '.fr', strong: '.fr-you', 'item-title': '.fr-item-title', small: '.fr-state',
     figure: '.fr-mono', 'figure-big': '.fr-big', label: '.fr-label', key: '.fr-key',
   }
   /** What a rule says of its type, on top of the body's. */
@@ -243,6 +243,21 @@ describe('a node', () => {
     expect(days).toMatch(/Ada · Coder · Closed · 3 days$/)
   })
 
+  it('has the same frame when it is selected, folded or not', () => {
+    const frame = (css: string, selector: string) => css.match(new RegExp(`\\${selector}\\.selected \\{([^}]*)\\}`))?.[1]!.replace(/[\s;]+/g, ' ').trim()
+    expect(nodeClass(node({ status: 'closed', summary: summary('none') }), true)).toBe('fr-fold static selected')
+    expect(frame(parts, '.fr-fold')).toBe(frame(parts, '.fr-node'))
+    expect(frame(parts, '.fr-fold')).toContain('outline')
+  })
+
+  it('shows the keyboard on it when it is selected too', () => {
+    // A selected one has an outline of its own, from two classes. A plain :focus-visible weighs less.
+    for (const part of ['fr-node', 'fr-fold']) {
+      const css = parts.slice(parts.indexOf(`.${part}.selected`)) + own
+      expect(css, part).toMatch(new RegExp(`\\.${part}:focus-visible[^{]*\\{\\s*outline: 2px solid var\\(--ink\\)`))
+    }
+  })
+
   it('stands under the one above it however high that is', () => {
     const [a, b] = [node({ id: 'a' }), node({ id: 'b' })]
     const tree = node({ id: 'p', children: [node({ id: 'g', type: 'project', children: [a, b] })] })
@@ -289,5 +304,7 @@ it('cuts every corner of a trace at 45 degrees, and marks where it meets the bar
 
 it('reads out the real zoom and how far the view has moved', () => {
   expect(readout({ x: 0, y: 0, zoom: 1 }, 9)).toBe('ZM 100 · NS +0000 · EW +0000 · 9 on screen')
-  expect(readout({ x: 120, y: -60, zoom: 0.5 }, 1)).toBe('ZM 50 · NS +0120 · EW -0240 · 1 on screen')
+  // What rounds to nothing has no minus.
+  expect(readout({ x: 0.2, y: 0.4, zoom: 1 }, 9)).toBe('ZM 100 · NS +0000 · EW +0000 · 9 on screen')
+  expect(readout({ x: 120, y: -60, zoom: 0.5 }, 1)).toBe('ZM 50 · NS +0120 · EW −0240 · 1 on screen')
 })

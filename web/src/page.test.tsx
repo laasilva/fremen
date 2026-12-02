@@ -255,6 +255,11 @@ describe('a pull request', () => {
     )
   })
 
+  it('has a title of its own size, as a sentence', () => {
+    const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
+    expect(html).toContain('<h3 class="fr-item-title">Scale a recipe</h3>')
+  })
+
   it('links to GitHub', () => {
     const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
     expect(html).toContain('href="https://github.com/example-org/example-app/pull/7"')
@@ -439,6 +444,15 @@ describe('spending', () => {
     expect(html(node('Grace'))).toContain('Context now: 250k tokens')
   })
 
+  it('has no section when nothing was used in the week', () => {
+    const nothing = { ...spending, agents: { Alan: { week: Array.from({ length: 7 }, () => day(0, 0, 0)), context: null } } }
+    expect(html(node('Alan'), nothing)).toBe('')
+    expect(html(project, nothing)).toBe('')
+    // Nothing today, and something earlier in the week, is a section.
+    const earlier = { agents: { Alan: { week: [...quiet, day(1, 1, 1), day(0, 0, 0)], context: null } } }
+    expect(html(node('Alan'), earlier)).toContain('Spending')
+  })
+
   it('has no line on a closed agent that used nothing today, or on a session the roster does not know', () => {
     const none = { ...spending, agents: { Alan: { week: [...quiet, day(1, 1, 1), day(0, 0, 0)], context: null } } }
     const alan = (status: 'closed' | 'idle') => node('Alan', { status })
@@ -469,6 +483,13 @@ it('names the lists of what needs you, and says in a sentence what makes a pull 
   const html = renderToStaticMarkup(<NeedsList needs={[need]} now={later(60)} open={() => {}} />)
   expect(html).toContain('<h3>Pull requests for you</h3>')
   expect(html).toContain('<p class="quiet">Out of draft, read, checks green or none, no conflicts.</p>')
+})
+
+it('is the owner\'s amber only when something waits, and keeps its words', () => {
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'T', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const bar = (needs: Need[]) => renderToStaticMarkup(<NeedsList needs={needs} now={later(60)} open={() => {}} />).match(/<summary.*?<\/summary>/)![0]
+  expect(bar([need])).toMatch(/class="fr-needs".*◆.*Needs you 1/)
+  expect(bar([])).toBe('<summary class="fr-key">Needs you 0</summary>')
 })
 
 it('says a demo is invented data', () => {
