@@ -9,10 +9,11 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { createContext, Fragment, useContext, useEffect, useMemo } from 'react'
-import type { Need, Status, TreeNode } from '../../server/events.ts'
+import type { Need, Status, Summary, TreeNode } from '../../server/events.ts'
 import { duration } from './ago.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { layout, NODE, type TreeFlowNode } from './layout.ts'
+import { Mark } from './Mark.tsx'
 import { useNow } from './useHub.ts'
 
 export const WORD: Record<Status, string> = {
@@ -27,10 +28,16 @@ export const Words = ({ parts }: { parts: Part[] }) =>
   parts.map((p, i) => (
     <Fragment key={p.text}>
       {i > 0 && ' · '}
-      {p.forYou && <span className="for-you">◆ </span>}
-      {p.text}
+      {p.forYou ? <span className="for-you">◆ {p.text}</span> : p.text}
     </Fragment>
   ))
+
+/** The clock means it waits on somebody else. With something for the owner, the solid words lead. */
+function StateMark({ summary, needs }: { summary: Summary | null; needs: number }) {
+  if (!summary || summary.state === 'none') return null
+  if (summary.state === 'pending' && needs > 0) return null
+  return <Mark of={summary.state} />
+}
 
 /** Four lines at most: who and how, its sessions or folder, and what it holds in words. */
 export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; now: number }) {
@@ -51,7 +58,12 @@ export function NodeText({ node, needs, now }: { node: TreeNode; needs: number; 
         <span>{node.holds.sessions.length} sessions</span>
       )}
       <span className="words">
-        <Words parts={partsOf(node, needs)} />
+        <StateMark summary={node.summary} needs={needs} />
+        {node.summary?.state === 'none' ? (
+          <span className="none">No pull requests open or merged today</span>
+        ) : (
+          <Words parts={partsOf(node, needs)} />
+        )}
       </span>
     </>
   )
