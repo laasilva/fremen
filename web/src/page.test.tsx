@@ -273,9 +273,33 @@ describe('activity', () => {
   const running = activity([{ name: 'Bash', at, end: null }])
 
   it('names the tool running, or the last one, and when', () => {
-    expect(doing(running, later(120))).toBe('Running Bash for 2 min')
-    expect(doing(ended, later(120))).toBe('Last tool: Read, 2 min ago')
-    expect(doing(undefined, later(0))).toBe('')
+    expect(doing(running, later(120))?.join('')).toBe('Running Bash for 2 min')
+    expect(doing(ended, later(120))?.join('')).toBe('Last tool: Read, 2 min ago')
+    expect(doing(undefined, later(0))).toBeNull()
+  })
+
+  it('names a tool of an MCP server by its own name on a node, and in full in the panel', () => {
+    const name = 'mcp__example-browser__read_console_messages'
+    const far = activity([{ name, at, end: null }])
+    expect(doing(far, later(120))).toEqual(['Running ', 'read_console_messages', ' for 2 min'])
+    expect(doing(activity([{ name: 'my__tool', at, end: null }]), later(120))?.[1]).toBe('my__tool')
+    const two = node('Ada', { status: 'busy' })
+    two.holds.sessions = [1, 2].map((n) => ({ id: `${n}`, folder: null, status: 'busy', since: null })) as never
+    const html = renderToStaticMarkup(<NodeText node={two} needs={0} activity={far} now={later(120)} />)
+    // Only the name may be cut, so it is the one part on its own.
+    expect(html).toContain('<span>2 sessions · Running </span><span class="tool">read_console_messages</span><span> for 2 min</span>')
+    const panel = renderToStaticMarkup(<ActivitySection activity={far} now={later(60)} talk={() => {}} />)
+    expect(panel).toContain(name)
+  })
+
+  it('counts one thing as one', () => {
+    const html = (change: object) =>
+      renderToStaticMarkup(<ActivitySection activity={{ ...ended, ...change }} now={later(60)} talk={() => {}} />)
+        .replaceAll('&#x27;', "'")
+    expect(html({ lastHour: 1 })).toContain('<p>1 tool call in the last hour</p>')
+    expect(html({ lastHour: 3 })).toContain('<p>3 tool calls in the last hour</p>')
+    expect(html({ others: 1 })).toContain("<p>1 message with a session the roster doesn't name isn't shown.</p>")
+    expect(html({ others: 3 })).toContain("<p>3 messages with sessions the roster doesn't name aren't shown.</p>")
   })
 
   it('is quiet only in a turn, after 10 minutes with no call and none running', () => {
