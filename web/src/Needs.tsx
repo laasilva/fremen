@@ -49,9 +49,14 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
   const rest = needs.filter((n) => n.rank === 4)
   return (
     <details ref={list} className="drop" name="bar">
-      <summary className="fr-needs">
-        <span className="diamond">◆</span> Needs you {needs.length}
-      </summary>
+      {/* Solid amber says it is the owner's turn, and at zero nothing is. */}
+      {needs.length > 0 ? (
+        <summary className="fr-needs">
+          <span className="diamond">◆</span> {`Needs you ${needs.length}`}
+        </summary>
+      ) : (
+        <summary className="fr-key">Needs you 0</summary>
+      )}
       <div className="dropped">
       {ranks.map((rank) => (
         <section key={rank}>
