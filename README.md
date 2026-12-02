@@ -137,7 +137,7 @@ order:
 
 1. The open pull request that closes the issue, by that pull request's `Agent:` line.
 2. The newest comment on the issue that starts with `Agent: <name>` and has `Claimed.` on a line of its
-   own. `Released.` in the same form gives it back.
+   own. `Released.` in the same form, from the agent who has it, gives it back.
 
 With neither, an assigned issue has no agent named, and the hub doesn't guess. This is proposed, not
 decided. Every open issue is asked for at every fifth look at GitHub, because each such question costs
