@@ -1,5 +1,6 @@
 import type { Need } from '../../server/events.ts'
 import { ago } from './ago.ts'
+import { Heading } from './Heading.tsx'
 import type { Since } from './visit.ts'
 
 const short = (name: string) => name.split('/').at(-1)
@@ -14,15 +15,19 @@ type Open = (item: string) => void
 
 function Item({ need, now, open }: { need: Need; now: number; open: Open }) {
   return (
-    <li>
-      <button type="button" onClick={() => open(need.item)}>
-        {need.title}
-      </button>{' '}
-      {short(need.name)} · {ago(need.since, now)}
-      {need.holdsUp.length > 0 && ` · holds up ${need.holdsUp.map(short).join(', ')}`}
-      {need.recommendations.map((line) => (
-        <div key={line}>{line}</div>
-      ))}
+    <li className="fr-row you">
+      <div>
+        <button type="button" className="fr-row-title" onClick={() => open(need.item)}>
+          {need.title}
+        </button>{' '}
+        <span className="fr-row-facts">
+          {short(need.name)} · {ago(need.since, now)}
+          {need.holdsUp.length > 0 && ` · holds up ${need.holdsUp.map(short).join(', ')}`}
+        </span>
+        {need.recommendations.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+      </div>
     </li>
   )
 }
@@ -32,12 +37,15 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
   const ranks = ([1, 2, 3] as const).filter((r) => needs.some((n) => n.rank === r))
   const rest = needs.filter((n) => n.rank === 4)
   return (
-    <details className="needs">
-      <summary>Needs you {needs.length}</summary>
+    <details className="drop" name="bar">
+      <summary className="fr-needs">
+        <span className="diamond">◆</span> Needs you {needs.length}
+      </summary>
+      <div className="dropped">
       {ranks.map((rank) => (
         <section key={rank}>
-          <h2>{HEADING[rank]}</h2>
-          <ol>
+          <Heading>{HEADING[rank]}</Heading>
+          <ol className="fr-rows">
             {needs
               .filter((n) => n.rank === rank)
               .map((n) => (
@@ -47,17 +55,18 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
         </section>
       ))}
       {rest.length > 0 && (
-        <details>
+        <details className="rest">
           <summary>
             {HEADING[4]}: {rest.length}
           </summary>
-          <ol>
+          <ol className="fr-rows">
             {rest.map((n) => (
               <Item key={n.item} need={n} now={now} open={open} />
             ))}
           </ol>
         </details>
       )}
+      </div>
     </details>
   )
 }

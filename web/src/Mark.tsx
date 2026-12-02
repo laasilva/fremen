@@ -2,27 +2,42 @@
 const DRAWN = {
   trouble: (
     <>
-      <path d="M8 2.2 14.3 13H1.7Z" />
-      <path d="M8 6.4v3.2M8 11.3v.2" />
+      <path d="M8 2.2 14.3 13.5H1.7Z" />
+      <path d="M8 6.5v3.4M8 11.6v.2" />
     </>
   ),
   pending: (
     <>
       <circle cx="8" cy="8" r="6.2" />
-      <path d="M8 4.6V8l2.3 1.6" />
+      <path d="M8 4.6V8l2.3 1.5" />
     </>
   ),
   merged: (
     <>
       <circle cx="8" cy="8" r="6.2" />
-      <path d="M5.2 8.2l1.9 1.9 3.7-4" />
+      <path d="m5.2 8.2 2 2 3.6-4" />
     </>
   ),
+  out: <path d="M6 3h7v7M13 3 4 12" />,
 }
 
 /** Decoration for the words beside it, which say the same. */
 export const Mark = ({ of }: { of: keyof typeof DRAWN }) => (
-  <svg className="mark" data-mark={of} viewBox="0 0 16 16" aria-hidden="true">
+  <svg className="fr-ic" data-mark={of} viewBox="0 0 16 16" aria-hidden="true">
     {DRAWN[of]}
   </svg>
+)
+
+/** Solid amber with its diamond is the owner's, and nothing else on the page is solid amber. */
+export const ForYou = ({ text }: { text: string }) => (
+  <span className="fr-you">
+    <span className="diamond">◆</span> {text}
+  </span>
+)
+
+/** A link to GitHub, as the arrow of a row. */
+export const Out = ({ url }: { url: string }) => (
+  <a className="fr-row-out" href={url} target="_blank" rel="noreferrer" title="Open on GitHub" aria-label="Open on GitHub">
+    <Mark of="out" />
+  </a>
 )

@@ -22,10 +22,13 @@ export function needsIn(node: TreeNode, needs: Need[]): number {
   return needs.filter((n) => own.has(n.item)).length
 }
 
-/** A piece of a node's words. The diamond stands before the ones that are the owner's turn. */
-export type Part = { text: string; forYou?: boolean }
+/**
+ * A piece of a node's words. The diamond stands before the ones that are the owner's turn, and a mark
+ * before the one that says what the node's colour means.
+ */
+export type Part = { text: string; forYou?: boolean; mark?: 'trouble' | 'pending' | 'merged' }
 
-const some = (parts: (Part | false)[]) => parts.filter((p) => p !== false)
+const some = (parts: (Part | false)[]): Part[] => parts.filter((p) => p !== false)
 
 /**
  * An agent's pull requests in words, the most pressing first, leaving out what is zero:
@@ -34,10 +37,10 @@ const some = (parts: (Part | false)[]) => parts.filter((p) => p !== false)
 export function summaryParts({ open, trouble, merged }: Summary, forYou: number): Part[] {
   const rest = open - trouble - forYou
   return some([
-    trouble > 0 && { text: `${trouble} in trouble` },
+    trouble > 0 && { text: `${trouble} in trouble`, mark: 'trouble' },
     forYou > 0 && { text: `${forYou} for you`, forYou: true },
-    rest > 0 && { text: trouble + forYou > 0 ? `${rest} more open` : `${rest} open` },
-    merged > 0 && { text: `${merged} merged today` },
+    rest > 0 && (trouble + forYou > 0 ? { text: `${rest} more open` } : { text: `${rest} open`, mark: 'pending' }),
+    merged > 0 && { text: `${merged} merged today`, ...(open === 0 && { mark: 'merged' }) },
   ])
 }
 

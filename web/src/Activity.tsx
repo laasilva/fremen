@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
 import { ago, clock, dateOf, duration, timeOf } from './ago.ts'
+import { Heading } from './Heading.tsx'
+import { Mark } from './Mark.tsx'
 
 const QUIET_AFTER = 10 * 60_000
 
@@ -68,32 +70,25 @@ export function dayWords(parts: number[], now: number): string {
     .join('')
 }
 
-/** Parts that follow each other, as one stretch. */
-const stretches = (parts: number[]) =>
-  parts.reduce<{ from: number; length: number }[]>((all, p) => {
-    const last = all.at(-1)
-    if (last && last.from + last.length === p) last.length++
-    else all.push({ from: p, length: 1 })
-    return all
-  }, [])
+const LAMPS = 48
+/** Five-minute parts in a lamp, which is half an hour. */
+const IN_LAMP = PARTS / LAMPS
 
 /**
- * Today from midnight to midnight, in five-minute parts: those something happened in, now, and the
- * hours to come. `said` is true where the words stand beside it.
+ * Today from midnight to midnight, a lamp for each half hour: lit when something happened, a tall one at
+ * now, and the hours to come left open. `said` is true where the words stand beside it.
  */
 export function Strip({ parts, now, said = false }: { parts: number[]; now: number; said?: boolean }) {
-  const here = partOf(now)
-  const bar = { y: 2, height: 6 }
+  const here = Math.floor(partOf(now) / IN_LAMP)
+  const lit = new Set(parts.map((p) => Math.floor(p / IN_LAMP)))
   const name = said ? { 'aria-hidden': true } : { role: 'img', 'aria-label': dayWords(parts, now) }
+  const kind = (i: number) => (i === here ? 'now' : i > here ? 'later' : lit.has(i) ? 'on' : undefined)
   return (
-    <svg className="strip" viewBox={`0 0 ${PARTS} 10`} preserveAspectRatio="none" {...name}>
-      <rect className="past" x={0} {...bar} width={here} />
-      <rect className="to-come" x={here} {...bar} width={PARTS - here} />
-      {stretches(parts).map((s) => (
-        <rect key={s.from} className="active" x={s.from} {...bar} width={s.length} />
+    <span className="fr-strip" {...name}>
+      {Array.from({ length: LAMPS }, (_, i) => (
+        <i key={i} className={kind(i)} />
       ))}
-      <rect className="now" x={here} y={0} height={10} width={2} />
-    </svg>
+    </span>
   )
 }
 
@@ -104,32 +99,44 @@ export function ActivitySection({ activity, now, talk }: Props) {
   return (
     <>
       <section>
-        <h3>Activity</h3>
-        <Strip parts={strip} now={now} said />
+        <Heading>Activity</Heading>
+        <div>
+          <Strip parts={strip} now={now} said />
+          <div className="fr-hours" aria-hidden="true">
+            {['00', '06', '12', '18', '24'].map((hour) => (
+              <span key={hour}>{hour}</span>
+            ))}
+          </div>
+        </div>
         <p>{dayWords(strip, now)}</p>
         <p>
           {lastHour} {lastHour === 1 ? 'tool call' : 'tool calls'} in the last hour
         </p>
-        <ul>
+        <ul className="fr-rows">
           {calls.map((c) => (
-            <li key={c.at + c.name}>
-              {c.name} · {c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}
+            <li key={c.at + c.name} className="fr-between fr-mono">
+              <span className="whole">{c.name}</span>{' '}
+              <span className="fr-dim">{c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}</span>
             </li>
           ))}
         </ul>
       </section>
       {(exchanges.length > 0 || others > 0) && (
         <section>
-          <h3>Messages with other agents</h3>
-          <ul>
+          <Heading>Messages with other agents</Heading>
+          <ul className="fr-rows">
             {exchanges.map((e) => (
-              <li key={e.with}>
-                <button type="button" data-opens={e.with} onClick={() => talk(e.with)}>
-                  {e.out ? `To ${e.with}` : `From ${e.with}`}
-                </button>{' '}
-                {ago(e.at, now)} · {e.count} in all
-                {e.failed && <span className="trouble"> · Could not be delivered</span>}
-                <div>{e.firstLine}</div>
+              <li key={e.with} className="fr-row">
+                <div>
+                  <button type="button" className="fr-row-title" data-opens={e.with} onClick={() => talk(e.with)}>
+                    {/* "From" would say that it arrived. */}
+                    {e.out ? `To ${e.with}` : e.failed ? `${e.with} wrote` : `From ${e.with}`}
+                  </button>{' '}
+                  <span className="fr-mono fr-dim">{ago(e.at, now)}</span>
+                  {e.failed && <span className="fr-w-bad"> · Could not be delivered</span>}
+                  <span className="fr-mono fr-dim"> · {e.count} in all</span>
+                  <div className="fr-words">{e.firstLine}</div>
+                </div>
               </li>
             ))}
           </ul>
@@ -154,12 +161,12 @@ export function Messages({ own, said, now }: { own: string; said: Said[]; now: n
         {said.map((m) => (
           <li key={m.at + m.from} className={m.from === own ? 'own' : 'other'}>
             <strong>{m.from}</strong> <time dateTime={m.at}>{clock(m.at, now)}</time>
-            {m.failed && <span className="trouble"> · Could not be delivered</span>}
+            {m.failed && <span className="fr-w-bad"> · Could not be delivered</span>}
             <div className="said">{m.text}</div>
           </li>
         ))}
       </ul>
-      <p>
+      <p className="quiet">
         These are messages one agent sent another. Nothing a person typed to an agent appears here or
         anywhere else.
       </p>
@@ -187,6 +194,8 @@ export function Conversation({ a, b, count, now }: { a: string; b: string; count
       wanted = false
     }
   }, [a, b, count])
-  if (failed) return <p className="trouble">The conversation could not be read.</p>
+  if (failed) return <p className="fr-w-bad">
+        <Mark of="trouble" /> The conversation could not be read.
+      </p>
   return said ? <Messages own={a} said={said} now={now} /> : <p>Reading…</p>
 }

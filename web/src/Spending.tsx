@@ -1,4 +1,5 @@
 import type { Spendings, Spent, TreeNode } from '../../server/events.ts'
+import { Heading } from './Heading.tsx'
 
 const NOTHING: Spent = { input: 0, output: 0, cost: 0 }
 
@@ -14,7 +15,7 @@ export const total = (spent: Spent[]): Spent =>
   )
 
 export const tokens = (n: number) =>
-  n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${n}`
+  n >= 999_500 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : `${n}`
 
 /** A figure in money always says it is an estimate. */
 export const money = (cost: number) => `est. $${cost.toFixed(2)}`
@@ -40,7 +41,7 @@ const sum = (s: Spent) => s.input + s.output
 function Basis({ spending }: { spending: Spendings }) {
   const { pricesFrom, unpriced } = spending
   return (
-    <p className="basis">
+    <p className="quiet">
       {pricesFrom
         ? `An estimate: tokens counted in the transcripts this hub has followed, at list prices of ${pricesFrom}. A plan with a flat fee is not billed this way.`
         : 'Tokens counted in the transcripts this hub has followed. The configuration has no prices, so there is no estimate in money.'}
@@ -52,9 +53,9 @@ function Basis({ spending }: { spending: Spendings }) {
 function Bar({ name, part, text }: { name: string; part: number; text: string }) {
   return (
     <li>
-      <div className="bar-words">
+      <div className="fr-between">
         <span>{name}</span>
-        <span>{text}</span>
+        <span className="fr-mono fr-dim">{text}</span>
       </div>
       <div className="meter">
         <i style={{ width: `${Math.round(part * 100)}%` }} />
@@ -73,22 +74,27 @@ function AgentSpending({ node, spending, now }: Props) {
   const most = Math.max(...own.week.map(sum), 1)
   return (
     <section>
-      <h3>Spending</h3>
+      <Heading>Spending</Heading>
+      <div className="fr-between spending">
+        <div>
+          <div className="fr-big">{last.cost === null ? tokens(sum(last)) : money(last.cost)}</div>
+          <div className="fr-mono fr-dim">today · {tokens(sum(last))} tokens</div>
+        </div>
+        <div className="fr-week" role="img" aria-label="Tokens on each of the last seven days, today last">
+          {own.week.map((d, i) => {
+            const day = DAYS[new Date(now - (6 - i) * 86_400_000).getDay()]!
+            return (
+              <div key={day} className={i === 6 ? 'today' : undefined} title={`${day}: ${figure(d)}`}>
+                <i style={{ height: `${Math.round((sum(d) / most) * 100)}%` }} />
+                <span>{day[0]}</span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
       <p>
-        Today {figure(last)}: {tokens(last.input)} in, {tokens(last.output)} out
+        Today: {tokens(last.input)} in, {tokens(last.output)} out
       </p>
-      <svg className="week" viewBox="0 0 70 24" role="img">
-        <title>Tokens on each of the last seven days, today last</title>
-        {own.week.map((d, i) => {
-          const height = Math.max((sum(d) / most) * 24, sum(d) > 0 ? 1 : 0)
-          const day = DAYS[new Date(now - (6 - i) * 86_400_000).getDay()]
-          return (
-            <rect key={day} x={i * 10 + 1} width={8} y={24 - height} height={height}>
-              <title>{`${day}: ${figure(d)}`}</title>
-            </rect>
-          )
-        })}
-      </svg>
       <p>The last seven days: {figure(total(own.week))}.</p>
       {own.context !== null && own.context > 0 && <p>Context now: {tokens(own.context)} tokens</p>}
       <Basis spending={spending} />
@@ -104,9 +110,9 @@ function GroupSpending({ node, spending }: Props) {
   const week = total(agents.flatMap((a) => spending.agents[a.name]?.week ?? []))
   return (
     <section>
-      <h3>Spending today</h3>
-      <p>{figure(last)}</p>
-      <ul className="bars">
+      <Heading>Spending today</Heading>
+      <p className="fr-mono">{figure(last)}</p>
+      <ul className="fr-rows">
         {agents.map((a) => {
           const own = spending.agents[a.name]?.week.at(-1) ?? NOTHING
           return (

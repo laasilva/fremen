@@ -1,96 +1,98 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, Status, TreeNode } from '../../server/events.ts'
-import { ActivitySection, Conversation, doing, quietSince, wrote } from './Activity.tsx'
-import { ago, duration } from './ago.ts'
-import { WORD, Words } from './Canvas.tsx'
+import type { Activity, Need, OpenPull, OwnerIssue, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
+import { ActivitySection, Conversation, doing, wrote } from './Activity.tsx'
+import { ago } from './ago.ts'
+import { Words } from './Canvas.tsx'
+import { Heading } from './Heading.tsx'
 import { inPanelOrder, itemOf, needsIn, noAuthor, partsOf, shortFolder } from './holding.ts'
+import { ForYou, Mark, Out } from './Mark.tsx'
 import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
+import { State } from './State.tsx'
 import type { View } from './steps.ts'
 
-const Link = ({ url }: { url: string }) => (
-  <a href={url} target="_blank" rel="noreferrer">
-    Open on GitHub
-  </a>
-)
-
+/** Its facts in lines: where it stands, its checks and age, and its trouble on a line of its own. */
 export function PullText({ pull, now }: { pull: OpenPull; now: number }) {
   const failed = pull.checks.state === 'failed'
   return (
     <>
-      <div>
+      <span className="fr-row-facts">
         {shortName(pull)} · {standing(pull)}
-      </div>
-      <div>
+      </span>
+      <span className="fr-row-facts">
         {!failed && `${checks(pull, now)} · `}
         opened {ago(pull.openedAt, now)}
         {pull.conflicts === null && ' · Conflicts not known yet'}
-      </div>
-      {failed && <div className="trouble">{checks(pull, now)}</div>}
-      {pull.conflicts && <div className="trouble">Conflicts</div>}
+      </span>
+      {failed && <Trouble>{checks(pull, now)}</Trouble>}
+      {pull.conflicts && <Trouble>Conflicts</Trouble>}
     </>
   )
 }
+
+const Trouble = ({ children }: { children: string }) => (
+  <span className="fr-row-trouble">
+    <Mark of="trouble" />
+    {children}
+  </span>
+)
 
 /** One pull request's facts, each from GitHub or from a fixed line. */
 export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
   return (
     <>
-      <h3>{pull.title}</h3>
-      <PullText pull={pull} now={now} />
-      {pull.read && (
-        <div>
-          Read by {pull.read.by} {ago(pull.read.at, now)}
-          {pull.read.commit && `, at ${pull.read.commit}`}
-        </div>
-      )}
-      <div>{pull.agent ? `Agent: ${pull.agent}` : 'Author not named'}</div>
-      {pull.needsFirst.length > 0 && <div>Needs {pull.needsFirst.join(', ')} first</div>}
-      <Link url={pull.url} />
+      <h3 className="pull-title">{pull.title}</h3>
+      <div>
+        <PullText pull={pull} now={now} />
+        {pull.read && (
+          <span className="fr-row-facts">
+            Read by {pull.read.by} {ago(pull.read.at, now)}
+            {pull.read.commit && `, at ${pull.read.commit}`}
+          </span>
+        )}
+        <span className="fr-row-facts">{pull.agent ? `Agent: ${pull.agent}` : 'Author not named'}</span>
+        {pull.needsFirst.length > 0 && (
+          <span className="fr-row-facts">Needs {pull.needsFirst.join(', ')} first</span>
+        )}
+      </div>
+      <a className="fr-key" href={pull.url} target="_blank" rel="noreferrer">
+        Open on GitHub
+      </a>
     </>
   )
 }
 
 function IssueText({ issue, now }: { issue: OwnerIssue; now: number }) {
   return (
-    <>
-      <a href={issue.url} target="_blank" rel="noreferrer">
-        {issue.title}
-      </a>
-      <div>
-        {shortName(issue)} · {issue.decides ? 'A decision' : 'Only you can do'} ·{' '}
-        {ago(issue.openedAt, now)}
-      </div>
+    <div>
+      <span className="fr-row-title">{issue.title}</span>
+      <span className="fr-row-facts">
+        {shortName(issue)} · {issue.decides ? 'A decision' : 'Only you can do'} · {ago(issue.openedAt, now)}
+      </span>
       {issue.holdsUp.length > 0 && (
-        <div>Holds up {issue.holdsUp.map((h) => h.split('/').at(-1)).join(', ')}</div>
+        <span className="fr-row-facts">
+          Holds up {issue.holdsUp.map((h) => h.split('/').at(-1)).join(', ')}
+        </span>
       )}
       {issue.recommendations.map((line) => (
         <div key={line}>{line}</div>
       ))}
-    </>
+    </div>
   )
 }
 
-function SessionText({ session, now }: { session: SessionInfo; now: number }) {
-  return (
-    <>
-      <span title={session.folder ?? undefined}>
-        {session.folder ? `Unnamed session · ${shortFolder(session.folder)}` : 'Session'}
-      </span>{' '}
-      · {WORD[session.status]}
-      {session.since && ` for ${duration(session.since, now)}`}
-    </>
-  )
-}
+const SessionText = ({ session, now }: { session: SessionInfo; now: number }) => (
+  <>
+    <span className="fr-state">
+      <State status={session.status} since={session.since} now={now} />
+    </span>
+    <span title={session.folder ?? undefined}>
+      {session.folder ? `Unnamed session · ${shortFolder(session.folder)}` : 'Session'}
+    </span>
+  </>
+)
 
-/** Its state and since when, then what it is doing or who it last wrote to. */
-function stateWords(node: TreeNode, status: Status, activity: Activity | undefined, now: number): string {
-  const quiet = quietSince(status, activity, now)
-  const since = quiet ?? node.since
-  const line = wrote(status, activity, now) ?? doing(activity, now)?.join('').concat('.')
-  const state = `${quiet ? 'Quiet' : WORD[status]}${since ? ` for ${duration(since, now)}` : ''}.`
-  return [state, line].filter(Boolean).join(' ')
-}
+const inTrouble = (p: OpenPull) => p.checks.state === 'failed' || p.conflicts === true
 
 type Props = {
   node: TreeNode
@@ -156,8 +158,8 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
   }, [back])
   if (pull)
     return (
-      <aside ref={panel} className="panel" aria-label={pull.title}>
-        <button type="button" onClick={back}>
+      <aside ref={panel} className="fr-panel" aria-label={pull.title}>
+        <button type="button" className="fr-key" onClick={back}>
           Back to {node.name}
         </button>
         <PullFacts pull={pull} now={now} />
@@ -165,11 +167,11 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
     )
   if (talk)
     return (
-      <aside ref={panel} className="panel" aria-label={`${node.name} and ${talk}`}>
-        <button type="button" onClick={back}>
+      <aside ref={panel} className="fr-panel" aria-label={`${node.name} and ${talk}`}>
+        <button type="button" className="fr-key" onClick={back}>
           Back to {node.name}
         </button>
-        <h2>
+        <h2 className="fr-title">
           {node.name} and {talk}
         </h2>
         <Conversation
@@ -181,40 +183,50 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
       </aside>
     )
   const waits = new Set(needs.map((n) => n.item))
-  const at = (id: string) => ({
+  const at = (id: string, trouble = false) => ({
     ref: id === item ? shown : undefined,
     'aria-current': id === item || undefined,
-    className: waits.has(id) ? 'needs-you' : undefined,
+    className: `fr-row${waits.has(id) ? ' you' : trouble ? ' bad' : ''}`,
   })
+  const line =
+    wrote(node.status, activity, now) ?? (node.status === 'closed' ? null : doing(activity, now)?.join('').concat('.'))
   return (
-    <aside ref={panel} className="panel" aria-label={node.name}>
-      <button type="button" onClick={back}>
-        Close
-      </button>
-      <h2 ref={heading} tabIndex={-1}>
-        {node.name}
-      </h2>
-      <p>{node.role ?? ''}</p>
-      {node.type === 'agent' && node.status && <p>{stateWords(node, node.status, activity, now)}</p>}
-      <p>
+    <aside ref={panel} className="fr-panel" aria-label={node.name}>
+      <div className="fr-between">
+        <h2 ref={heading} tabIndex={-1} className="fr-title">
+          {node.name}
+        </h2>
+        <button type="button" className="fr-key" onClick={back}>
+          Close
+        </button>
+      </div>
+      {node.type === 'agent' && node.status && (
+        <p className="who">
+          <State status={node.status} since={node.since} activity={activity} now={now} />
+          {node.role && <span className="fr-dim"> · {node.role}</span>}
+        </p>
+      )}
+      {node.type === 'agent' && line && <p>{line}</p>}
+      <div className="fr-words">
         {node.summary?.state === 'none' ? (
-          'No pull requests open or merged today'
+          <span className="fr-dim">No pull requests open or merged today</span>
         ) : (
           <Words parts={partsOf(node, needsIn(node, needs))} />
         )}
-      </p>
+      </div>
       {next && (
-        <button type="button" onClick={next}>
+        <button type="button" className="fr-key" onClick={next}>
           Next thing for you
         </button>
       )}
       {issues.length > 0 && (
         <section>
-          <h3>Decisions and things only you can do</h3>
-          <ul>
+          <Heading count={issues.length}>Decisions and things only you can do</Heading>
+          <ul className="fr-rows">
             {issues.map((i) => (
               <li key={i.url} {...at(itemOf('issue', i))}>
                 <IssueText issue={i} now={now} />
+                <Out url={i.url} />
               </li>
             ))}
           </ul>
@@ -222,26 +234,33 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
       )}
       {pulls.length > 0 && (
         <section>
-          <h3>{node.type === 'agent' ? 'Open pull requests' : `Pull requests ${noAuthor(node)}`}</h3>
-          <ul>
+          <Heading count={pulls.length}>
+            {node.type === 'agent' ? 'Open pull requests' : `Pull requests ${noAuthor(node)}`}
+          </Heading>
+          <ul className="fr-rows">
             {inPanelOrder(pulls, needs).map((p) => (
-              <li key={p.url} {...at(itemOf('pull', p))}>
-                {waits.has(itemOf('pull', p)) && <span className="for-you">◆ for you</span>}{' '}
-                <button
-                  type="button"
-                  data-opens={itemOf('pull', p)}
-                  onClick={() => {
-                    leave(itemOf('pull', p))
-                    open({ what: 'facts', id: itemOf('pull', p) })
-                  }}
-                >
-                  {p.title}
-                </button>
-                <PullText pull={p} now={now} />
-                <Link url={p.url} />
-                {node.type !== 'agent' && (
-                  <div>{p.agent ? `${p.agent}, not in the roster` : 'Author not named'}</div>
-                )}
+              <li key={p.url} {...at(itemOf('pull', p), inTrouble(p))}>
+                <div>
+                  {waits.has(itemOf('pull', p)) && <ForYou text="for you" />}{' '}
+                  <button
+                    type="button"
+                    className="fr-row-title"
+                    data-opens={itemOf('pull', p)}
+                    onClick={() => {
+                      leave(itemOf('pull', p))
+                      open({ what: 'facts', id: itemOf('pull', p) })
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                  <PullText pull={p} now={now} />
+                  {node.type !== 'agent' && (
+                    <span className="fr-row-facts">
+                      {p.agent ? `${p.agent}, not in the roster` : 'Author not named'}
+                    </span>
+                  )}
+                </div>
+                <Out url={p.url} />
               </li>
             ))}
           </ul>
@@ -249,14 +268,17 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
       )}
       {merged.length > 0 && (
         <section>
-          <h3>Merged today</h3>
-          <ul>
+          <Heading count={merged.length}>Merged today</Heading>
+          <ul className="fr-rows">
             {merged.map((p) => (
-              <li key={p.url}>
-                <a href={p.url} target="_blank" rel="noreferrer">
-                  {p.title}
-                </a>{' '}
-                {shortName(p)} · {ago(p.mergedAt, now)}
+              <li key={p.url} className="fr-row">
+                <div>
+                  <span className="fr-row-title">{p.title}</span>
+                  <span className="fr-row-facts">
+                    {shortName(p)} · {ago(p.mergedAt, now)}
+                  </span>
+                </div>
+                <Out url={p.url} />
               </li>
             ))}
           </ul>
@@ -275,10 +297,10 @@ export function Panel({ node, needs, activity, spending, item, now, inside, open
       {spending && <SpendingSection node={node} spending={spending} now={now} />}
       {(node.type === 'session' || sessions.length > 1) && (
         <section>
-          <h3>Sessions</h3>
-          <ul>
+          <Heading count={sessions.length}>Sessions</Heading>
+          <ul className="fr-rows">
             {sessions.map((s) => (
-              <li key={s.id}>
+              <li key={s.id} className="session">
                 <SessionText session={s} now={now} />
               </li>
             ))}

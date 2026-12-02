@@ -7,7 +7,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "build": "vite build web --logLevel warn",
+    "build": "node web/tokens.ts && vite build web --logLevel warn",
     "start": "npm run --silent build && node server/main.ts",
     "typecheck": "tsc",
     "test": "vitest run"
