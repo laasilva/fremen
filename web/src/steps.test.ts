@@ -145,6 +145,10 @@ describe('what is open', () => {
     expect([gone(pull(1), nothing, sources(null, '2030')), gone(issue(2), nothing, sources(null, '2030'))]).toEqual([false, true])
     expect(gone(pull(1), nothing, [])).toBe(false)
   })
+
+  it('has not gone while the page waits for the first list, though the hub has read both', () => {
+    expect([gone(pull(1), null, both), gone(issue(2), null, both)]).toEqual([false, false])
+  })
 })
 
 it('reads a history entry it did not write as the canvas', () => {
