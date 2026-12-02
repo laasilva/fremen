@@ -48,7 +48,7 @@ can read what the page shows.
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
 | `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
-| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. A `project` can be any name, with or without repositories, such as a group of agents who work across all of them. They are drawn in the order the roster first names them |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
 
 ### What needs you
 

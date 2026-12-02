@@ -55,20 +55,35 @@ describe('the tree', () => {
     ])
   })
 
-  it('holds a group of agents that has no repository, such as the overseers of every project', () => {
+  it('puts agents with no project first, in a group that counts them and holds nothing else', () => {
+    const across = (name: string) => ({ name, role: 'Operations', project: null, plans: false })
+    const roster = [...config.roster, across('Edsger'), across('Barbara')]
+    const repositories = [{ name: 'example-org/example-app', project: 'Example' }]
+    const pulls = [{ ...pull(7), agent: 'Edsger' }, { ...pull(8), agent: null }]
+    const tree = buildTree(roster, [open('1', 'Edsger', 'busy')], pulls, repositories)
+    expect(draw(tree)).toEqual([
+      'Ada closed',
+      [
+        'Across every project',
+        ['Edsger busy', ['Edsger busy'], ['Pull 7']],
+        ['Barbara closed'],
+      ],
+      ['Example', ['Grace closed'], ['Author not named', ['Pull 8']]],
+      ['Other', ['Alan closed']],
+    ])
+    expect(tree.children[0]).toMatchObject({ type: 'project', role: '2 agents' })
+    expect(buildTree([...config.roster, across('Edsger')], []).children[0]!.role).toBe('1 agent')
+    expect(draw(buildTree(config.roster, []))).not.toContainEqual(
+      expect.arrayContaining(['Across every project']),
+    )
+  })
+
+  it('shows a group the roster names as a project, such as one for the overseers', () => {
     const roster = [
       ...config.roster,
       { name: 'Edsger', role: 'Operations', project: 'Overseers', plans: false },
     ]
-    const repositories = [{ name: 'example-org/example-app', project: 'Example' }]
-    const held = { ...pull(7), agent: 'Edsger' }
-    const tree = buildTree(roster, [open('1', 'Edsger', 'busy')], [held, pull(8)], repositories)
-    expect(draw(tree)).toEqual([
-      'Ada closed',
-      ['Example', ['Grace closed', ['Pull 8']]],
-      ['Other', ['Alan closed']],
-      ['Overseers', ['Edsger busy', ['Edsger busy'], ['Pull 7']]],
-    ])
+    expect(draw(buildTree(roster, []))).toContainEqual(['Overseers', ['Edsger closed']])
   })
 
   it('moves an agent when the roster gives another project, with its pull requests', () => {

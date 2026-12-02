@@ -107,10 +107,11 @@ const group = (id: string, name: string, children: TreeNode[]) =>
   children.length > 0 ? [branch('group', id, name, children)] : []
 
 /**
- * The planner, then the projects, then each project's agents, from the roster. `sessions` is null
- * until they have been read once: until then nobody can be called closed. A pull request hangs from
- * the agent its `Agent:` line names. When that is nobody in the roster it hangs under the project of
- * its repository, and beside the projects when the configuration gives the repository none.
+ * The planner, then the agents of no project, then the projects and their agents, from the roster.
+ * `sessions` is null until they have been read once: until then nobody can be called closed. A pull
+ * request hangs from the agent its `Agent:` line names. When that is nobody in the roster it hangs
+ * under the project of its repository, and beside the projects when the configuration gives the
+ * repository none.
  */
 export function buildTree(
   roster: Agent[],
@@ -133,7 +134,7 @@ export function buildTree(
     .map((pull) => ({ pull, project: projectFor(pull) }))
   const asked = issues.map((issue) => ({ issue, project: projectFor(issue) }))
 
-  const names = new Set([...others.map((a) => a.project), ...[...loose, ...asked].flatMap((l) => l.project ?? [])])
+  const names = new Set([...others, ...loose, ...asked].flatMap((l) => l.project ?? []))
   const projects = [...names].map((project) => {
     const own = loose.filter((l) => l.project === project).map((l) => l.pull)
     return branch('project', `project:${project}`, project, [
@@ -152,12 +153,28 @@ export function buildTree(
     ])
   })
 
+  const across = others.filter((a) => a.project === null)
+  const overseers = across.length
+    ? [
+        {
+          ...branch(
+            'project',
+            'across',
+            'Across every project',
+            across.map((a) => agentNode(a, sessions, pulls)),
+          ),
+          role: `${across.length} ${across.length === 1 ? 'agent' : 'agents'}`,
+        },
+      ]
+    : []
+
   const strangers = (sessions ?? []).filter((s) => s.name === null || !known.has(s.name))
   const root = agentNode(planner, sessions, pulls)
   return {
     ...root,
     children: [
       ...root.children,
+      ...overseers,
       ...projects,
       ...group(
         'asked',
