@@ -18,13 +18,25 @@ See the issues for the first version.
 
 ## Run it
 
-You need Node 22.18 or later, and the `claude` command on your `PATH`.
+```bash
+./fremen.sh
+```
 
-1. Install the packages, once: `npm install`
-2. Copy `fremen.config.example.json` to `fremen.config.json` and change its values. Git ignores your
-   copy.
-3. Start it: `npm start`. It prints the address to open, and Ctrl+C stops it. With
-   the hub in WSL and the browser on Windows, the address can need a second to answer.
+It finds Node 22.18 or later, installs the packages, creates `fremen.config.json` from the example
+when there is none, builds the page, starts the hub and opens the page in your browser. Ctrl+C stops
+it. Whatever stops it from starting, it says in one sentence, and it never stops another program.
+
+- `./fremen.sh --no-open` doesn't open the page.
+- `./fremen.sh stop`, from another terminal, stops the hub this script started, and only that one.
+
+On Windows, run it in a WSL terminal, with a Node installed in WSL. `which node` must not start with
+`/mnt/`: that one is the Windows Node, which can't run the hub from a WSL folder. The script looks in
+the usual places of nvm, fnm, Volta, asdf and `~/.local/node*`, and says which Node it used.
+
+The hub reads the sessions through the `claude` command, so that has to be on your `PATH`.
+
+By hand, the same is: `npm ci`, copy `fremen.config.example.json` to `fremen.config.json`, then
+`npm start`.
 
 The hub refuses other web pages. It can't refuse other programs on the same computer: any of them
 can read what the page shows.
