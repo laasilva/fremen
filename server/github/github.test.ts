@@ -77,11 +77,36 @@ describe('an open pull request', () => {
           ],
         },
       }).checks
-    expect(checks('SUCCESS')).toEqual({ state: 'passed', ranAt: day(3) })
+    expect(checks('SUCCESS')).toEqual({ state: 'passed', at: day(3), dated: 'check' })
     expect(checks('FAILURE').state).toBe('failed')
     expect(checks('ERROR').state).toBe('failed')
-    expect(checks('PENDING').state).toBe('running')
-    expect(one({}).checks).toEqual({ state: 'none', ranAt: null })
+    expect(one({}).checks).toEqual({ state: 'none', at: null, dated: 'check' })
+  })
+
+  it('says a check is pending and since when, however old it is', () => {
+    const checks = (state: string, contexts: object[]) =>
+      one({
+        commits: {
+          nodes: [
+            {
+              commit: {
+                committedDate: day(1),
+                statusCheckRollup: { state, contexts: { nodes: contexts } },
+              },
+            },
+          ],
+        },
+      }).checks
+    expect(checks('PENDING', [{ startedAt: day(4) }, { createdAt: day(3) }])).toEqual({
+      state: 'pending',
+      at: day(3),
+      dated: 'check',
+    })
+    expect(checks('EXPECTED', [{ startedAt: null }])).toEqual({
+      state: 'pending',
+      at: day(1),
+      dated: 'commit',
+    })
   })
 
   it('says it conflicts only when GitHub says so', () => {

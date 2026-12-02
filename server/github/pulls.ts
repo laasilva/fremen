@@ -40,21 +40,31 @@ function latestRead(author: string | null, comments: { body: string; createdAt: 
   )
 }
 
-type Rollup = {
-  state: string
-  contexts: { nodes: { completedAt?: string | null; createdAt?: string | null }[] }
-} | null
+type Commit = {
+  committedDate?: string
+  statusCheckRollup: {
+    state: string
+    contexts: {
+      nodes: { startedAt?: string | null; completedAt?: string | null; createdAt?: string | null }[]
+    }
+  } | null
+}
 
-function checksOf(rollup: Rollup): OpenPull['checks'] {
-  if (!rollup) return { state: 'none', ranAt: null }
-  const state =
-    rollup.state === 'SUCCESS'
-      ? 'passed'
-      : rollup.state === 'FAILURE' || rollup.state === 'ERROR'
-        ? 'failed'
-        : 'running'
-  const times = rollup.contexts.nodes.flatMap((c) => c.completedAt ?? c.createdAt ?? [])
-  return { state, ranAt: times.toSorted().at(-1) ?? null }
+function checksOf(commit: Commit | undefined): OpenPull['checks'] {
+  const rollup = commit?.statusCheckRollup
+  if (!rollup) return { state: 'none', at: null, dated: 'check' }
+  const checks = rollup.contexts.nodes
+  if (rollup.state === 'SUCCESS' || rollup.state === 'FAILURE' || rollup.state === 'ERROR') {
+    const ended = checks.flatMap((c) => c.completedAt ?? c.createdAt ?? [])
+    const state = rollup.state === 'SUCCESS' ? 'passed' : 'failed'
+    return { state, at: ended.toSorted().at(-1) ?? null, dated: 'check' }
+  }
+  const first = checks.flatMap((c) => c.startedAt ?? c.createdAt ?? []).toSorted()[0]
+  return {
+    state: 'pending',
+    at: first ?? commit.committedDate ?? null,
+    dated: first ? 'check' : 'commit',
+  }
 }
 
 /** The pull requests a description names in `needs #N first`, as `owner/name#N`. */
@@ -73,7 +83,7 @@ type RawRepository = {
       createdAt: string
       mergeable: string
       comments: { nodes: { body: string; createdAt: string }[] }
-      commits: { nodes: { commit: { statusCheckRollup: Rollup } }[] }
+      commits: { nodes: { commit: Commit }[] }
     })[]
   }
   merged: { nodes: (RawPull & { mergedAt: string })[] }
@@ -151,7 +161,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
           draft: p.isDraft,
           openedAt: p.createdAt,
           read: latestRead(agentOf(p.body), p.comments.nodes),
-          checks: checksOf(p.commits.nodes[0]?.commit.statusCheckRollup ?? null),
+          checks: checksOf(p.commits.nodes[0]?.commit),
           conflicts: p.mergeable === 'CONFLICTING',
           needsFirst: needsFirst(p.body, r.nameWithOwner),
         })),

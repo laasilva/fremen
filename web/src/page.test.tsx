@@ -104,7 +104,7 @@ describe('a pull request', () => {
     draft: false,
     openedAt: at,
     read: null,
-    checks: { state: 'passed', ranAt: at },
+    checks: { state: 'passed', at, dated: 'check' },
     conflicts: false,
   }
   const text = (change: Partial<OpenPull>, s = 60) =>
@@ -126,10 +126,16 @@ describe('a pull request', () => {
 
   it('shows when its checks ran, however long ago, and its trouble', () => {
     expect(text({}, 14 * 86400)).toContain('Checks passed 14 days ago')
-    expect(text({ checks: { state: 'failed', ranAt: at }, conflicts: true })).toContain(
+    expect(text({ checks: { state: 'failed', at, dated: 'check' }, conflicts: true })).toContain(
       'Checks failed 1 min ago · Conflicts',
     )
-    expect(text({ checks: { state: 'none', ranAt: null } })).toContain('No checks')
+    expect(text({ checks: { state: 'none', at: null, dated: 'check' } })).toContain('No checks')
+    expect(text({ checks: { state: 'pending', at, dated: 'check' } }, 31 * 86400)).toContain(
+      'Checks pending for 31 days',
+    )
+    expect(text({ checks: { state: 'pending', at, dated: 'commit' } }, 13 * 86400)).toContain(
+      'Checks pending, last commit 13 days ago',
+    )
   })
 
   it('links to GitHub', () => {
