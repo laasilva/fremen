@@ -5,7 +5,7 @@ import { ago } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { groupParts, itemOf, shortFolder } from './holding.ts'
 import { IssueFacts } from './IssueFacts.tsx'
-import { faceOf, type pendingOn } from './kinds.ts'
+import { faceOf, openedOn, toggled, type pendingOn } from './kinds.ts'
 import { Mark, Out } from './Mark.tsx'
 import { IssuesSection, PullsSection, type Rows } from './PendingKinds.tsx'
 import { SpendingSection } from './Spending.tsx'
@@ -199,13 +199,8 @@ export function Panel(props: Props) {
       leave(id)
       open({ what: 'facts', id })
     },
-    opened: new Set([...opened].flatMap((k) => (k.startsWith(`${node.id} `) ? k.slice(node.id.length + 1) : []))),
-    toggle: (key) =>
-      setOpened((before) => {
-        const next = new Set(before)
-        if (!next.delete(`${node.id} ${key}`)) next.add(`${node.id} ${key}`)
-        return next
-      }),
+    opened: openedOn(node.id, opened),
+    toggle: (key) => setOpened((before) => toggled(before, node.id, key)),
   }
   const line =
     wrote(node.status, activity, now) ?? (node.status === 'closed' ? null : doing(activity, now)?.join('').concat('.'))
@@ -236,7 +231,7 @@ export function Panel(props: Props) {
         </button>
       )}
       <PullsSection pulls={pulls} needs={needs} roster={roster} rows={rows} />
-      <IssuesSection issues={issues} rows={rows} readAt={issuesReadAt} />
+      <IssuesSection issues={issues} roster={roster} rows={rows} readAt={issuesReadAt} />
       {merged.length > 0 && (
         <section>
           <Heading count={merged.length}>Merged today</Heading>

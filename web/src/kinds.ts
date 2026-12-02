@@ -47,6 +47,18 @@ export function pendingOn(node: TreeNode, tree: TreeNode, pending: Pending, merg
   }
 }
 
+/** The name of a state or a milestone that opens in place, and nowhere else is it made up. */
+export const keyOf = (kind: 'pulls' | 'issues' | 'milestone', name: string) => `${kind}:${name}`
+const ON = '\n'
+/** What is opened on one node, of what was opened on any. */
+export const openedOn = (node: string, opened: Set<string>): Set<string> =>
+  new Set([...opened].flatMap((k) => (k.startsWith(node + ON) ? k.slice(node.length + ON.length) : [])))
+export function toggled(opened: Set<string>, node: string, key: string): Set<string> {
+  const next = new Set(opened)
+  if (!next.delete(node + ON + key)) next.add(node + ON + key)
+  return next
+}
+
 const ONE_LIST = 5
 const OPEN_ROWS = 7
 const NEVER_CLOSED: string[] = ['For you', 'In trouble', 'Blocked']

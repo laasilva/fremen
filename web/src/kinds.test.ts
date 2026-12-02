@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Need, OpenIssue, OpenPull, OwnerIssue, Pending, TreeNode } from '../../server/events.ts'
-import { byMilestone, issueKind, issueParts, issueState, pendingOn, pullKind, type AnyIssue } from './kinds.ts'
+import { byMilestone, issueKind, issueParts, issueState, keyOf, openedOn, pendingOn, pullKind, toggled, type AnyIssue } from './kinds.ts'
 
 // Every agent, repository and issue here is invented.
 const APP = 'example-org/app'
@@ -75,6 +75,19 @@ it('opens "Not started" by milestone: due first, then by number, none last, and 
   expect(groups.map((g) => [g.title, g.rows.map((r) => r.issue!.number)])).toEqual([
     ['First', [2]], ['Second', [3]], ['Later', [1, 8]], ['Last', [4]], ['No milestone', [9]],
   ])
+})
+
+describe('what was opened in place', () => {
+  it('is opened and closed by its own key, and each node keeps its own', () => {
+    const key = keyOf('issues', 'Not started')
+    const once = toggled(new Set(), 'project:Orchard', key)
+    expect(openedOn('project:Orchard', once).has(key)).toBe(true)
+    expect(openedOn('project:Lantern', once).size).toBe(0)
+    // A node's name can be the start of another's.
+    expect(openedOn('project:Orch', once).size).toBe(0)
+    expect(openedOn('project:Orchard', once).has(keyOf('pulls', 'Not started'))).toBe(false)
+    expect(openedOn('project:Orchard', toggled(once, 'project:Orchard', key)).size).toBe(0)
+  })
 })
 
 describe('what is pending on a node', () => {

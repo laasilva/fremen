@@ -7,8 +7,7 @@ export function useHub(): {
   tree: TreeNode | null
   merged: MergedPull[]
   needs: Need[]
-  /** Null until it has come: what is open in a panel isn't gone before that. */
-  pending: Pending | null
+  pending: Pending
   activity: Activities
   spending: Spendings | null
   connected: boolean
@@ -17,7 +16,7 @@ export function useHub(): {
   const [tree, setTree] = useState<TreeNode | null>(null)
   const [merged, setMerged] = useState<MergedPull[]>([])
   const [needs, setNeeds] = useState<Need[]>([])
-  const [pending, setPending] = useState<Pending | null>(null)
+  const [pending, setPending] = useState<Pending>({ issues: [], nodes: {} })
   const [activity, setActivity] = useState<Activities>({})
   const [spending, setSpending] = useState<Spendings | null>(null)
   const [connected, setConnected] = useState(false)

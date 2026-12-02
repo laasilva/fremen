@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { Source } from '../../server/events.ts'
 
 /** What the page shows beside the canvas. */
 export type View = {
@@ -27,9 +28,16 @@ export function viewOf(state: unknown): View {
   return { node, item: text(kept?.item), inside }
 }
 
-/** Whether the thing whose facts are open is no longer there, such as a pull request that merged. */
-export const gone = ({ inside }: View, there: Set<string> | null): boolean =>
-  inside?.what === 'facts' && there !== null && !there.has(inside.id)
+/**
+ * Whether the thing whose facts are open is no longer there, such as a pull request that merged. A hub
+ * that just started has read nothing yet, and then nothing has gone: the pull requests and the issues
+ * come in answers of their own.
+ */
+export function gone({ inside }: View, there: Set<string>, sources: Source[]): boolean {
+  if (inside?.what !== 'facts' || there.has(inside.id)) return false
+  const from = inside.id.startsWith('issue:') ? 'issues' : 'github'
+  return sources.some((s) => s.id === from && s.lastReadAt !== null)
+}
 
 type BrowserHistory = Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>
 

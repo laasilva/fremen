@@ -26,10 +26,10 @@ export function App() {
     setMoveTo({ node: holder.id })
   }
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
-  const held = tree && node && pendingOn(node, tree, pending ?? { issues: [], nodes: {} }, merged)
+  const held = tree && node && pendingOn(node, tree, pending, merged)
   // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
-  const there = pending && held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
-  const stale = gone(view, there)
+  const there = held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
+  const stale = there !== null && gone(view, there, hub?.sources ?? [])
   useEffect(() => {
     if (stale) steps.back()
   }, [stale, steps])

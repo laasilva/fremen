@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Source } from '../../server/events.ts'
 import { CANVAS, gone, Steps, viewOf, type View } from './steps.ts'
 
 const panel = (node: string, item: string | null = null): View => ({ node, item, inside: null })
@@ -122,11 +123,28 @@ describe('the browser\'s back button and Escape', () => {
   })
 })
 
-it('knows when what is open is no longer there, a pull request or an issue', () => {
+describe('what is open', () => {
   const there = new Set(['pull:example/app#1', 'issue:example/app#2'])
-  expect([1, 3].map((n) => gone(facts('Ada', `pull:example/app#${n}`), there))).toEqual([false, true])
-  expect([2, 3].map((n) => gone(facts('Ada', `issue:example/app#${n}`), there))).toEqual([false, true])
-  expect([gone(talk('Ada', 'Grace'), there), gone(panel('Ada'), there), gone(facts('Ada', 'x'), null)]).toEqual([false, false, false])
+  const pull = (n: number) => facts('Ada', `pull:example/app#${n}`)
+  const issue = (n: number) => facts('Ada', `issue:example/app#${n}`)
+  const sources = (github: string | null, issues: string | null) =>
+    [{ id: 'github', lastReadAt: github }, { id: 'issues', lastReadAt: issues }] as Source[]
+  const both = sources('2030', '2030')
+
+  it('has gone when it is no longer there, a pull request or an issue', () => {
+    expect([1, 3].map((n) => gone(pull(n), there, both))).toEqual([false, true])
+    expect([2, 3].map((n) => gone(issue(n), there, both))).toEqual([false, true])
+    expect([gone(talk('Ada', 'Grace'), there, both), gone(panel('Ada'), there, both)]).toEqual([false, false])
+  })
+
+  it('has not gone because a hub that just started has read nothing yet', () => {
+    const nothing = new Set<string>()
+    expect([gone(pull(1), nothing, sources(null, null)), gone(issue(2), nothing, sources(null, null))]).toEqual([false, false])
+    // The pull requests come first, and the issues in an answer of their own.
+    expect([gone(pull(1), nothing, sources('2030', null)), gone(issue(2), nothing, sources('2030', null))]).toEqual([true, false])
+    expect([gone(pull(1), nothing, sources(null, '2030')), gone(issue(2), nothing, sources(null, '2030'))]).toEqual([false, true])
+    expect(gone(pull(1), nothing, [])).toBe(false)
+  })
 })
 
 it('reads a history entry it did not write as the canvas', () => {

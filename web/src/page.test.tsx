@@ -8,10 +8,11 @@ import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } 
 import { ago, clock } from './ago.ts'
 import { holderOf, needsIn, shortFolder, summaryParts } from './holding.ts'
 import { IssueFacts } from './IssueFacts.tsx'
-import type { AnyIssue } from './kinds.ts'
+import { keyOf, type AnyIssue } from './kinds.ts'
 import { layout } from './layout.ts'
 import { NeedsList } from './Needs.tsx'
 import { Panel, PullFacts, PullText } from './Panel.tsx'
+import { IssuesSection } from './PendingKinds.tsx'
 import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
@@ -295,6 +296,25 @@ describe('everything pending, by kind', () => {
     const html = draw('project', { issues: Array.from({ length: 100 }, (_, i) => open(i + 1)) })
     expect(html).toMatch(/<button type="button" class="fr-sub" aria-expanded="false">.*<span>Not started<\/span> <b>100<\/b><\/button>/)
     expect(html).not.toContain('data-opens')
+  })
+
+  it('opens "Not started" to its milestones, and a milestone to its rows', () => {
+    const m = { title: 'First release', number: 1, dueOn: null }
+    const issues = [...Array.from({ length: 6 }, (_, i) => open(i + 1, { milestone: m })), open(9)]
+    const shown = (...opened: string[]) => {
+      const rows = { now: later(60), whose: true, item: null, shown: null, open: () => {}, opened: new Set(opened), toggle: () => {} }
+      const html = renderToStaticMarkup(<IssuesSection issues={issues} roster={new Set()} rows={rows} readAt={null} />)
+      return [...html.matchAll(/aria-expanded="(\w+)".*?<span>([^<]+)<\/span> <b>(\d+)|data-opens="issue:[^"]+#(\d+)"/g)].map((f) => f[4] ?? `${f[2]} ${f[3]} ${f[1]}`)
+    }
+    const all = keyOf('issues', 'Not started')
+    expect(shown()).toEqual(['Not started 7 false'])
+    expect(shown(all)).toEqual(['Not started 7 true', 'First release 6 false', 'No milestone 1 false'])
+    expect(shown(all, keyOf('milestone', 'First release'))).toEqual(['Not started 7 true', 'First release 6 true', '1', '2', '3', '4', '5', '6', 'No milestone 1 false'])
+  })
+
+  it('says when the roster does not know who has an issue', () => {
+    const issues = [open(1, { holder: { agent: 'Edsger', claimedAt: at } })]
+    expect(plain(draw('project', { issues }))).toContain('example-app#1 · Edsger, not in the roster · ')
   })
 
   it('says how old the issues are only when they are older than the pull requests', () => {

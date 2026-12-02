@@ -12,6 +12,7 @@ import {
   issueKind,
   issueParts,
   issueState,
+  keyOf,
   pullKind,
   pullState,
   type AnyIssue,
@@ -94,7 +95,7 @@ type Draw<T> = (row: T) => ReactNode
 
 function KindRows<S extends string, T>(props: {
   kind: Kind<S, T>
-  name: string
+  name: 'pulls' | 'issues'
   rows: Rows
   draw: Draw<T>
   /** A state that isn't a plain list of rows. */
@@ -103,14 +104,16 @@ function KindRows<S extends string, T>(props: {
   const { kind, name, rows, draw, apart } = props
   if ('list' in kind) return <ul className="fr-rows">{kind.list.map(draw)}</ul>
   return kind.parts.map((p) => (
-    <Part key={p.state} rows={rows} name={p.state} count={p.rows.length} at={`${name}:${p.state}`} closed={p.closed}>
+    <Part key={p.state} rows={rows} name={p.state} count={p.rows.length} at={keyOf(name, p.state)} closed={p.closed}>
       {apart?.state === p.state ? apart.inside(p.rows) : <ul className="fr-rows">{p.rows.map(draw)}</ul>}
     </Part>
   ))
 }
 
+const named = (agent: string, roster: Set<string>) =>
+  roster.has(agent) ? agent : `${agent}, not in the roster`
 const whoWrote = ({ agent }: OpenPull, roster: Set<string>) =>
-  agent === null ? 'No author named' : roster.has(agent) ? agent : `${agent}, not in the roster`
+  agent === null ? 'No author named' : named(agent, roster)
 
 type PullsProps = { pulls: OpenPull[]; needs: Need[]; roster: Set<string>; rows: Rows }
 
@@ -147,16 +150,24 @@ export function PullsSection({ pulls, needs, roster, rows }: PullsProps) {
 }
 
 /** Who has it, or how it stands when nobody does. */
-function standing(issue: AnyIssue, whose: boolean): string | null {
+function standing(issue: AnyIssue, whose: boolean, roster: Set<string>): string {
   if (issue.owner) return issue.owner.decides ? 'A decision' : 'Only you can do'
   if (!isTaken(issue.issue)) return 'Not started'
   if (!whose) return 'In progress'
   const { holder, assignees } = issue.issue!
-  return holder?.agent ?? (assignees.length > 0 ? 'Assigned, agent not named' : 'In progress, agent not named')
+  if (holder) return named(holder.agent, roster)
+  return assignees.length > 0 ? 'Assigned, agent not named' : 'In progress, agent not named'
 }
 
-/** `fresh` is null unless the issues are older than the pull requests beside them. */
-export function IssuesSection({ issues, rows, readAt }: { issues: AnyIssue[]; rows: Rows; readAt: string | null }) {
+type IssuesProps = {
+  issues: AnyIssue[]
+  roster: Set<string>
+  rows: Rows
+  /** Null unless the issues are older than the pull requests beside them. */
+  readAt: string | null
+}
+
+export function IssuesSection({ issues, roster, rows, readAt }: IssuesProps) {
   if (issues.length === 0) return null
   const draw =
     (inNotStarted: boolean): Draw<AnyIssue> =>
@@ -174,7 +185,7 @@ export function IssuesSection({ issues, rows, readAt }: { issues: AnyIssue[]; ro
       return (
         <Row key={i.id} rows={rows} id={i.id} title={face.title} url={face.url} look={i.owner ? ' you' : ''}>
           <span className="fr-row-facts">
-            {[shortName(face), !inNotStarted && standing(i, rows.whose), ago(face.openedAt, rows.now)]
+            {[shortName(face), !inNotStarted && standing(i, rows.whose, roster), ago(face.openedAt, rows.now)]
               .filter(Boolean)
               .join(' · ')}
           </span>
@@ -198,7 +209,7 @@ export function IssuesSection({ issues, rows, readAt }: { issues: AnyIssue[]; ro
           state: 'Not started',
           inside: (all) =>
             byMilestone(all).map((m) => (
-              <Part key={m.title} rows={rows} name={m.title} count={m.rows.length} at={`milestone:${m.title}`} closed>
+              <Part key={m.title} rows={rows} name={m.title} count={m.rows.length} at={keyOf('milestone', m.title)} closed>
                 <ul className="fr-rows">{m.rows.map(draw(true))}</ul>
               </Part>
             )),
