@@ -110,19 +110,33 @@ function deliveryOf(block: Block): { ok: boolean; messageId: string | null } {
   }
 }
 
+const firstText = (line: Line) =>
+  text(line.message?.content) ?? text(blocksOf(line).find((b) => b.type === 'text')?.text) ?? ''
+
+/** Claude Code's own lines, written as if a person had: what a command of its own printed, and an interruption. */
+const PRINTED = /^\s*<(local-command|bash)-/
+const INTERRUPTED = /^\s*\[Request interrupted by user/
+
 /** What a person, another agent or a notice gave the session to answer. A tool's result isn't that. */
 const beginsTurn = (line: Line) =>
   line.type === 'user' &&
+  !PRINTED.test(firstText(line)) &&
+  !INTERRUPTED.test(firstText(line)) &&
   !line.isCompactSummary &&
   (line.origin?.kind !== undefined || !line.isMeta) &&
   !blocksOf(line).some((b) => b.type === 'tool_result')
 
 const endsTurn = (line: Line) =>
-  line.type === 'assistant' &&
-  (line.message?.stop_reason === 'end_turn' || line.message?.stop_reason === 'stop_sequence')
+  line.type === 'assistant'
+    ? line.message?.stop_reason === 'end_turn' || line.message?.stop_reason === 'stop_sequence'
+    : line.type === 'user' && INTERRUPTED.test(firstText(line))
 
+/** Claude Code writes answers of its own, such as an error, under a name in angle brackets. No model made those. */
+const isNotice = (line: Line) => line.message?.model?.startsWith('<') === true
+
+/** The agent's, and only one that ended its turn. */
 const replyOf = (line: Line): string | null =>
-  endsTurn(line) ? text(blocksOf(line).find((b) => b.type === 'text')?.text) : null
+  line.type === 'assistant' && endsTurn(line) && !isNotice(line) ? text(blocksOf(line).find((b) => b.type === 'text')?.text) : null
 
 export function factsOf(line: Line | null): Fact[] {
   const at = line?.timestamp
@@ -193,8 +207,7 @@ const count = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0)
 export function usageOf(line: Line | null): Usage | null {
   const { id, model, usage } = line?.message ?? {}
   if (line?.type !== 'assistant' || !line.timestamp || !id || !usage) return null
-  // Claude Code writes answers of its own under a name in angle brackets. No model made those.
-  if (!model || model.startsWith('<')) return null
+  if (!model || isNotice(line)) return null
   const written = (usage.cache_creation ?? {}) as Record<string, unknown>
   const hour = count(written.ephemeral_1h_input_tokens)
   return {

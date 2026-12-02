@@ -95,7 +95,9 @@ type NowProps = { status: Status; detail: AgentDetail | null; activity: Activity
 export function NowSection({ status, detail, activity, now }: NowProps) {
   if (status === 'closed' || status === 'unknown') return null
   const turn = detail?.turns[0]
-  const running = turn?.calls.find((c) => c.end === null)
+  // What runs is from all of its sessions, and the words from the busiest. They go together only for one call.
+  const runs = activity?.calls.find((c) => c.end === null)
+  const running = turn?.calls.find((c) => c.end === null && c.at === runs?.at && c.name === runs.name)
   const idle = wrote(status, activity, now)
   const does = idle ? null : doing(activity, now)
   if (!detail?.reply && !idle && !does && !turn) return null
@@ -113,7 +115,7 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
         <p>
           {does[0]}
           <span className="fr-mono">{does[1]}</span>
-          {does[2]}.{running?.words && does[0] === 'Running ' && <q className="own-words">{running.words}</q>}
+          {does[2]}.{running?.words && <q className="own-words">{running.words}</q>}
         </p>
       )}
       {turn && <p className="fr-mono fr-dim">{turnLine(turn, now)}</p>}

@@ -32,10 +32,10 @@ export function App() {
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
   const agent = node?.type === 'agent' ? node : null
   const detail = useDetail(agent?.name ?? null, agent?.status ?? null, agent ? activity[agent.name] : undefined, now)
-  const held = tree && node && pendingOn(node, tree, pending, merged)
+  const held = tree && node && pending && pendingOn(node, tree, pending, merged)
   // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
   const there = held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
-  const stale = there !== null && gone(view, there, hub?.sources ?? [])
+  const stale = gone(view, there, hub?.sources ?? [])
   useEffect(() => {
     if (stale) steps.back()
   }, [stale, steps])
@@ -73,7 +73,7 @@ export function App() {
             <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
           </div>
         </div>
-        {tree && node && held && (
+        {tree && node && pending && held && (
           <Panel
             node={node}
             project={projectOf(tree, node)}

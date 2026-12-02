@@ -71,12 +71,17 @@ it('lets out only what the owner allowed: one line of a command\'s description, 
     call(6, 't3', 'Write', { description: 'SECRET', file_path: '/SECRET', content: 'SECRET' }),
     { ...reply(7, 'SECRET of a helper'), isSidechain: true },
     reply(8, '\n  Both are up.\nSECRET second line'),
+    // Newer than the last reply, and none of these is one that ended a turn and that a model made.
+    asked(9),
+    answer(10, [{ type: 'text', text: 'SECRET before a call' }]),
+    call(11, 't4', 'Read'),
+    answer(12, [], { message: { model: '<synthetic>', stop_reason: 'stop_sequence', content: [{ type: 'text', text: 'SECRET error of the API' }] } }),
   )
   const { detail, stream, talk } = await see()
   const everything = JSON.stringify([detail, stream, talk, readFileSync(record, 'utf8')])
   expect(everything).not.toContain('SECRET')
   expect(detail.reply).toBe('Both are up.')
-  expect(detail.turns[0]!.calls.map((c) => [c.name, c.words])).toEqual([['Write', null], ['Agent', null], ['Bash', 'Run the tests']])
+  expect(detail.turns[1]!.calls.map((c) => [c.name, c.words])).toEqual([['Write', null], ['Agent', null], ['Bash', 'Run the tests']])
   // The agent's own words are in the panel's answer, not in what every page is sent, and kept nowhere.
   expect(JSON.stringify([stream, readFileSync(record, 'utf8')])).not.toMatch(/Run the tests|Both are up/)
 })
@@ -129,7 +134,7 @@ describe('the turns', () => {
   it('begin with something to answer, and not with a tool\'s result, a notice of Claude Code or a summary', async () => {
     write('a', asked(1), done(2, 'x'), asked(3, { origin: undefined, isMeta: true }), asked(4, { origin: undefined, isCompactSummary: true }), call(5, 't', 'Read'))
     expect((await see()).detail.turns.map((t) => t.startedAt)).toEqual([at(1)])
-    write('a', asked(1), asked(6, { isMeta: true, origin: { kind: 'peer', name: 'Grace', body: 'Hello' } }))
+    write('a', asked(1), call(2, 't', 'Read'), asked(6, { isMeta: true, origin: { kind: 'peer', name: 'Grace', body: 'Hello' } }))
     rmSync(record, { force: true })
     expect((await see()).detail.turns.map((t) => t.startedAt)).toEqual([at(6), at(1)])
   })
@@ -140,6 +145,34 @@ describe('the turns', () => {
     const { turns } = (await see([session('a', { status: 'idle' })])).detail
     expect(turns.map((t) => [t.startedAt, t.endedAt, t.count])).toEqual([[at(10), at(11), 1], [at(1), at(3), 1]])
     expect(turns.flatMap((t) => t.calls).every((c) => c.end !== null)).toBe(true)
+  })
+
+  it('end with an interruption, which begins none', async () => {
+    for (const content of ['[Request interrupted by user]', [{ type: 'text', text: '[Request interrupted by user for tool use]' }]]) {
+      write('a', asked(1), call(2, 't1', 'Read'), asked(4, { origin: undefined, message: { content } }))
+      rmSync(record, { force: true })
+      const { turns } = (await see([session('a', { status: 'idle' })])).detail
+      expect(turns.map((t) => [t.startedAt, t.endedAt, t.count])).toEqual([[at(1), at(4), 1]])
+    }
+  })
+
+  it('are none for a command of Claude Code\'s own and what it printed, or for one nothing came of', async () => {
+    const own = (minute: number, content: string) => asked(minute, { origin: undefined, message: { content } })
+    write(
+      'a',
+      asked(1), call(2, 't1', 'Read'), reply(3, 'One.'), asked(4), call(5, 't2', 'Edit'), reply(6, 'Two.'),
+      own(7, '<command-name>/model</command-name>'), own(8, '<local-command-stdout>SECRET</local-command-stdout>'), own(9, '<command-name>/cost</command-name>'),
+    )
+    const idle = (await see([session('a', { status: 'idle' })])).detail.turns
+    expect(idle.map((t) => [t.startedAt, t.endedAt, t.count])).toEqual([[at(4), at(6), 1], [at(1), at(3), 1]])
+    // A person's own command, typed while the agent works, doesn't cut its turn in two.
+    write('a', asked(1), call(2, 't1', 'Read'), own(3, '<bash-input>SECRET</bash-input>'), call(4, 't2', 'Edit'))
+    rmSync(record, { force: true })
+    expect((await see()).detail.turns.map((t) => [t.startedAt, t.count])).toEqual([[at(1), 2]])
+    // In a turn the answer may still come, as with a command that gives the agent something to do.
+    write('a', asked(1), call(2, 't1', 'Read'), reply(3, 'One.'), own(7, '<command-name>/review</command-name>'))
+    rmSync(record, { force: true })
+    expect((await see()).detail.turns.map((t) => [t.startedAt, t.endedAt])).toEqual([[at(7), null], [at(1), at(3)]])
   })
 
   it('count every call, and list the last hundred', async () => {

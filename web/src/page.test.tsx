@@ -446,6 +446,12 @@ describe('more about an agent', () => {
     expect(projectOf(node('Mara', { children: [node('Across', { type: 'group', children: [tomas] })] }), tomas)).toBeNull()
   })
 
+  it('puts the description only beside the call it is of, and not another session\'s', () => {
+    const other = { ...activity, calls: [{ name: 'Bash', at: clockAt(19, 23), end: null }] } as Activity
+    expect(html(detail(), { activity: other })).not.toContain('own-words')
+    expect(html(detail())).toContain('own-words')
+  })
+
   it('says this turn in one line, or the last one, and a closed agent has no "Now"', () => {
     expect(turnLine(turn(), noon)).toBe('This turn · since 19:02 · 31 tool calls · mostly Bash and Edit')
     expect(turnLine(before, noon)).toBe('The last turn · ended 18:02 · ran 41 min · 58 tool calls')

@@ -38,7 +38,7 @@ export type Digest = {
   last?: string | null
   calls: Call[]
   pending: Record<string, { name: string; at: string }>
-  /** The last two turns, the latest last. This and the two after are missing in an older record. */
+  /** The last two turns, the latest last, and one more because the latest may stay unanswered. This and the two after are missing in an older record. */
   turns?: TurnAt[]
   /** The line of the last reply that ended a turn. */
   reply?: (LineAt & { at: string }) | null
@@ -112,15 +112,20 @@ function addMessage(digest: Digest, m: MessageAt): void {
   if (!known) digest.messages.push(m)
 }
 
+/** It has no call and no end. While the agent works, the answer may still come. */
+export const unanswered = (turn: TurnAt) => turn.count === 0 && turn.endedAt === null
+
 /** Adds what a line says of its turn. A repeated older line is before the turn's start, and adds nothing. */
 function addToTurn(digest: Digest, f: Fact, line: LineAt): void {
   const turns = (digest.turns ??= [])
   const turn = turns.at(-1)
   if (f.kind === 'turn' && f.at > (turn?.startedAt ?? '')) {
+    // Nothing was done on it, such as a command of Claude Code's own, so it was no turn.
+    if (turn && unanswered(turn)) turns.pop()
     // One that was cut off has no end of its own.
-    if (turn) turn.endedAt ??= turn.lastAt
+    else if (turn) turn.endedAt ??= turn.lastAt
     turns.push({ startedAt: f.at, endedAt: null, lastAt: f.at, count: 0, names: {}, calls: [] })
-    digest.turns = turns.slice(-2)
+    digest.turns = turns.slice(-3)
   }
   if (f.kind === 'end') {
     const call = turns.flatMap((t) => t.calls).find((c) => c.id === f.id && !c.end)
