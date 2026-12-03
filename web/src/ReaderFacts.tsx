@@ -44,7 +44,7 @@ export function ReaderFacts({ reader, now }: { reader: ClosedReader; now: number
               <div>
                 <span className="fr-row-title">{d.title}</span>
                 <span className="fr-row-facts">
-                  {d.name.split('/').at(-1)} · a draft · no Read line at its last commit for {duration(d.since, now)}
+                  {d.name.split('/').at(-1)} · a draft · no Read line at its last commit for {roughly(d.since, now)}
                 </span>
               </div>
               <Out url={d.url} title={d.title} />

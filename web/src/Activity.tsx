@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
-import { ago, clock, dateOf, duration, roughly, roughlyAgo, timeOf } from './ago.ts'
+import { clock, dateOf, roughly, roughlyAgo, timeOf } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { Mark } from './Mark.tsx'
 
@@ -27,16 +27,17 @@ const ownName = (tool: string) =>
 
 /**
  * What an agent is doing: a tool's name and time, and nothing a tool was given. The name is a part of
- * its own, because it is the only one a node may cut.
+ * its own, because it is the only one a node may cut. The time is said as a row says it, so it never
+ * takes the room the name needs.
  */
 export function doing(
   activity: Activity | undefined,
   now: number,
 ): [before: string, tool: string, after: string] | null {
   const running = activity?.calls.find((c) => c.end === null)
-  if (running) return ['Running ', ownName(running.name), ` for ${duration(running.at, now)}`]
+  if (running) return ['Running ', ownName(running.name), ` for ${roughly(running.at, now)}`]
   const last = activity?.calls[0]
-  return last ? ['Last tool: ', ownName(last.name), `, ${ago(last.at, now)}`] : null
+  return last ? ['Last tool: ', ownName(last.name), `, ${roughlyAgo(last.at, now)}`] : null
 }
 
 /** Who an idle agent last wrote to. It claims a message sent and none recorded after it, and no more. */

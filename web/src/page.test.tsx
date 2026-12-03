@@ -14,6 +14,7 @@ import { layout } from './layout.ts'
 import { Panel, PullText } from './Panel.tsx'
 import { IssuesSection } from './PendingKinds.tsx'
 import { PullFacts } from './PullFacts.tsx'
+import { ReaderFacts } from './ReaderFacts.tsx'
 import { UnreleasedSection } from './Unreleased.tsx'
 import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
@@ -812,7 +813,7 @@ describe('time on a row', () => {
   const failed = { ...pull, number: 9, url: 'u9', checks: { state: 'failed' as const, at, dated: 'check' as const } }
   const call = (id: string, end: string | null) => ({ id, name: 'Bash', at, end, words: null })
   const detail: AgentDetail = {
-    sessions: [],
+    sessions: [{ id: 's', status: 'busy', since: at, startedAt: at, folder: '/work/example', branch: null, model: null, effort: null }],
     reply: null,
     turns: [{ startedAt: at, endedAt: null, count: 2, mostly: ['Bash'], calls: [call('a', null), call('b', at)] }],
     known: [{ with: 'Ada', at, firstLine: 'A line.', reasons: ['nothing back'], silentSince: at, more: 0 }],
@@ -832,6 +833,9 @@ describe('time on a row', () => {
       detail={detail} activity={activity} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
   )
   const bar = renderToStaticMarkup(<TopBar hub={null} merged={[merged]} connected={false} now={now} />)
+  const reader = renderToStaticMarkup(
+    <ReaderFacts reader={{ name: 'Alan', since: at, of: ['Grace'], drafts: [{ name: 'example-org/example-app#7', title: 'Scale a recipe', url: 'u7', since: at }] }} now={now} />,
+  )
   // Before the hub has sent the agent's turns, the panel lists the calls it has.
   const early = renderToStaticMarkup(
     <Panel {...holding({})} activity={activity} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
@@ -841,12 +845,28 @@ describe('time on a row', () => {
   )
 
   it('has no hours and minutes together on any row, in every kind of row', () => {
-    const all = [panel, bar, early, unreleased].flatMap(rows)
-    expect(all.length).toBe(10)
+    const all = [panel, bar, early, unreleased, reader].flatMap(rows)
+    expect(all.length).toBe(12)
     expect(all.filter((r) => /\d+ h \d+ min/.test(r))).toEqual([])
     for (const words of [
-      'opened 1 h ago', 'Checks passed 1 h ago', 'Checks pending for 1 h', 'merged 1 h ago', 'Nothing back for 1 h', 'running 1 h', 'running for 1 h', 'Grace · #5 · merged 1 h ago', 'example-app#5 · Grace · 1 h ago', 'To Ada 1 h ago',
+      'opened 1 h ago', 'Checks passed 1 h ago', 'Checks pending for 1 h', 'merged 1 h ago', 'Nothing back for 1 h', 'running 1 h', 'running for 1 h', 'Grace · #5 · merged 1 h ago', 'example-app#5 · Grace · 1 h ago', 'To Ada 1 h ago', 'Working · 1 h', 'no Read line at its last commit for 1 h',
     ]) expect(all.join(' | ')).toContain(words)
+  })
+
+  it('has no hours and minutes together on a node, the panel\'s head or "Now"', () => {
+    const busy = node('Grace', { status: 'busy', since: at, holds: { sessions: [], pulls: [], merged: [], issues: [] } })
+    const ran = { ...activity, calls: [{ name: 'Edit', at, end: at }] } as Activity
+    const shown = [
+      renderToStaticMarkup(<NodeText node={busy} needs={0} activity={activity} now={now} />),
+      renderToStaticMarkup(<NodeText node={busy} needs={0} activity={ran} now={now} />),
+      renderToStaticMarkup(<NodeText node={node('Grace', { status: 'closed', since: at })} needs={0} now={now} />),
+      renderToStaticMarkup(
+        <Panel {...holding({})} detail={null} activity={activity} spending={null} node={busy} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
+      ),
+    ].map((html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))
+    expect(shown.filter((text) => /\d+ h \d+ min/.test(text))).toEqual([])
+    for (const words of ['Working · 1 h', 'Running Bash for 1 h', 'Last tool: Edit , 1 h ago', 'Closed · 1 h'])
+      expect(shown.join(' | ')).toContain(words)
   })
 
   it('keeps the full time in a pull request\'s and an issue\'s facts', () => {
