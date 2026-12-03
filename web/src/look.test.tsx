@@ -211,6 +211,11 @@ describe('the built page', () => {
   })
 })
 
+// The library writes `pointer-events: none` on a node that can't be dragged or selected, and the button inherits it.
+it('lets the mouse reach a node', () => {
+  expect(own).toMatch(/\.react-flow__node > button \{\s*pointer-events: auto;/)
+})
+
 it('keeps each face\'s licence beside its files', () => {
   const fonts = join(here, '../fonts')
   const folders = readdirSync(fonts)
