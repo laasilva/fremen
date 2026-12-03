@@ -46,5 +46,14 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L40 | 2026-12-03 | In a narrow window the bar takes more rows and nothing in it is cut; a list that would be cut starts at the bar's left edge. The hub's state is a key that opens the sources. | Design, after the coder's measurements |
 | L41 | 2026-12-03 | A session the roster doesn't know shows its folder from the workspace folder down, "apps/tools", and no full path reaches the page. | The coder, kept by Design |
 | L42 | 2026-12-03 | The first-run page as first drawn cannot appear: the hub doesn't start without a workspace folder. The nearest state is a hub with nothing open. | Design |
+| L43 | 2026-12-03 | A node the keyboard comes to ends 16 clear of what is drawn over the canvas, as of its edges: the notices, the zoom keys with the coordinates, and the map. One band at the top and one at the bottom; a node too tall for what is left has the whole canvas. | Design, from reading the keyboard pass |
+| L44 | 2026-12-03 | The hub is to do more than show: ten things, "including the ones you listed that are not present currently like the reply, merge button and phone access". Drawn in four parts, the reading ones first. | Owner |
+| L45 | 2026-12-03 | "Needs you" opens a list, "For you", in three kinds: to merge, to decide, only you can do. A row opens its facts, and "‹" "›" there go through the list. This replaces the walk and the order of issue #4. | Design |
+| L46 | 2026-12-03 | The merge run: by repository, a stack from the bottom up, each row numbered, with its size, its wait, and one of "Can be merged", "After #N" or "Not yet: waits for #N". Where titles choose the release, the row says what it cuts. No new colour. | Design |
+| L47 | 2026-12-03 | What a pull request needs first comes from its base branch or the fixed line `Needs first: #N.`; nothing else is inferred. | The planning session's line, kept by Design |
+| L48 | 2026-12-03 | Decisions are ordered by how many open issues each holds up, then by age, and each row says both. | Design |
+| L49 | 2026-12-03 | A closed reader is the owner's to open: one item for each reader, not for each draft, in "Only you can do" and on the reader's node. The roster says who reads whose work. | Design |
+| L50 | 2026-12-03 | A notice on the desktop for what is newly hers: one for each reading, off until turned on under "View", never for "Worth knowing" or a falling count. The tab's title carries the count. | Design |
+| L51 | 2026-12-03 | "Merged, not released" is plain ink on the project and never in "For you": nothing waits. | Design |
 
-The next number is L43.
+The next number is L52.
