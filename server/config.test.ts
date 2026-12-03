@@ -23,10 +23,19 @@ describe('the configuration', () => {
   it('takes a repository with its project, or as plain text with none', () => {
     const repositories = [{ name: 'a/b', project: 'Example' }, { name: 'c/d' }, 'e/f']
     expect(parseConfig(changed({ repositories })).repositories).toEqual([
-      { name: 'a/b', project: 'Example' },
-      { name: 'c/d', project: null },
-      { name: 'e/f', project: null },
+      { name: 'a/b', project: 'Example', releases: null },
+      { name: 'c/d', project: null, releases: null },
+      { name: 'e/f', project: null, releases: null },
     ])
+  })
+
+  it('takes the release that a title\'s first word cuts, for a repository that has them', () => {
+    const releases = { fix: 'patch', update: 'minor', feature: 'major' }
+    expect(parseConfig(changed({ repositories: [{ name: 'a/b', releases }] })).repositories[0]!.releases).toEqual(releases)
+  })
+
+  it.each([[{ fix: 'small' }], [{ 'fix:': 'patch' }], [{}], ['patch'], [['patch']], [null]])('refuses %j as releases', (releases) => {
+    expect(() => parseConfig(changed({ repositories: [{ name: 'a/b', releases }] }))).toThrow('"releases" of the repository "a/b"')
   })
 
   it.each([

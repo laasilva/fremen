@@ -6,18 +6,20 @@ export const OWNER_LABEL = 'needs: owner'
 /**
  * One request for every watched repository, each asked directly. GitHub's search would take fewer
  * points, but it can leave a repository out without saying so. GitHub charges for every list inside
- * a list, so what is in progress comes from two flat lists, not from each blocked issue.
+ * a list: a pull request has three of them here, and an issue one.
  */
 export const buildQuery = (repositories: string[]): string =>
   askEach(
     repositories,
     `nameWithOwner
+  defaultBranchRef { name }
   open: pullRequests(states: OPEN, first: 50, orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
     nodes {
       number title url isDraft createdAt body authorAssociation mergeable
+      baseRefName headRefName isCrossRepository additions deletions changedFiles
       comments(last: 50) { nodes { body authorAssociation createdAt } }
-      closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
+      timelineItems(last: 1, itemTypes: [READY_FOR_REVIEW_EVENT]) { nodes { ... on ReadyForReviewEvent { createdAt } } }
       commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup {
         state
         contexts(first: 20) { nodes {
@@ -36,8 +38,7 @@ export const buildQuery = (repositories: string[]): string =>
       number title url createdAt body authorAssociation
       blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
     }
-  }
-  assigned: issues(states: OPEN, first: 100, filterBy: {assignee: "*"}) { nodes { number } }`,
+  }`,
   )
 
 /** One question that names every repository, and asks the same of each. */

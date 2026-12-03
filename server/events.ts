@@ -28,6 +28,25 @@ export type ReadLine = {
   commit: string | null
 }
 
+/** What a pull request needs first, as `owner/name#N`, and where that is recorded. */
+export type NeedsFirst = {
+  name: string
+  /** Its base is that one's branch, the fixed line `Needs first:`, or "needs #N first" in its description. */
+  from: 'base' | 'line' | 'words'
+}
+
+export type Release = 'patch' | 'minor' | 'major'
+
+/** Whether the owner can merge a pull request now. */
+export type Stands =
+  | { can: 'now' }
+  /** What it needs is the owner's to merge, and comes before it. */
+  | { can: 'after'; after: NeedsFirst[] }
+  /** What it needs is open and isn't the owner's to merge. `why` ends "waits for #20, …". */
+  | { can: 'not yet'; waits: (NeedsFirst & { why: string })[] }
+  /** It isn't the owner's itself. `why` ends "Not yet: …". */
+  | { can: 'not hers'; why: string }
+
 /** An open pull request: only what GitHub records, and the fixed lines in its texts. */
 export type OpenPull = {
   repository: string
@@ -56,8 +75,13 @@ export type OpenPull = {
    * when the reader names no commit, one made before the read and pushed after it is missed.
    */
   changedSinceRead: boolean
-  /** What its description says must merge first: `needs #N first`. */
-  needsFirst: string[]
+  size: { added: number; removed: number; files: number }
+  /** When it last left draft, or when it was opened if it never was one. Null for a draft. */
+  outOfDraftAt: string | null
+  needsFirst: NeedsFirst[]
+  stands: Stands
+  /** What its title would cut, or null in a repository whose titles choose no release. */
+  release: { word: string; cuts: Release | null } | null
 }
 
 /** An open issue: its facts, as GitHub lists them and as the fixed lines say. The page puts it in a list. */
@@ -105,22 +129,18 @@ export type OwnerIssue = {
   decides: boolean
   /** Its own lines that start with `Recommendation:`. */
   recommendations: string[]
-  /** The open issues it blocks that are assigned or have an open pull request. */
+  /** The open issues GitHub records as blocked by it. */
   holdsUp: string[]
 }
 
-/** One thing that waits for the owner. `rank` is the order of issue #4, 1 first. */
-export type Need = {
-  rank: 1 | 2 | 3 | 4
-  /** `pull:owner/name#N` or `issue:owner/name#N`, as the panels know it. */
-  item: string
-  name: string
-  title: string
-  url: string
-  since: string
-  recommendations: string[]
-  holdsUp: string[]
-}
+/**
+ * One thing that waits for the owner: to merge, to decide, or one that only she can do. `item` is
+ * `pull:owner/name#N` or `issue:owner/name#N`, as the panels know it.
+ */
+export type Need =
+  /** `depth` is how far it is set in under the ones it comes after. */
+  | { kind: 'merge'; item: string; pull: OpenPull; depth: 0 | 1 | 2 }
+  | { kind: 'decide' | 'do'; item: string; issue: OwnerIssue }
 
 export type MergedPull = {
   repository: string

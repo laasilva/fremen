@@ -1,8 +1,11 @@
-import type { MergedPull, OpenPull, OwnerIssue, ReadLine } from '../events.ts'
+import type { MergedPull, NeedsFirst, OpenPull, OwnerIssue, ReadLine } from '../events.ts'
 import { startOfDay } from './query.ts'
 
+/** An open pull request as GitHub lists it. What the others and the configuration say of it comes after. */
+export type ReadPull = Omit<OpenPull, 'stands' | 'release'>
+
 export type Pulls = {
-  open: OpenPull[]
+  open: ReadPull[]
   merged: MergedPull[]
   issues: OwnerIssue[]
   /** What the reading leaves out, in one sentence, or null when it is whole. */
@@ -111,6 +114,8 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
 }
 
 const REF = /([\w.-]+\/[\w.-]+)?#(\d+)/
+const refsIn = (text: string, repository: string) =>
+  [...text.matchAll(new RegExp(REF, 'g'))].map((m) => `${m[1] ?? repository}#${m[2]}`)
 const LIST = new RegExp(
   `\\bneeds\\s+(${REF.source}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${REF.source})*)\\s+first\\b`,
   'gi',
@@ -121,8 +126,29 @@ const LIST = new RegExp(
  * at once, joined by commas and "and".
  */
 export function needsFirst(text: string, repository: string): string[] {
-  const refs = [...text.matchAll(LIST)].flatMap((m) => [...m[1]!.matchAll(new RegExp(REF, 'g'))])
-  return [...new Set(refs.map((m) => `${m[1] ?? repository}#${m[2]}`))]
+  return [...new Set([...text.matchAll(LIST)].flatMap((m) => refsIn(m[1]!, repository)))]
+}
+
+/** The pull requests named on a fixed line, `Needs first: #41, owner/name#70.` */
+export const needsLine = (text: Written, repository: string): string[] =>
+  fixedLines(text).flatMap((l) => (l.startsWith('Needs first:') ? refsIn(l, repository) : []))
+
+type RawOpen = RawRepository['open']['nodes'][number]
+
+/**
+ * What a pull request needs first, each once, with the first of the three places that says it. A branch of
+ * a fork can have any name, and the repository's own main branch can be proposed to another one, so
+ * neither is one that others are stacked on.
+ */
+function needsFirstOf(p: RawOpen, r: RawRepository): NeedsFirst[] {
+  const own = p.baseRefName === r.defaultBranchRef?.name
+  const under = r.open.nodes.filter((o) => o !== p && !own && !o.isCrossRepository && o.headRefName === p.baseRefName)
+  const all: NeedsFirst[] = [
+    ...under.map((o) => ({ name: `${r.nameWithOwner}#${o.number}`, from: 'base' as const })),
+    ...needsLine(p, r.nameWithOwner).map((name) => ({ name, from: 'line' as const })),
+    ...needsFirst(p.body, r.nameWithOwner).map((name) => ({ name, from: 'words' as const })),
+  ]
+  return all.filter((n, i) => all.findIndex((o) => o.name.toLowerCase() === n.name.toLowerCase()) === i)
 }
 
 type RawPull = Written & { number: number; title: string; url: string }
@@ -131,13 +157,21 @@ export const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}
 
 type RawRepository = {
   nameWithOwner: string
+  defaultBranchRef: { name: string } | null
   open: {
     totalCount: number
     nodes: (RawPull & {
       isDraft: boolean
       createdAt: string
       mergeable: string
-      closingIssuesReferences: { nodes: IssueRef[] }
+      baseRefName: string
+      headRefName: string
+      isCrossRepository: boolean
+      additions: number
+      deletions: number
+      changedFiles: number
+      /** The last time it left draft. */
+      timelineItems: { nodes: { createdAt: string }[] }
       comments: { nodes: (Written & { createdAt: string })[] }
       commits: { nodes: { commit: Commit }[] }
     })[]
@@ -150,7 +184,6 @@ type RawRepository = {
       blocking: { nodes: (IssueRef & { state: string })[] }
     })[]
   }
-  assigned: { nodes: { number: number }[] }
 }
 
 /** What an issue for the owner asks: a decision, with its own `Recommendation:` lines. */
@@ -159,12 +192,7 @@ export const asked = (issue: Written) => ({
   recommendations: fixedLines(issue).filter((l) => l.startsWith('Recommendation:')),
 })
 
-/** `inProgress` holds the issues that are assigned, or that an open pull request closes. */
-const ownerIssue = (
-  repository: string,
-  i: RawRepository['issues']['nodes'][number],
-  inProgress: Set<string>,
-): OwnerIssue => ({
+const ownerIssue = (repository: string, i: RawRepository['issues']['nodes'][number]): OwnerIssue => ({
   repository,
   number: i.number,
   title: i.title,
@@ -172,10 +200,7 @@ const ownerIssue = (
   openedAt: i.createdAt,
   ...asked(i),
   agent: agentOf(i),
-  holdsUp: i.blocking.nodes
-    .filter((b) => b.state === 'OPEN')
-    .map(refOf)
-    .filter((b) => inProgress.has(b)),
+  holdsUp: i.blocking.nodes.filter((b) => b.state === 'OPEN').map(refOf),
 })
 
 const shared = (repository: string, p: RawPull) => ({
@@ -200,12 +225,6 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
   const unseen = repositories.filter((_, i) => !data[`r${i}`])
   const cut = read.filter((r) => r.open.totalCount > r.open.nodes.length)
   const cutIssues = read.filter((r) => r.issues.totalCount > r.issues.nodes.length)
-  const inProgress = new Set(
-    read.flatMap((r) => [
-      ...r.assigned.nodes.map((i) => `${r.nameWithOwner}#${i.number}`),
-      ...r.open.nodes.flatMap((p) => p.closingIssuesReferences.nodes.map(refOf)),
-    ]),
-  )
   const problems = [
     unseen.length > 0 && `GitHub didn't show ${unseen.join(', ')}.`,
     cut.length > 0 &&
@@ -229,13 +248,15 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             changedSinceRead: changedSince(read, commit),
             checks: checksOf(commit),
             conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
-            needsFirst: needsFirst(p.body, r.nameWithOwner),
+            size: { added: p.additions, removed: p.deletions, files: p.changedFiles },
+            outOfDraftAt: p.isDraft ? null : (p.timelineItems.nodes[0]?.createdAt ?? p.createdAt),
+            needsFirst: needsFirstOf(p, r),
           }
         }),
       )
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     issues: read
-      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i, inProgress)))
+      .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i)))
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
     merged: read
       .flatMap((r) =>

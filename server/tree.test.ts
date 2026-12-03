@@ -40,6 +40,10 @@ const pull = (number: number): OpenPull => ({
   checks: { state: 'none', at: null, dated: 'check' },
   conflicts: false,
   needsFirst: [],
+  size: { added: 1, removed: 0, files: 1 },
+  outOfDraftAt: null,
+  stands: { can: 'not hers', why: 'a draft' },
+  release: null,
 })
 const merged = (number: number, agent: string | null = 'Grace'): MergedPull => ({
   repository: 'example-org/example-app',

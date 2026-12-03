@@ -25,7 +25,10 @@ const config = (port: number) =>
     JSON.stringify({
       port,
       workspaceFolders: [FOLDER],
-      repositories: [{ name: APP, project: 'Orchard' }, { name: SITE, project: 'Lantern' }],
+      repositories: [
+        { name: APP, project: 'Orchard', releases: { fix: 'patch', update: 'minor', feature: 'major' } },
+        { name: SITE, project: 'Lantern' },
+      ],
       prices: {
         date: '2026-12-02',
         models: { 'claude-opus-5-5': { input: 4, write5m: 5, write1h: 8, read: 0.2, output: 20 } },
@@ -51,7 +54,14 @@ type Pull = {
   checks?: 'SUCCESS' | 'FAILURE' | 'PENDING'
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN'
   days?: number
-  closes?: number
+  /** Added, removed, and in how many files. */
+  size?: [number, number, number]
+  /** Days since it left draft. */
+  left?: number
+  /** Its base is this one's branch. */
+  on?: number
+  /** Its own line says it. */
+  needs?: number
 }
 
 /** What GitHub would answer, in the shape `gh` prints it. */
@@ -65,12 +75,16 @@ function github(start: number): string {
       url: `https://github.com/${repository}/pull/${first + i}`,
       isDraft: p.draft ?? false,
       createdAt: ago((p.days ?? 2) * DAY),
-      body: `${p.agent ? `Agent: ${p.agent}` : 'No line that names an agent'}\n\nInvented.`,
+      body: `${p.agent ? `Agent: ${p.agent}` : 'No line that names an agent'}\n${p.needs ? `Needs first: #${p.needs}.\n` : ''}\nInvented.`,
       authorAssociation: 'OWNER',
       mergeable: p.mergeable ?? 'MERGEABLE',
-      closingIssuesReferences: {
-        nodes: p.closes ? [{ number: p.closes, repository: { nameWithOwner: repository } }] : [],
-      },
+      baseRefName: p.on ? `branch-${p.on}` : 'main',
+      headRefName: `branch-${first + i}`,
+      isCrossRepository: false,
+      additions: p.size?.[0] ?? 24,
+      deletions: p.size?.[1] ?? 3,
+      changedFiles: p.size?.[2] ?? 2,
+      timelineItems: { nodes: p.left ? [{ createdAt: ago(p.left * DAY) }] : [] },
       comments: {
         nodes: (p.reads ?? []).map(([by, verdict, commit], n) => ({
           body: `Agent: ${by}\nRead: ${verdict} at ${commit}.`,
@@ -125,13 +139,12 @@ function github(start: number): string {
     nodes: ReturnType<typeof open>,
     done: ReturnType<typeof merged>,
     issues: ReturnType<typeof issue>[],
-    assigned: number[],
   ) => ({
     nameWithOwner,
+    defaultBranchRef: { name: 'main' },
     open: { totalCount: nodes.length, nodes },
     merged: { nodes: done },
     issues: { totalCount: issues.length, nodes: issues },
-    assigned: { nodes: assigned.map((number) => ({ number })) },
   })
 
   const drafts = Array.from({ length: 9 }, (_, i): Pull => ({
@@ -144,15 +157,32 @@ function github(start: number): string {
       r0: whole(
         APP,
         open(APP, 41, [
-          { agent: 'Tomas', title: 'Recipes scale to a number of servings', reads: read('Ines'), days: 4 },
-          { agent: 'Tomas', title: 'Print a recipe', reads: read('Ines') },
+          {
+            agent: 'Tomas',
+            title: 'update: recipes scale to a number of servings',
+            reads: read('Ines'),
+            days: 7,
+            left: 3,
+            size: [212, 38, 9],
+          },
+          { agent: 'Tomas', title: 'update: print a recipe', reads: read('Ines'), days: 4, left: 2, on: 41, size: [96, 12, 4] },
           { agent: 'Tomas', title: 'Convert units on a recipe', checks: 'FAILURE' },
-          { agent: 'Tomas', title: 'Share a recipe by link', mergeable: 'CONFLICTING', closes: 61 },
+          { agent: 'Tomas', title: 'Share a recipe by link', mergeable: 'CONFLICTING' },
           ...drafts,
           {
             title: 'A list that sorts by date',
             reads: [['Ines', 'can leave draft', 'c1d22f0']],
           },
+          {
+            agent: 'Tomas',
+            title: 'fix: a print view keeps its photo',
+            reads: read('Ines'),
+            days: 1,
+            left: 0.2,
+            needs: 42,
+            size: [31, 4, 2],
+          },
+          { agent: 'Tomas', title: 'docs: how a recipe is scaled', reads: read('Ines'), days: 1, size: [18, 0, 1] },
         ]),
         merged(APP, [
           [38, 'Ines', 'Units convert between metric and cups'],
@@ -165,12 +195,11 @@ function github(start: number): string {
             60,
             'How long is a shared recipe link valid?',
             '## Decide first\n\n- For how long?\n  Recommendation: 30 days.',
-            [61],
+            [61, 67],
           ),
-          issue(APP, 62, 'Type the key for the mail provider', 'One step, on the provider’s page.', []),
+          issue(APP, 62, 'Type the key for the mail provider', 'One step, on the provider’s page.', [67]),
           issue(APP, 63, 'Which colours for the labels?', 'Agent: Odile\n\n## Decide first\n\nAny order.', []),
         ],
-        [61],
       ),
       r1: whole(
         SITE,
@@ -185,9 +214,10 @@ function github(start: number): string {
           },
           { agent: 'Bram', title: 'Sort the reading list', checks: 'PENDING', reads: read('Kei') },
           { agent: 'Bram', title: 'Highlights stay after an update', mergeable: 'UNKNOWN', reads: read('Kei') },
-          { agent: 'Kei', title: 'Save an article from the share menu', reads: read('Bram'), days: 6 },
+          { agent: 'Kei', title: 'Save an article from the share menu', reads: read('Bram'), days: 6, size: [40, 6, 2] },
+          { agent: 'Bram', title: 'An archive page', reads: read('Kei'), left: 1, on: 17, size: [388, 120, 14] },
+          { agent: 'Bram', title: 'Old articles are kept apart', draft: true, days: 3 },
         ]),
-        [],
         [],
         [],
       ),
@@ -242,17 +272,18 @@ function openIssues(start: number): string {
     'Timers in a step', 'Notes on a recipe', 'Two units side by side', 'A weekly plan', 'Leftovers',
   ]
   const link = 'How long is a shared recipe link valid?'
+  const key = 'Type the key for the mail provider'
   return JSON.stringify({
     data: {
       r0: whole(APP, [
         { number: 60, title: link, for: '## Decide first\n\n- For how long?\n  Recommendation: 30 days.' },
         { number: 61, title: 'Recipes can be shared', by: 'Tomas', after: [[60, link]], milestone: 1 },
-        { number: 62, title: 'Type the key for the mail provider', for: 'One step, on the provider’s page.' },
+        { number: 62, title: key, for: 'One step, on the provider’s page.' },
         { number: 63, title: 'Which colours for the labels?', by: 'Odile', for: '## Decide first\n\nAny order.' },
         { number: 64, title: 'Recipes print on one page', by: 'Tomas', milestone: 1 },
         { number: 65, title: 'Search finds an ingredient', by: 'Ines', milestone: 1 },
         { number: 66, title: 'Photos keep their shape', assigned: true, milestone: 1 },
-        { number: 67, title: 'A link can be taken back', after: [[61, 'Recipes can be shared']], milestone: 1 },
+        { number: 67, title: 'A link can be taken back', after: [[60, link], [61, 'Recipes can be shared'], [62, key]], milestone: 1 },
         ...later.map((title, n): Issue => ({ number: 70 + n, title, milestone: n < 4 ? 1 : 2 })),
       ]),
       r1: whole(SITE, [

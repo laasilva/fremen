@@ -4,6 +4,7 @@ import type {
   HubState,
   MergedPull,
   Need,
+  OpenPull,
   OwnerIssue,
   Pending,
   ServerEvents,
@@ -14,7 +15,7 @@ import type {
 import type { Issues, ReadIssue } from './github/issues.ts'
 import type { Pulls } from './github/pulls.ts'
 import { bothNames, type OpenSession } from './sessions/read.ts'
-import { rankNeeds } from './needs.ts'
+import { needsOf, withStanding } from './needs.ts'
 import { pendingOf } from './pending.ts'
 import { buildTree } from './tree.ts'
 
@@ -39,7 +40,7 @@ export class Hub {
   #spending: Spendings = { agents: {}, pricesFrom: null, unpriced: [] }
   #sessions: OpenSession[] | null = null
   #lastOpen = new Map<string, string>()
-  #pulls: Pulls = { open: [], merged: [], issues: [], problem: null }
+  #pulls: Omit<Pulls, 'open'> & { open: OpenPull[] } = { open: [], merged: [], issues: [], problem: null }
 
   constructor(config: Config, demo = false, now: () => Date = () => new Date()) {
     this.#demo = demo
@@ -165,9 +166,10 @@ export class Hub {
   async refreshPulls(read: () => Promise<Pulls>): Promise<void> {
     await this.#refresh('github', async () => {
       const before = JSON.stringify(this.#pulls.merged)
-      this.#pulls = await read()
+      const now = await read()
+      this.#pulls = { ...now, open: withStanding(now.open, this.#config.repositories) }
       if (JSON.stringify(this.#pulls.merged) !== before) this.#send('merged', this.#pulls.merged)
-      const needs = rankNeeds(this.#pulls.open, this.#pulls.issues)
+      const needs = needsOf(this.#pulls.open, this.#pulls.issues)
       if (JSON.stringify(needs) !== JSON.stringify(this.#needs)) {
         this.#needs = needs
         this.#send('needs', needs)
