@@ -42,7 +42,7 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels` or `agent`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent` or `run`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
@@ -51,6 +51,7 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/parts-night.png`, `parts-daylight.png` | Each kind of node by itself: in trouble, pending on someone else, merged, none, closed with something open, closed and folded |
 | `look/renders/panels-night.png`, `panels-daylight.png` | Everything pending, by kind: an agent's panel, a project's, the same with "Not started" opened, and an issue's facts. `?show=panels` |
 | `look/renders/agent-night.png`, `agent-daylight.png` | More about an agent: a working agent and an idle one. `?show=agent` |
+| `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -98,7 +99,7 @@ The owner said the tree should be more customisable, "like direction for the tre
 | --- | --- | --- |
 | Direction | Down, Right | Down: the groups side by side, each group's agents in a column under it. Right: the groups in a column, each group's agents in a row beside it. The traces turn with it |
 | A node shows | Full, Compact | Compact leaves the name, the state and the line of words. The tool, the strip and the spending are in the panel |
-| Scan lines | On, Off | The texture over the canvas |
+| Scan lines | On, Off | The texture over the canvas: the lines and, at night, the dark edge |
 | Light | Night, Daylight, As the computer | The two lights |
 
 They are under one "View" key in the bar and are kept in the browser, with "Reset view". The hub's configuration file isn't touched. What a colour means, the words on a node and what the page never shows are never an option.
@@ -133,15 +134,17 @@ It reads top to bottom: the planner, then the groups side by side, then each gro
 
 **Two more groups, only when they have something:** "Not in the roster", for sessions the roster does not know, and "No project", for pull requests in a repository the configuration gives to no project. Both stand after the projects.
 
-**A session the roster does not know** is a node under "Not in the roster". It reads "Unnamed session", with the end of its folder below, such as `…/example/tools`, and the whole path on hover. Its recorded name is never shown, because Claude Code can make a name from the first thing a person typed.
+**A session the roster does not know** is a node under "Not in the roster". It reads "Unnamed session", with its folder below, from the workspace folder down, such as `apps/tools`. The whole path never reaches the page, on hover or anywhere. Its recorded name is never shown, because Claude Code can make a name from the first thing a person typed.
 
 **Where the shape comes from.** The sessions themselves are peers: nothing on the machine says one session works for another. The tree's shape comes from the roster in the hub's configuration, which says who plans and who is on which project.
 
 **The lines.** One line down from the planner, a bar across the groups, and one line down the left of each column with a short branch to each agent. They are square and quiet. No dots where they meet a node.
 
-**Folding.** A closed agent with no pull request open or merged today folds to one line: "Noor · Designer · closed 3 days". A closed agent that still has pull requests keeps its node, dashed, with no strip of the day and no wash: the border, the mark and the words keep its colour. "Only what needs you" leaves the planner, the groups and the agents that have something for the owner.
+**Folding.** A closed agent with no pull request open or merged today, and nothing for the owner, folds to one line: "Noor · Designer · Closed · 3 days". A closed agent that still has pull requests, or an issue that waits for the owner, keeps its node, dashed, with no strip of the day and no wash: the border, the mark and the words keep its colour. "Only what needs you" leaves the planner, the groups and the agents that have something for the owner.
 
 **Moving.** The page opens with the whole tree fitted to the screen, at 100% at most. Drag to pan. Scroll, or the buttons, to zoom. "Fit" shows the whole tree again. A small map shows where the view is, each agent a short bar in its colour. With the keyboard: Tab goes through the nodes in reading order, Enter opens one, Escape closes the panel.
+
+**The keyboard.** Tab goes through the nodes in reading order: the planner, then each group followed by its agents. A node the keyboard comes to is moved into view at once, without animation, and ends 16 clear of the canvas's edges and of what is drawn over the canvas: the notices at the top left, the zoom keys with the coordinates at the bottom left, and the map at the bottom right. One band at the top and one at the bottom is enough. A node too tall for what is left has the whole canvas.
 
 ## The colour of an agent
 
@@ -235,13 +238,15 @@ The last line of an agent's node, most pressing first, with zeros left out:
 | Words | Counts |
 | --- | --- |
 | in trouble | Open, with a failed check or a conflict |
-| for you | Open, out of draft, with a reader's line `Read: can leave draft` at the commit the pull request is on now, no failed check and no conflict |
+| for you | Everything of this agent's that is the owner's turn, in one count. A pull request: open, out of draft, with a reader's line `Read: can leave draft` at the commit it is on now, no failed check and no conflict. An issue: one that waits for the owner and names this agent on its first line |
 | open / more open | Every other open one. "open" when it is the only count of open ones, "more open" after another |
 | merged today | Merged since midnight |
 
 The counts of open ones add up to what the panel's heading says: 2 + 6 + 9 is "17 open".
 
 An agent with none says "No pull requests open or merged today", in the quiet colour. A folded agent says nothing.
+
+**An issue for the owner that names an agent is that agent's on the canvas too** (decided from the reading of the "Only what needs you" key). The solid amber "for you" counts it with the agent's pull requests, and the panel says which is which. The node's colour does not change: it is still the pull requests', so an agent with no pull request and one such issue has no colour and an amber "1 for you", as a group's node has. It is counted once: on the agent's node, and not in the words of its project's node, though the project's panel still lists it with the agent's name on the row. "Needs you" opens the agent's panel for it.
 
 A pull request is counted once, by the first of these that applies. One that is out of draft with a read and a failed check is in trouble, not for her.
 
@@ -257,6 +262,8 @@ It is the owner's turn only when the sources say so in as many words:
 
 **The bar** counts them: "Needs you 11", and beside it on a very wide screen "9 pull requests · 2 decisions".
 
+*Issue #61 replaces the walk and the order below with a list: see "What waits for her, in the order to do it". Until that is built, this is what the page does.*
+
 **Stepping through them.** The things that need her are no longer nodes, so the button walks the panels:
 
 1. Pressing "Needs you" opens the first item's facts in the panel, moves the canvas so that its agent's or its project's node is in view, and rings that node.
@@ -267,6 +274,86 @@ It is the owner's turn only when the sources say so in as many words:
 The order is the one issue #4 set: decisions that hold up work, then the pull requests that are hers, then the things only she can do, then the other decisions, folded to a line each. Within each, the oldest comes first. A merge is one click and releases the work stacked behind it, so it stands ahead of a decision that holds nothing up.
 
 **"Only what needs you"** leaves the planner, the groups, and the agents with something for her. A group with nothing for her keeps its node and shows no agents.
+
+- **It is not kept.** The key hides agents, and a page that opens with agents hidden because of a key pressed yesterday is how an agent in trouble goes unseen. It is off whenever the page opens, and "Reset view" has nothing to do with it. The view options change how the tree is drawn; this changes what is on it.
+- **While it is on, the page says what is left out.** The key is filled in ink, and a note at the canvas's top left says "Showing 3 of 7 agents." The planner counts, since its node is on the canvas.
+- An agent in trouble with nothing for her is hidden like any other. The note is what keeps that honest.
+- An open panel stays when its agent leaves the canvas.
+
+**"Needs you" at zero** loses its fill and its diamond: solid amber is her turn, and at zero nothing is. It keeps its words, "Needs you 0", and opens to one sentence, "Nothing needs you now."
+
+## What waits for her, in the order to do it
+
+For issue #61. On 2026-12-03 the owner asked which features would help her day, and decided: "let's put those changes to work, including the ones you listed that are not present currently like the reply, merge button and phone access". This is the first part of that, the five things that only read. It is drawn in `look/renders/run-night.png` and `run-daylight.png`.
+
+The reason for all five: with several agents at work, the one who merges and decides is the narrow place. The page helps most by putting what waits for her in the order she can do it, and by not needing to be watched.
+
+### "Needs you" opens a list
+
+Until now the key walked her items one at a time. It now opens **"For you"** in the panel: every item, in three kinds, each with its count. A row opens that item's facts, where "‹" and "›" go through the list in its order and "2 of 10" says where she is. This replaces the order issue #4 set. With the whole list in view the order inside a kind matters more than the order of the kinds, and a decision that holds up work says so in its own row.
+
+| Kind | What is in it | Its order |
+| --- | --- | --- |
+| To merge | Every pull request that is hers, as "What needs the owner" defines it | The merge run, below |
+| To decide | Every decision asked of her | By how many open issues each holds up, then the oldest |
+| Only you can do | What only she can do, and each closed reader | The oldest first |
+
+In this list no row carries the "for you" block: every row is hers, and the amber edge says it.
+
+### The merge run
+
+She merges in sittings. A sitting needs the pull requests in the order they can be merged, so:
+
+- **By repository,** the one with the oldest pull request for her first.
+- **Inside one, a stack from the bottom up.** A pull request that needs another first sits under it, set in, and says "After #41". Then the oldest out of draft first.
+- **Each row is numbered** in the order of the whole run.
+- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days".
+- **Each row says where it stands,** in one of three ways: "Can be merged"; "After #41", when what it needs is hers and comes first in the list; "Not yet: waits for #20, a draft", when what it needs is not hers to merge. The first is in full ink, the other two in the second ink. No new colour.
+- **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release". The hub's configuration says which repositories those are and which first word cuts what.
+- The heading counts both: "5 · 2 can go now".
+
+**How the hub knows what a pull request needs:** its base is another open pull request's branch, or its description has the fixed line `Needs first: #41.` under its `Agent:` line (the planner's proposal of 2026-12-03). It also still reads "needs #N first" anywhere in a description. Nothing else is inferred.
+
+A pull request's facts gain four lines: "Can merge", "Size", "Out of draft" and, where it applies, "Release", each with where it comes from under it.
+
+### Decisions, by what they hold up
+
+A decision's row says how long it has waited and how many open issues are blocked by it: "Holds up 3 issues", "Holds up nothing". The most blocking comes first, then the oldest. Its `Recommendation:` line stays under it, when the issue has one. "Holds up" counts only what GitHub records as blocked by that issue.
+
+### A reader who isn't open
+
+A draft with no reader's line at its last commit can't move while none of its readers has a session open, and only the owner opens a session. So that is hers: **one item for each closed reader, never one for each draft.** "Open Kei's session", then "Reads Bram's work · closed 2 days", then "2 drafts wait for a read: lantern-site#20, #22". It has no arrow to GitHub: there is nothing to open there.
+
+- The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does.
+- It stops when the reader's session opens, or when the drafts get their line from another reader.
+- The hub learns who reads whose work from its roster: each agent has `readers`, the names who read its pull requests. An agent with none listed never raises this.
+
+### A notice on the desktop
+
+So that the page need not be watched, the browser shows a notice when something new is hers.
+
+- **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide".
+- **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing.
+- A press on it brings the page forward and opens "For you".
+- **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that."
+- **The tab's title carries the count,** "(10) Fremen", whether notices are on or off, and "Fremen" alone at none.
+- A notice shows a pull request's or an issue's title, which is on GitHub. It never shows anything the page itself doesn't show.
+
+### Merged, not released
+
+Where a merge releases nothing by itself, the project's panel has "Not released" after "Merged today": for each such repository "orchard-app · since v1.4.2" with its count, opening to the merged pull requests, newest first, and one line with when that release was made. The project's node says "5 merged, not released" in plain ink.
+
+It is not amber and it is not in "For you": nothing waits. It says what a release would carry on the day she wants one. A repository where a merge is the release has no such section. The hub's configuration says which kind a repository is and how its last release is found.
+
+### What each of the five reads
+
+| Thing | From GitHub | From the hub's configuration |
+| --- | --- | --- |
+| The merge run | A pull request's base, description, size, checks and the date it left draft | Which repositories' titles choose a release, and the words that do |
+| Decisions | Which open issues are blocked by which | Nothing new |
+| A closed reader | The reader's lines on a draft | `readers` for each agent of the roster |
+| The notice | Nothing new | Nothing: on or off is kept in the browser, with the view's options |
+| Not released | The last release and what merged since | Which repositories release by hand, and how a release is marked |
 
 ## The panel
 
@@ -347,11 +434,14 @@ For issue #45. The owner, after using the first version: "when you click on the 
 
 **Worth knowing** must not become a second "Needs you":
 
-- It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there: "Names you", "Says a decision waits", "Nothing back for 5 h", and "Could not be delivered" in red, as that already is.
+- It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there. Two are facts: "Could not be delivered", in red as that already is, and "Nothing back for 5 h". Two are what a message itself says, which the hub doesn't check, and their words begin "Says" for that reason: "Says a decision waits" and "Says it waits for you".
+- **A row is a conversation, not a message:** one row for each other agent, with the newest message a rule picked, its first line, and "and 3 more in this conversation" when the rules picked more. An agent talks to a handful of others, so the list is short by its shape. A row carries the tag of every rule that picked something in that conversation, in this order: "Could not be delivered", "Says a decision waits", "Says it waits for you", "Nothing back for 5 h". "With Ines" is the row's title and what a person presses, so it is set like a title, with the time after it in the mono.
+- The newest seven rows are open. The rest are behind a closed "Earlier" key.
+- The two "Says" rules read a message's first sentence only. A wider rule, any message that names the owner, was tried and dropped: measured on a working machine it picked most messages, and a tag on every row says nothing.
 - It has no count outside the panel: nothing in the bar, nothing on a node.
 - A row opens the conversation, to read. It does not open GitHub.
-- The rule stands under the heading in one quiet sentence, ending "Picked by these rules, not by reading them."
-- It keeps the last two days, the newest first, and a message with nothing back leaves when an answer comes.
+- The rule stands under the heading in one quiet sentence: "Conversations from the last two days where a message could not be delivered, got nothing back in four hours, or says in its first sentence that a decision or something else waits for you. Picked by these rules, not by reading them."
+- It keeps the last two days, the newest first, and a conversation picked for "nothing back" leaves when an answer comes.
 - What is hers to do reaches "Needs you" by its own source, a label or a pull request's state, never because a message mentions it.
 - With nothing picked, the section is left out.
 
@@ -452,18 +542,21 @@ Spending never takes a colour. A limit that warns is a later decision.
 
 ## How fresh it is
 
-The bar ends with each source and its age: "Sessions live · activity 4 s ago · GitHub 40 s ago".
+The bar ends with the hub's state, "Connected to the hub. Last update 2 s ago", which is a key: it opens each source with its age, the configuration, the sessions, GitHub, the issues and the activity. Their words are too long for the bar itself. A source that went wrong also stands at the canvas's top left, in red, until it answers again.
+
+**An issue that loses the owner's label stays in its project,** in the state its other facts give it. The owner's issues are read more often than the rest, and in that reading a label taken off looks like an issue closed; it must not be the one kind that disappears and comes back.
 
 When GitHub stops answering, the bar says so in red with the time, and a strip under the bar says: "Each agent's pull requests and colour are shown as they were then. Sessions are still live." The nodes keep their last known colour. Nothing is hidden.
 
 ## A page with nothing to show
 
-Started with no folder listed: one sentence on why nothing shows, what to add and where, and that it listens on this computer only.
+Started with no folder listed, the hub does not start: it says in the terminal what to add and where. So the page of `first-run.png` cannot appear as drawn. The nearest state is a hub with a folder and nothing open: the planner and the agents are folded lines under their groups, and "Needs you 0" is a plain key.
 
 ## Sizes and themes
 
 - **Wide screen:** the tree at 100% with the panel beside it.
 - **Laptop:** the tree at 80%, and the panel over the right side of the canvas.
+- **A narrow window:** when the bar doesn't fit it takes a second row, the hub's name and the keys first, then the day's total and the hub's state at the left. Nothing in it is ever cut and the page never scrolls sideways. Where a list would be cut hanging from its key, it starts at the bar's left edge.
 - **Night and daylight** are one design in two lights. It follows the computer and has a switch.
 - **Type, colour and movement** are the look's: see "The look: Esper". Until the look is built, the page uses the system's own face, ink and paper, and a slow pulse on a working dot.
 - **Colour, whatever the look:** blue for working; red, amber and green for where an agent's pull requests stand, always with a mark and words; solid amber for what is the owner's turn.
@@ -478,6 +571,7 @@ Started with no folder listed: one sentence on why nothing shows, what to add an
 | #4 needs you | "What needs the owner": the bar's count and its walk, `decision.png`, `only-what-needs-you.png` |
 | #5 activity | The strip of the day on a node, the activity and messages in `agent-panel.png`, `conversation.png` |
 | #6 cost | The spending line on nodes, `project-panel.png`, and "Spending without a bill" |
+| #61 what waits for her | "What waits for her, in the order to do it": `look/renders/run-night.png`, `run-daylight.png`, and the part `Run` |
 
 ## Open
 
