@@ -99,13 +99,16 @@ function lastWrote(all: Recorded[], name: string): Activity['lastWrote'] {
 export const WAITS: Record<string, Stopped['on']> = { AskUserQuestion: 'question', ExitPlanMode: 'plan' }
 
 /**
- * A session's record ends with a call to one of them, with no end and no line after it. An answer, a new
- * message or anything else recorded later clears it. An idle session counts too: it waits for her.
+ * A session's record ends with a call to one of them, with no end and no work after it. An answer, a new
+ * message from her, or any other line of the conversation clears it. A message from another agent that
+ * waits in the queue doesn't: the session still waits for her. An idle session counts too.
  */
 export function stoppedIn(digest: Digest): Stopped | null {
   const call = digest.calls.at(-1)
   const on = call && WAITS[call.name]
-  if (!call || !on || call.end !== null || (digest.last ?? call.at) > call.at) return null
+  // The latest turn's last line of work; an older record without turns has only its last line.
+  const worked = digest.turns?.at(-1)?.lastAt ?? digest.last ?? call?.at ?? ''
+  if (!call || !on || call.end !== null || worked > call.at) return null
   return { on, tool: call.name, since: call.at }
 }
 

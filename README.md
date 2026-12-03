@@ -240,7 +240,8 @@ plan to approve, and nothing after it. The row says "Ines asked a question", whe
 
 - The agent's node says "Stopped on you · 12 min" first in its words, and "Asked with AskUserQuestion" on its
   line. Its panel says it under "Now".
-- It goes when the record moves again: an answer, or a new message. A session that closes stops counting.
+- It goes when the conversation moves again: an answer, or a new message from you. A message from another
+  agent that waits in the session's queue doesn't take it away. A session that closes stops counting.
 - An agent that finished and is idle is never stopped on you.
 - What was asked, its choices and a plan's text stay in the session's record. Only the tool's name and the time
   leave the server.

@@ -183,7 +183,9 @@ it('keeps the strip of today when an older line comes after it', async () => {
 
 describe('a session stopped on the owner', () => {
   const ask = (minute: number) =>
-    call('q1', 'AskUserQuestion', minute, { questions: [{ question: 'SECRET question', options: [{ label: 'SECRET choice' }] }] })
+    call('q1', 'AskUserQuestion', minute, {
+      questions: [{ question: 'SECRET question', header: 'SECRET', multiSelect: false, options: [{ label: 'SECRET choice', description: 'SECRET' }] }],
+    })
 
   it('is a record that ends with a question and nothing after it, with the tool and when, and never its words', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + ask(4))
@@ -203,6 +205,18 @@ describe('a session stopped on the owner', () => {
   ])('clears with %s', async (_, after) => {
     writeFileSync(path('a'), typed(1) + ask(4) + after())
     expect((await see([session('a', 'Ada')])).shown.Ada!.stopped).toBeNull()
+  })
+  it('stays while a message from another agent waits, and other lines that are not work come', async () => {
+    const waits = line({
+      parentUuid: null,
+      type: 'attachment',
+      timestamp: at(6),
+      attachment: { type: 'queued_command', prompt: 'SECRET prompt', origin: { kind: 'peer', name: 'Grace', msg_id: uuid(7), body: 'SECRET body' } },
+    })
+    const queue = line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(7) })
+    writeFileSync(path('a'), typed(1) + ask(4) + waits + queue)
+    const { shown } = await see([session('a', 'Ada')])
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
   })
   it('is never an idle session that finished, nor any other tool left running', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4))
