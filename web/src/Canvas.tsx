@@ -13,7 +13,7 @@ import {
   type NodeProps,
   type OnNodesChange,
 } from '@xyflow/react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import type {
   Activities,
   Activity,
@@ -150,12 +150,15 @@ export const nodeClass = (node: TreeNode, selected: boolean) =>
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
   const { options, selected, activity, spending, select } = useContext(Select)
+  const intoView = useIntoView()
   return (
     <>
       <button
         type="button"
         className={nodeClass(node, selected === node.id)}
         aria-pressed={selected === node.id}
+        data-node={node.id}
+        onFocus={intoView}
         onClick={() => select(node.id)}
       >
         <NodeText
@@ -239,6 +242,33 @@ function Coordinates({ nodes }: { nodes: TreeFlowNode[] }) {
   )
 }
 
+/**
+ * A node the keyboard comes to is moved into view, when the panel or the edge of the screen cut it. The
+ * browser can't: the canvas doesn't scroll.
+ */
+function useIntoView() {
+  const { getViewport, setViewport } = useReactFlow()
+  return (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.matches(':focus-visible')) return
+    const [node, canvas] = [e.currentTarget, e.currentTarget.closest('.react-flow')!].map((x) => x.getBoundingClientRect())
+    const by = (low: number, high: number, from: number, to: number) =>
+      low < from + EDGE ? from + EDGE - low : high > to - EDGE ? Math.max(to - EDGE - high, from + EDGE - low) : 0
+    const [x, y] = [by(node!.left, node!.right, canvas!.left, canvas!.right), by(node!.top, node!.bottom, canvas!.top, canvas!.bottom)]
+    const view = getViewport()
+    if (x !== 0 || y !== 0) void setViewport({ ...view, x: view.x + x, y: view.y + y })
+  }
+}
+const EDGE = 16
+
+/**
+ * What the library has no setting for. It calls its canvas an application, which takes a screen reader's own
+ * keys away, and this one has no keys. It makes each line a picture, and the order of the nodes says the same.
+ */
+const forScreenReaders = (canvas: HTMLElement | null) => {
+  canvas?.setAttribute('role', 'group')
+  canvas?.querySelector('.react-flow__edges')?.setAttribute('aria-hidden', 'true')
+}
+
 const nodeTypes = { tree: FlowNode }
 const edgeTypes = { trace: Trace }
 
@@ -301,6 +331,7 @@ function Flow({ tree, options, only, needs, activity, spending, selected, select
   return (
     <Select value={{ options, selected, activity, spending, select }}>
       <ReactFlow
+        ref={forScreenReaders}
         nodes={nodes}
         edges={edges}
         onNodesChange={measure}
@@ -316,7 +347,9 @@ function Flow({ tree, options, only, needs, activity, spending, selected, select
         attributionPosition="bottom-center"
         aria-label="The planner, the projects and their agents"
       >
-        <Background variant={BackgroundVariant.Cross} gap={GRID} size={8} />
+        <div aria-hidden="true">
+          <Background variant={BackgroundVariant.Cross} gap={GRID} size={8} />
+        </div>
         <Coordinates nodes={nodes} />
         <MiniMap
           className="map"

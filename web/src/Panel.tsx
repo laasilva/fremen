@@ -248,7 +248,7 @@ export function Panel(props: Props) {
       {merged.length > 0 && (
         <section>
           <Heading count={merged.length}>Merged today</Heading>
-          <ul className="fr-rows">
+          <ul className="fr-rows" aria-label="Merged today">
             {merged.map((p) => (
               <li key={p.url} className="fr-row">
                 <div>
@@ -277,7 +277,7 @@ export function Panel(props: Props) {
       {!detail && (node.type === 'session' || sessions.length > 1) && (
         <section>
           <Heading count={sessions.length}>Sessions</Heading>
-          <ul className="fr-rows">
+          <ul className="fr-rows" aria-label="Sessions">
             {sessions.map((s) => (
               <li key={s.id} className="session">
                 <SessionText session={s} now={now} />

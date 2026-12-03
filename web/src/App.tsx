@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, Need, Spent, TreeNode } from '../../server/events.ts'
 import { useDetail } from './AgentDetail.tsx'
 import { ago } from './ago.ts'
+import { useBarLists } from './bar.ts'
 import { Canvas } from './Canvas.tsx'
 import { agentsLeft, allNodes, holderOf, itemOf } from './holding.ts'
 import { pendingOn } from './kinds.ts'
@@ -24,6 +25,8 @@ export function App() {
   /** Never kept: a page that opens with agents hidden is how one in trouble goes unseen. */
   const [only, setOnly] = useState(false)
   const [view, steps] = useSteps()
+  useBarLists()
+  useFocusBack(view.node)
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
   const open = (item: string) => {
     const holder = tree && holderOf(tree, item)
@@ -105,6 +108,17 @@ export function App() {
   )
 }
 
+/** A panel that closes gives the keyboard back to its node, or it would be nowhere. */
+function useFocusBack(node: string | null): void {
+  const before = useRef(node)
+  useEffect(() => {
+    const closed = node === null && before.current
+    before.current = node
+    if (closed && document.activeElement === document.body)
+      document.querySelector<HTMLElement>(`[data-node="${CSS.escape(closed)}"]`)?.focus({ preventScroll: true })
+  }, [node])
+}
+
 /** The project an agent is drawn under, or null for one across all of them. */
 export const projectOf = (tree: TreeNode, node: TreeNode): string | null =>
   allNodes(tree).find((n) => n.type === 'project' && n.children.some((c) => c.id === node.id))?.name ?? null
@@ -173,6 +187,7 @@ type BarProps = Props & { children?: ReactNode; spent?: Spent | null; view?: Rea
 
 /** The hub's name, what waits for the owner, today's figures, and how fresh each source is. */
 export function TopBar({ hub, merged, connected, now, children, spent, view }: BarProps) {
+  const live = connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'
   return (
     <header className="fr-bar">
       <div className="keys">
@@ -180,7 +195,7 @@ export function TopBar({ hub, merged, connected, now, children, spent, view }: B
         {children}
         <details className="drop" name="bar">
           <summary className="fr-key">Merged today: {merged.length}</summary>
-          <ul className="dropped fr-rows">
+          <ul className="dropped fr-rows" aria-label="Merged today">
             {merged.map((p) => (
               <li key={p.url} className="fr-row">
                 <div>
@@ -205,14 +220,18 @@ export function TopBar({ hub, merged, connected, now, children, spent, view }: B
           )}
         </div>
         <details className="drop end" name="bar">
-          <summary className="fresh">
+          {/* A name of its own: the part that is announced as it changes isn't counted in it. */}
+          <summary
+            className="fresh"
+            aria-label={[live, hub && `Last update ${ago(hub.sentAt, now)}`].filter(Boolean).join(' ')}
+          >
             {connected && <Lamp of="live" />}
             <span role="status" className={connected ? undefined : 'fr-w-bad'}>
-              {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
+              {live}
             </span>{' '}
             {hub && <span className="fr-mono">Last update {ago(hub.sentAt, now)}</span>}
           </summary>
-          <ul className="dropped">
+          <ul className="dropped" aria-label="What the hub reads">
             {hub?.sources.map((s) => (
               <li key={s.id}>
                 {reading(s, now)}

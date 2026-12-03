@@ -63,7 +63,7 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
         <section key={rank}>
           <Heading>{HEADING[rank]}</Heading>
           {rank === 2 && <p className="quiet">Out of draft, read, checks green or none, no conflicts.</p>}
-          <ol className="fr-rows">
+          <ol className="fr-rows" aria-label={HEADING[rank]}>
             {needs
               .filter((n) => n.rank === rank)
               .map((n) => (
@@ -77,7 +77,7 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
           <summary>
             {HEADING[4]}: {rest.length}
           </summary>
-          <ol className="fr-rows">
+          <ol className="fr-rows" aria-label={HEADING[4]}>
             {rest.map((n) => (
               <Item key={n.item} need={n} now={now} open={choose} />
             ))}

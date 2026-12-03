@@ -88,7 +88,7 @@ function AgentSpending({ node, spending, now }: Props) {
           <div className="fr-big">{last.cost === null ? tokens(sum(last)) : money(last.cost)}</div>
           <div className="fr-mono fr-dim">today · {tokens(sum(last))} tokens</div>
         </div>
-        <div className="fr-week" role="img" aria-label="Tokens on each of the last seven days, today last">
+        <div className="fr-week" role="img" aria-label={`Tokens on each of the last seven days, today last: ${own.week.map((d) => tokens(sum(d))).join(', ')}`}>
           {own.week.map((d, i) => {
             const day = DAYS[new Date(now - (6 - i) * 86_400_000).getDay()]!
             return (
@@ -120,7 +120,7 @@ function GroupSpending({ node, spending }: Props) {
     <section>
       <Heading>Spending today</Heading>
       <p className="fr-mono">{figure(last)}</p>
-      <ul className="fr-rows">
+      <ul className="fr-rows" aria-label="Spending today, by agent">
         {agents.map((a) => {
           const own = spending.agents[a.name]?.week.at(-1) ?? NOTHING
           return (
