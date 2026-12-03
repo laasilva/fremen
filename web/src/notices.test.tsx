@@ -91,9 +91,9 @@ describe('a notice', () => {
 
   it('is one for one reading, however many are new', () => {
     const { shown, page } = browser(false, false)
-    tell([merge(42, 'Print a recipe')], () => {}, page)
-    tell([merge(1), merge(2), asked('decide', 3)], () => {}, page)
-    tell([], () => {}, page)
+    tell(true, [merge(42, 'Print a recipe')], () => {}, page)
+    tell(true, [merge(1), merge(2), asked('decide', 3)], () => {}, page)
+    tell(true, [], () => {}, page)
     expect(shown.map((n) => [n.title, n.body])).toEqual([
       ['Fremen: 1 new for you', 'To merge: Print a recipe · orchard-app#42'],
       ['Fremen: 3 new for you', '2 to merge · 1 to decide'],
@@ -102,13 +102,30 @@ describe('a notice', () => {
   })
   it.each([[true, true, 0], [true, false, 1], [false, false, 1]])('with the page visible %s and in front %s: %i', (visible, focused, count) => {
     const { shown, page } = browser(visible, focused)
-    tell([merge(1)], () => {}, page)
+    tell(true, [merge(1)], () => {}, page)
     expect(shown).toHaveLength(count)
+  })
+  it('is none while notices are off', () => {
+    const { shown, page } = browser(false, false)
+    expect(tell(false, [merge(1)], () => {}, page)).toBe(true)
+    expect(shown).toEqual([])
+  })
+  it('is none, and takes nothing down, where the browser throws', () => {
+    const { page } = browser(false, false)
+    const Notification = class {
+      onclick = null
+      close() {}
+      constructor() {
+        throw new TypeError('Illegal constructor.')
+      }
+    }
+    expect(tell(true, [merge(1)], () => {}, { ...page, Notification })).toBe(false)
+    expect(tell(true, [], () => {}, { ...page, Notification })).toBe(true)
   })
   it('brings the page forward and opens "For you" when it is pressed, and goes', () => {
     const { shown, focus, page } = browser(false, false)
     const open = vi.fn()
-    tell([merge(1)], open, page)
+    tell(true, [merge(1)], open, page)
     expect([focus.mock.calls.length, open.mock.calls.length]).toEqual([0, 0])
     shown[0]!.onclick!()
     expect([focus.mock.calls.length, open.mock.calls.length, shown[0]!.closed]).toEqual([1, 1, true])
@@ -133,26 +150,29 @@ describe('the browser\'s question', () => {
 
 describe('the switch', () => {
   it.each([
-    ['off', false, 'granted', { on: false, refused: false }],
-    ['off', false, 'denied', { on: false, refused: false }],
-    ['on', false, 'granted', { on: true, refused: false }],
-    ['on', false, 'denied', { on: false, refused: true }],
-    ['on', true, 'default', { on: false, refused: false }],
-    // The question was closed without an answer.
-    ['on', false, 'default', { on: false, refused: true }],
+    ['off', false, 'granted', { on: false, why: null }],
+    ['off', false, 'denied', { on: false, why: null }],
+    ['off', false, 'default', { on: false, why: null }],
+    ['on', false, 'granted', { on: true, why: null }],
+    ['on', false, 'denied', { on: false, why: 'refused' }],
+    ['on', true, 'default', { on: false, why: null }],
+    ['on', false, 'default', { on: false, why: 'unanswered' }],
   ] as const)('asked for %s, with the question open %s and the browser at %s', (wanted, asking, now, notices) =>
     expect(standing(wanted, asking, now)).toEqual(notices),
   )
   it('says "Off" and why when the browser refuses, and "On" when it raises them', () => {
-    const html = (on: boolean, refused: boolean) =>
-      renderToStaticMarkup(<ViewKey options={{ ...FIRST, notices: 'on' }} notices={{ on, refused }} choose={() => {}} />)
+    const html = (on: boolean, why: 'refused' | 'unanswered' | null) =>
+      renderToStaticMarkup(<ViewKey options={{ ...FIRST, notices: 'on' }} notices={{ on, why }} choose={() => {}} />)
         .split('aria-label="Notices"')[1]!
-        .replaceAll('&#x27;', "'")
-    const why = "Your browser doesn't let this page show notices. Its settings for this page change that."
-    expect(html(false, true)).toMatch(/aria-pressed="true">Off</)
-    expect(html(false, true)).toContain(why)
-    expect(html(true, false)).toMatch(/aria-pressed="true">On</)
-    expect(html(true, false)).not.toContain(why)
+        .replaceAll('&#x27;', "'").replaceAll('&quot;', '"')
+    const refused = "Your browser doesn't let this page show notices. Its settings for this page change that."
+    const unanswered = 'The browser\'s question was closed without an answer. "On" asks again.'
+    expect(html(false, 'refused')).toMatch(/aria-pressed="true">Off</)
+    expect(html(false, 'refused')).toContain(`role="status">${refused}<`)
+    expect(html(false, 'unanswered')).toMatch(/aria-pressed="true">Off</)
+    expect(html(false, 'unanswered')).toContain(`role="status">${unanswered}<`)
+    expect(html(true, null)).toMatch(/aria-pressed="true">On</)
+    expect(html(true, null)).toContain('role="status"></span>')
   })
 })
 

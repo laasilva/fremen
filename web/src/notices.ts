@@ -57,17 +57,27 @@ type Page = {
   focus: () => void
 }
 
-/** Nothing while the page is in front and can be seen: the count there and in the tab is enough. */
-export function tell(fresh: Need[], open: () => void, page: Page = window): void {
-  if (fresh.length === 0 || (page.document.visibilityState === 'visible' && page.document.hasFocus())) return
+/**
+ * Nothing while the page is in front and can be seen: the count there and in the tab is enough. False when the
+ * browser throws: some let a page ask for notices and then raise none for it.
+ */
+export function tell(on: boolean, fresh: Need[], open: () => void, page: Page = window): boolean {
+  if (!on || fresh.length === 0 || (page.document.visibilityState === 'visible' && page.document.hasFocus())) return true
   const { title, body } = wordsOf(fresh)
   // Two tabs that read the same raise the same notice, and the browser shows one.
-  const notice = new page.Notification(title, { body, tag: fresh.map((n) => n.item).join(' ') })
+  const options = { body, tag: fresh.map((n) => n.item).join(' ') }
+  let notice: InstanceType<Page['Notification']>
+  try {
+    notice = new page.Notification(title, options)
+  } catch {
+    return false
+  }
   notice.onclick = () => {
     page.focus()
     notice.close()
     open()
   }
+  return true
 }
 
 export const tabTitle = (count: number) => (count > 0 ? `(${count}) Fremen` : 'Fremen')
@@ -84,14 +94,14 @@ export const ask = async (): Promise<void> => {
 export type Notices = {
   /** Asked for, and let by the browser. */
   on: boolean
-  /** Asked for, and not let. The browser's question may still be open, and then this isn't known. */
-  refused: boolean
+  /** Asked for, and why it is still off. Nothing while the browser's question is open. */
+  why: 'refused' | 'unanswered' | null
 }
 
 /** `permission` can change in the browser's settings at any time, so it is read at each drawing of the page. */
 export const standing = (wanted: Options['notices'], asking: boolean, now = permission()): Notices => ({
   on: wanted === 'on' && now === 'granted',
-  refused: wanted === 'on' && now !== 'granted' && !asking,
+  why: wanted === 'off' || now === 'granted' || asking ? null : now === 'denied' ? 'refused' : 'unanswered',
 })
 
 /** The second is for the press on "On", the only thing that has the browser ask. */
@@ -103,11 +113,13 @@ export function useNotices(
 ): [Notices, () => void] {
   const [asking, setAsking] = useState(false)
   const [news] = useState(() => new News())
-  const notices = standing(wanted, asking)
+  /** The browser said yes, and then raised none. That is a refusal, whatever it says. */
+  const [raisesNone, setRaisesNone] = useState(false)
+  const notices = standing(wanted, asking, raisesNone ? 'denied' : permission())
   const read = readOnce(sources)
   useEffect(() => {
     const fresh = needs ? news.take(needs, read) : []
-    if (notices.on) tell(fresh, open)
+    if (!tell(notices.on, fresh, open)) setRaisesNone(true)
   }, [needs, read])
   const count = needs?.length ?? 0
   useEffect(() => {

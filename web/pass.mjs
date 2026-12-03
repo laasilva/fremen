@@ -159,10 +159,10 @@ try {
   await send('Accessibility.enable')
   await size(1400)
   await media('dark')
-  // A stand-in for the browser's notices, which says how often it was asked and refuses.
+  // A stand-in for the browser's notices. It says how often it was asked, gives no answer first, and then refuses.
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.asked = 0
-    window.Notification = { permission: 'default', requestPermission: async () => ((window.asked++), (Notification.permission = 'denied')) }
+    window.Notification = { permission: 'default', requestPermission: async () => (Notification.permission = window.asked++ ? 'denied' : 'default') }
   ` })
   await send('Page.navigate', { url })
   for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5 && document.querySelectorAll('.fr-strip').length > 2`)); i++) await wait(250)
@@ -463,15 +463,18 @@ try {
   const at = await page(`(() => { const r = [...document.querySelectorAll('[aria-label="Notices"] button')].at(-1).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
   await click(at.x, at.y)
   const notices = () => page(`document.querySelector('[aria-label="Notices"]').textContent + ', ' + document.querySelector('[aria-label="Notices"] [aria-pressed="true"]').textContent + ', asked ' + window.asked`)
+  const unanswered = await notices()
+  check('a press on "On" asks once, and no answer is said', unanswered !== 'NoticesOffOnThe browser\'s question was closed without an answer. "On" asks again., Off, asked 1' && unanswered)
+  await click(at.x, at.y)
   const refused = await notices()
-  check('a press on "On" asks once, and a refusal is said', refused !== "NoticesOffOnYour browser doesn't let this page show notices. Its settings for this page change that., Off, asked 1" && refused)
+  check('a second press asks again, and a refusal is said', refused !== "NoticesOffOnYour browser doesn't let this page show notices. Its settings for this page change that., Off, asked 2" && refused)
   await option('Reset view')
   const still = await notices()
   check('"Reset view" leaves them', still !== refused && still)
   await page(`document.querySelector('[aria-label="Notices"] button').click()`)
   await wait(300)
   const off = await notices()
-  check('"Off" takes the sentence away', off !== 'NoticesOffOn, Off, asked 1' && off)
+  check('"Off" takes the sentence away', off !== 'NoticesOffOn, Off, asked 2' && off)
   await page(`document.querySelector('[aria-label="Notices"]').closest('details').open = false`)
 
   console.log('\n"Reduce motion" set')

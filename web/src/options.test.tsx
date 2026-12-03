@@ -30,7 +30,7 @@ describe('the options kept in the browser', () => {
 })
 
 describe('the "View" key', () => {
-  const html = (options: Options) => renderToStaticMarkup(<ViewKey options={options} notices={{ on: false, refused: false }} choose={() => {}} />)
+  const html = (options: Options) => renderToStaticMarkup(<ViewKey options={options} notices={{ on: false, why: null }} choose={() => {}} />)
   const on = (options: Options) => [...html(options).matchAll(/aria-pressed="true"[^>]*>([^<]+)/g)].map((m) => m[1])
 
   it('has a switch for each option, which says where it stands', () => {
@@ -48,10 +48,11 @@ describe('the "View" key', () => {
     const look = (part: ReactNode): void => {
       if (Array.isArray(part)) return part.forEach(look)
       const { type, props } = (part ?? {}) as ReactElement<{ children?: ReactNode; onClick?: () => void }>
-      if (type === 'button') found.push([String(props.children), props.onClick!])
+      if (typeof type === 'function') look((type as (p: typeof props) => ReactNode)(props))
+      else if (type === 'button') found.push([String(props.children), props.onClick!])
       else if (props) look(props.children)
     }
-    look(ViewKey({ options, notices: { on: false, refused: false }, choose: (change) => void chosen.push(change) }))
+    look(ViewKey({ options, notices: { on: false, why: null }, choose: (change) => void chosen.push(change) }))
     return { found, chosen }
   }
 
@@ -61,9 +62,8 @@ describe('the "View" key', () => {
     expect(found.map(([name], i) => [name, chosen[i]])).toEqual([
       ['Down', { direction: 'down' }], ['Right', { direction: 'right' }], ['Full', { shows: 'full' }], ['Compact', { shows: 'compact' }],
       ['On', { lines: 'on' }], ['Off', { lines: 'off' }], ['Night', { light: 'night' }], ['Daylight', { light: 'day' }], ['As the computer', { light: 'computer' }],
-      ['Off', { notices: 'off' }], ['On', { notices: 'on' }],
-      // What she asked to be told of isn't the look, so it stays.
-      ['Reset view', LOOK],
+      // What she asked to be told of isn't the look, so it stays, and stands after the key.
+      ['Reset view', LOOK], ['Off', { notices: 'off' }], ['On', { notices: 'on' }],
     ])
   })
 })

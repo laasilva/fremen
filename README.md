@@ -196,8 +196,8 @@ The tab's title says how many things need you, "(10) Fremen", and "Fremen" alone
 
 With "Notices" on under "View", the browser also shows a notice when something new needs you: one for each
 reading, with the kind and the title of one new thing, or the counts of several. A press on it brings the page
-forward and opens "For you". It is off until you turn it on. The browser asks its own question then, and if it
-refuses, "Notices" stays off and says so.
+forward and opens "For you". It is off until you turn it on. The browser asks its own question then. If it
+refuses, or the question is closed without an answer, "Notices" stays off and says which.
 
 - The page has to be open, in any tab. The hub itself sends nothing and doesn't know about notices.
 - There is none while the page is in front, for what was there when the page opened, for "Worth knowing", when
