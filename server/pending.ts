@@ -36,9 +36,11 @@ export function pendingOf(
 ): Pending {
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
-  const issues = whole(read)
-  // The owner's are read more often, so a new one is here before it is in the other list.
+  // The owner's are read more often, so a new one is here before it is in the other list, and so is the agent
+  // that its first line names now. The canvas goes by the same.
   const owners = every(tree).flatMap((n) => n.holds.issues)
+  const agentNow = new Map(owners.map((i) => [issueId(i), i.agent]))
+  const issues = whole(read).map((i) => ({ ...i, agent: agentNow.has(issueId(i)) ? agentNow.get(issueId(i))! : i.agent }))
   const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue | OwnerIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
     issues: [...new Set([...issues, ...owners].filter(issue).map(issueId))],
