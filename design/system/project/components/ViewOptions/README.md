@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Direction | Down, Right | Down: groups side by side, agents in a column under each. Right: groups in a column, agents in a row beside each. The traces turn with it. |
 | A node shows | Full, Compact | Compact leaves the name, the state and the words; the tool, the strip and the spending go to the panel. |
-| Scan lines | On, Off | The texture over the canvas. |
+| Scan lines | On, Off | The texture over the canvas: the lines and, at night, the dark edge. |
 | Light | Night, Daylight, As the computer | The two lights. |
 
 - The options live under one "View" key in the bar and are kept in the browser. "Reset view" puts them back.

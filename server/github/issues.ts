@@ -1,5 +1,5 @@
 import type { OpenIssue } from '../events.ts'
-import { agentOf, asked, lines, refOf, type IssueRef } from './pulls.ts'
+import { agentOf, asked, refOf, type IssueRef, type Written } from './pulls.ts'
 import { askEach, OWNER_LABEL } from './query.ts'
 
 /** An open issue as GitHub lists it. Of its description only the fixed lines are kept. */
@@ -25,7 +25,7 @@ export const issuesQuery = (repositories: string[]) =>
   issues(states: OPEN, first: 100, orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
     nodes {
-      number title url createdAt body
+      number title url createdAt body authorAssociation
       milestone { title number dueOn }
       labels(first: 20) { nodes { name } }
       assignees(first: 5) { nodes { login } }
@@ -37,12 +37,11 @@ export const issuesQuery = (repositories: string[]) =>
 type Nodes<T> = { nodes: T[] }
 type RawRepository = {
   nameWithOwner: string
-  issues: Nodes<{
+  issues: Nodes<Written & {
     number: number
     title: string
     url: string
     createdAt: string
-    body: string
     milestone: OpenIssue['milestone']
     labels: Nodes<{ name: string }>
     assignees: Nodes<{ login: string }>
@@ -79,13 +78,13 @@ export function parseIssues(json: string, repositories: string[]): Issues {
         labels: i.labels.nodes.map((l) => l.name),
         milestone: i.milestone,
         assignees: i.assignees.nodes.map((a) => a.login),
-        forOwner: i.labels.nodes.some((l) => l.name === OWNER_LABEL) ? asked(i.body) : null,
+        forOwner: i.labels.nodes.some((l) => l.name === OWNER_LABEL) ? asked(i) : null,
         blockedBy: i.blockedBy.nodes.map((b) => ({
           name: refOf(b),
           title: b.title,
           open: b.state === 'OPEN',
         })),
-        agent: agentOf(i.body),
+        agent: agentOf(i),
       })),
     ),
   }
