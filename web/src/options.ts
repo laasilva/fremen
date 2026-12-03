@@ -30,6 +30,9 @@ export function readOptions(storage: Pick<Storage, 'getItem'>): Options {
   return { ...FIRST, ...Object.fromEntries(known.map(([name]) => [name, of(name)])) }
 }
 
+export const keepOptions = (storage: Pick<Storage, 'setItem'>, options: Options) =>
+  storage.setItem(KEY, JSON.stringify(options))
+
 export function useOptions(): [Options, (change: Partial<Options>) => void] {
   const [options, setOptions] = useState(() => readOptions(localStorage))
   useLayoutEffect(() => follow(options.light), [options.light])
@@ -38,7 +41,7 @@ export function useOptions(): [Options, (change: Partial<Options>) => void] {
     (change) => {
       const next = { ...options, ...change }
       setOptions(next)
-      localStorage.setItem(KEY, JSON.stringify(next))
+      keepOptions(localStorage, next)
     },
   ]
 }
