@@ -151,7 +151,10 @@ export function PullsSection({ pulls, needs, roster, rows }: PullsProps) {
 
 /** Who has it, or how it stands when nobody does. */
 function standing(issue: AnyIssue, whose: boolean, roster: Set<string>): string {
-  if (issue.owner) return issue.owner.decides ? 'A decision' : 'Only you can do'
+  if (issue.owner) {
+    const { decides, agent } = issue.owner
+    return `${decides ? 'A decision' : 'Only you can do'}${whose && agent ? ` · ${named(agent, roster)}` : ''}`
+  }
   if (!isTaken(issue.issue)) return 'Not started'
   if (!whose) return 'In progress'
   const { agent } = issue.issue!

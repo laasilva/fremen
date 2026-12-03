@@ -1,5 +1,5 @@
 import type { Repository } from './config.ts'
-import type { MergedPull, OpenIssue, OpenPull, Pending, TreeNode } from './events.ts'
+import type { MergedPull, OpenIssue, OpenPull, OwnerIssue, Pending, TreeNode } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
 import { issueId, pullId } from './needs.ts'
 
@@ -37,9 +37,11 @@ export function pendingOf(
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
   const issues = whole(read)
-  const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
+  // The owner's are read more often, so a new one is here before it is in the other list.
+  const owners = every(tree).flatMap((n) => n.holds.issues)
+  const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue | OwnerIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
-    issues: issues.filter(issue).map(issueId),
+    issues: [...new Set([...issues, ...owners].filter(issue).map(issueId))],
     merged: done.filter(pull).map(pullId),
   })
   const on = (node: TreeNode): Pending['nodes'][string] => {

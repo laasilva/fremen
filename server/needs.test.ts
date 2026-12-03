@@ -21,6 +21,7 @@ const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
 const issue = (number: number, change: Partial<OwnerIssue> = {}): OwnerIssue => ({
   repository: APP,
   number,
+  agent: null,
   title: `Issue ${number}`,
   url: '',
   openedAt: `2030-01-${number}T10:00:00Z`,

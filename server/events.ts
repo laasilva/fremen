@@ -94,6 +94,8 @@ export type Pending = {
 
 /** An open issue labelled for the owner. */
 export type OwnerIssue = {
+  /** The name on its description's `Agent:` line. In the roster, the issue is on that agent's node. */
+  agent: string | null
   repository: string
   number: number
   title: string
