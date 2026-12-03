@@ -185,6 +185,12 @@ What a colour means, the words and what the page never shows are the same in eve
 "Only what needs you" leaves the planner, the groups, and the agents with something for you. While it is on, a
 note says how many agents are shown of how many. It isn't kept: the page always opens with everyone.
 
+### With the keyboard
+
+Tab goes through the bar, the nodes and the panel in the order they are read, and a node that is out of view is
+moved into it. Enter opens, and opens and closes a list. Escape takes one step back: out of an open list of the
+bar, from a pull request or a conversation to its row, and from the panel to its node.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
@@ -214,12 +220,6 @@ node web/pass.mjs http://127.0.0.1:4748/
 ```
 
 With WSL and a browser on Windows, run the second with the Node of Windows, from a folder of Windows.
-
-### With the keyboard
-
-Tab goes through the bar, the nodes and the panel in the order they are read, and a node that is out of view is
-moved into it. Enter opens, and opens and closes a list. Escape takes one step back: out of an open list of the
-bar, from a pull request or a conversation to its row, and from the panel to its node.
 
 The look is the designer's: every colour, face and size is in `design/system/project/tokens.json`. The
 build writes `web/src/tokens.css` from it, and the parts come from `components/bundle.css` beside it.

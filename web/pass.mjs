@@ -33,7 +33,13 @@ let said = ''
 browser.stderr.on('data', (d) => (said += d))
 for (let i = 0; i < 80 && !/ws:\/\/\S+/.test(said); i++) await wait(250)
 const port = /ws:\/\/127\.0\.0\.1:(\d+)/.exec(said)?.[1]
-if (!port) throw new Error('The browser did not start.')
+if (!port) {
+  browser.kill()
+  await wait(500)
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+  console.error('The browser did not start.')
+  process.exit(2)
+}
 const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')
 const socket = new WebSocket(target.webSocketDebuggerUrl)
 await new Promise((done) => (socket.onopen = done))
