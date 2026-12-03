@@ -79,14 +79,16 @@ function right(root: TreeNode, under: Under, heightOf: HeightOf, put: Put) {
   let y = 0
   const tops = root.children.map((group) => {
     const top = y
-    put(group, groups, top)
-    const children = under(group)
-    children.forEach((child, n) => put(child, agents + n * (NODE.width + GAP.x), top + INDENT))
-    y += Math.max(heightOf(group), ...children.map((c) => INDENT + heightOf(c))) + GAP.y
+    y += Math.max(heightOf(group), ...under(group).map((c) => INDENT + heightOf(c))) + GAP.y
     return top
   })
-  // Its trace leaves from the middle of its side, between the first group's and the last one's.
+  // Its trace leaves from the middle of its side, between the first group's and the last one's. It is put
+  // first, because the keyboard and a screen reader go through the nodes in this order.
   put(root, 0, ((tops[0] ?? 0) + (tops.at(-1) ?? 0)) / 2 + NAME - heightOf(root) / 2)
+  root.children.forEach((group, row) => {
+    put(group, groups, tops[row]!)
+    under(group).forEach((child, n) => put(child, agents + n * (NODE.width + GAP.x), tops[row]! + INDENT))
+  })
 }
 
 /** With `only`, a group keeps its node and its words, and of its agents those with something for the owner. */
