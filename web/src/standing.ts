@@ -35,7 +35,7 @@ export function canBeMerged(pull: OpenPull): string {
   if (stands.can === 'now') return 'Can be merged'
   if (stands.can === 'after') return `After ${stands.after.map((n) => nameIn(pull, n.name)).join(' and ')}`
   if (stands.can === 'not hers') return `Not yet: ${stands.why}`
-  if (stands.can === 'not known') return "Needs first: can't read what"
+  if (stands.can === 'not known') return "Can't tell what it needs first"
   return `Not yet: waits for ${stands.waits.map((w) => `${nameIn(pull, w.name)}, ${w.why}`).join(', and ')}`
 }
 

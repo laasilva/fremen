@@ -63,10 +63,10 @@ describe('a row whose needs can\'t be read', () => {
   it('says so, waits, and says where that comes from', () => {
     for (const from of ['line', 'words'] as const) {
       const p = pull(43, { stands: { can: 'not known', from }, unreadable: from })
-      expect(canBeMerged(p)).toBe("Needs first: can't read what")
+      expect(canBeMerged(p)).toBe("Can't tell what it needs first")
       expect(whyMerged(p)).toMatch(from === 'line' ? /has a line "Needs first:" that the hub can't read/ : /says it needs something first that the hub can't read/)
       const html = show(null, [merge(p)])
-      expect(plain(html)).toContain("Needs first: can't read what")
+      expect(plain(html)).toContain("Can't tell what it needs first")
       expect(plain(html)).toContain('0 can go now')
       expect(html).toContain('fr-row-state wait')
     }
