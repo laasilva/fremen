@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Stopped"},{"name":"Meter"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -398,6 +398,79 @@
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:1608px;box-sizing:border-box">' + list + one + project + notice + '</div>';
   }
 
+  /** How much of a limit is used: ten cells, the figure, and when it starts again. reached: true at the limit. */
+  function Meter(label, pct, again, reached) {
+    var lit = Math.round(pct / 10), cells = '';
+    for (var i = 0; i < 10; i++) cells += '<i' + (i < lit ? ' class="on"' : '') + '></i>';
+    return '<span class="fr-meter' + (reached ? ' bad' : '') + '">' + (reached ? Icon('bad') : '') + '<span>' + esc(label) + '</span><span class="fr-cells" aria-hidden="true">' + cells + '</span><b>' + pct + '%</b>' +
+      (again ? '<span>· again ' + esc(again) + '</span>' : '') + '</span>';
+  }
+  function bar(needs, limits) {
+    return '<header class="fr-bar static"><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you ' + needs + '</button>' +
+      Key('View') + '<span class="fr-readout">' + limits + '<span>Today <b>est. $8.62</b></span><span>' + Lamp('live') + '&nbsp; Sessions live</span></span></header>';
+  }
+
+  /**
+   * A session stopped on the owner, and the plan's limits (issue #62). The bar at four levels, two stopped
+   * nodes, the list "Needs you" opens, an agent's panel, and what each thing reads.
+   */
+  function Stopped() {
+    var bars = '<div style="display:flex;flex-direction:column;gap:10px">' +
+      bar(8, Meter('5 h', 22, '14:10') + Meter('Week', 31)) + still('Far from a limit. Plain figures.') +
+      bar(8, Meter('5 h', 92, '14:10') + Meter('Week', 64)) + still('Near one. Still plain: the figure says it, and nothing is wrong yet.') +
+      bar(8, Meter('5 h', 100, '14:10', true) + Meter('Week', 71)) + still('At a limit. The triangle and the trouble colour: every agent is stopped until 14:10.') +
+      bar(8, '<span>Plan limits <b>not read</b></span>') + still('Without the status line. The hub can\'t know the size of the plan, so it shows no figure and guesses none.') + '</div>';
+
+    var tomas = { name: 'Tomas', role: 'Coder', status: 'bad', lamp: 'work', state: 'Working · 22 min', before: 'Wants to run ', tool: 'Bash', after: '', on: [[18, 25], [26, 31], [32, 36]],
+      words: [['you', 'Stopped on you · 4 min'], ['bad', '1 in trouble'], ['plain', '2 more open']], spent: 'est. $3.44 · 4.3M tokens' };
+    var odile = { name: 'Odile', role: 'Designer', lamp: 'work', state: 'Working · 31 min', before: 'Asked with ', tool: 'AskUserQuestion', after: '', on: [[20, 24], [28, 35]],
+      words: [['you', 'Stopped on you · 12 min']], spent: 'est. $0.86 · 1.1M tokens' };
+    var nodes = '<div style="display:flex;gap:30px;align-items:flex-start">' +
+      '<figure style="margin:0;width:244px;display:flex;flex-direction:column;gap:12px">' + Node(tomas) + '<figcaption class="fr-mono fr-dim">A permission. Known only through the hook. The node keeps its pull requests\' colour.</figcaption></figure>' +
+      '<figure style="margin:0;width:244px;display:flex;flex-direction:column;gap:12px">' + Node(odile) + '<figcaption class="fr-mono fr-dim">A question. Known from the session\'s record: the tool that asks has no answer yet. No hook.</figcaption></figure></div>';
+
+    var list = '<aside class="fr-panel static" aria-label="For you">' +
+      head('For you', '<span>12 things</span><span class="fr-dim">· GitHub read 40 s ago</span>') +
+      SectionHeading('Stopped on you', '2') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'Tomas wants to run Bash', facts: 'Orchard · a permission · 4 min', state: 'Answer in Tomas\'s session' }) +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'Odile asked a question', facts: 'Across every project · a question · 12 min', state: 'Answer in Odile\'s session' }) + '</div>' +
+      SectionHeading('To merge', '5 · 2 can go now') + still('The merge run, as it is.') +
+      SectionHeading('To decide', '3') + SectionHeading('Only you can do', '2') +
+      still('"Stopped on you" comes first: an agent is doing nothing until she answers. The longest wait first.') + '</aside>';
+
+    var panel = '<aside class="fr-panel static" aria-label="Tomas">' +
+      head('Tomas', '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard</span>', 'work') +
+      SectionHeading('Now') +
+      '<div>' + ForYou('Stopped on you') + ' <span class="fr-mono fr-dim">a permission · 4 min</span></div>' +
+      '<div class="fr-between"><span>Wants to run <span class="fr-mono">Bash</span></span><span class="fr-mono fr-dim">asked 10:42</span></div>' +
+      Own('Tomas says of the command', 'Run the unit tests for the converter') +
+      still('Answer it in Tomas\'s session. The hub shows the tool\'s name and the agent\'s own line about it, and never the command.') +
+      SectionHeading('What the hub keeps from the hook') +
+      Facts([['Kept', 'That it is a permission, which session, and when.'], ['Never', 'The notice\'s sentence, the command, or what the tool was given.'], ['Clears', 'When the session\'s record moves again: an answer, yes or no, or a new message.'], ['Dropped', 'A notice from a session outside the hub\'s folders.']]) +
+      SectionHeading('Finished and idle is not "stopped"') +
+      still('An agent that ended its turn and waits is "Idle", as today. Most idle agents wait for another agent, not for her, so the hub doesn\'t turn them amber.') + '</aside>';
+
+    var limits = '<aside class="fr-panel static" aria-label="Plan limits">' +
+      head('Plan limits', '<span class="fr-dim">Opened from the figures in the bar</span>', null, 'Esc · close') +
+      Facts([
+        ['5 hours', '92% used', 'Starts again at 14:10, in 1 h 20 min.'],
+        ['Week', '64% used', 'Starts again on Monday at 09:00.'],
+        ['Read', '40 s ago', 'From the status line of Tomas\'s session.'],
+        ['Whose', 'One account', 'Every agent here draws on the same limits.']
+      ]) +
+      SectionHeading('When the figures are old') +
+      '<div>' + Meter('5 h', 62, '14:10') + ' <span class="fr-mono fr-dim">· read 25 min ago</span></div>' +
+      still('The status line runs while a session works. With every agent idle the figures age, and the bar says how old once they pass ten minutes.') +
+      SectionHeading('At a limit') +
+      '<div style="color:var(--bad-text)">' + Icon('bad') + ' The 5-hour limit is reached. Every agent is stopped until 14:10.</div>' +
+      SectionHeading('The notice') +
+      Facts([['Stopped', 'Fremen: Tomas is stopped on you'], ['Says', 'A permission, to run Bash'], ['A limit', 'Fremen: the 5-hour limit is reached'], ['Says', 'Every agent is stopped until 14:10']]) +
+      still('A stopped session raises its notice at once, not at the next reading of GitHub. Each fires once.') + '</aside>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2180px;box-sizing:border-box">' +
+      '<div style="display:flex;flex-direction:column;gap:26px;width:1000px">' + bars + nodes + '</div>' + list + panel + limits + '</div>';
+  }
+
   function Panel() {
     var week = [['M', 52], ['T', 70], ['W', 44], ['T', 86], ['F', 63], ['S', 20], ['S', 100]];
     return '<aside class="fr-panel" aria-label="Tomas">' +
@@ -479,6 +552,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, Stopped: Stopped, Meter: Meter, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();

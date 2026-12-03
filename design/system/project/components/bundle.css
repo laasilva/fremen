@@ -156,3 +156,9 @@ button.fr-sub:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px
 .fr-week div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
 .fr-week i { width: 100%; background: var(--ink-3); } .fr-week .today i { background: var(--ink); }
 .fr-week span { font: 400 10px/10px var(--font-mono); color: var(--ink-3); } .fr-week .today span { color: var(--ink); }
+/* A limit in the bar: ten cells, the figure, when it starts again. Plain until the limit is reached. */
+.fr-bar.static { position: relative; inset: auto; }
+.fr-meter { display: inline-flex; align-items: center; gap: 6px; font: 400 11px/12px var(--font-mono); letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+.fr-meter b { font-weight: 500; color: var(--ink); }
+.fr-cells { display: inline-flex; gap: 1px; } .fr-cells i { width: 3px; height: 9px; background: var(--line); } .fr-cells i.on { background: var(--ink-2); }
+.fr-meter.bad, .fr-meter.bad b { color: var(--bad-text); } .fr-meter.bad .fr-cells i.on { background: var(--bad); }

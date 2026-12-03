@@ -1,0 +1,7 @@
+<!-- @dsCard group="Bar" height=170 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&family=Michroma&display=swap">
+<div id="root" class="fr" style="background:var(--glass)"></div>
+<script>
+  var F = window.Fremen, root = document.getElementById("root");
+  root.innerHTML = '<div style="padding:28px;display:flex;flex-direction:column;gap:14px;background:var(--panel)">' + F.Meter('5 h', 22, '14:10') + F.Meter('5 h', 92, '14:10') + F.Meter('5 h', 100, '14:10', true) + F.Meter('Week', 31) + '</div>';
+</script>
