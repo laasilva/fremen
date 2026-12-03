@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Stopped"},{"name":"Meter"},{"name":"Acts"},{"name":"ActKey"},{"name":"Sheet"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Stopped"},{"name":"Meter"},{"name":"Acts"},{"name":"ActKey"},{"name":"Sheet"},{"name":"Phone"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -478,7 +478,7 @@
     return '<div class="fr-sheet" role="dialog" aria-label="' + esc(act) + '"><div>' + esc(sentence) + '</div>' + (field || '') + (note ? '<div class="fr-dim" style="font-size:12px;line-height:17px">' + esc(note) + '</div>' : '') +
       '<div style="display:flex;gap:8px;justify-content:flex-end">' + '<button type="button" class="fr-key focus">Not now</button>' + ActKey(act) + '</div></div>';
   }
-  function Field(label, value) { return '<label class="fr-field"><span class="fr-label">' + esc(label) + '</span><span class="fr-input' + (value ? '' : ' empty') + '">' + esc(value || 'One message') + '</span></label>'; }
+  function Field(label, value, hint) { return '<label class="fr-field"><span class="fr-label">' + esc(label) + '</span><span class="fr-input' + (value ? '' : ' empty') + '">' + esc(value || hint || 'One message') + '</span></label>'; }
   function said(text, kind) { return '<div class="fr-said' + (kind ? ' ' + kind : '') + '">' + (kind === 'bad' ? Icon('bad') + ' ' : '') + esc(text) + '</div>'; }
 
   /**
@@ -550,6 +550,129 @@
           '<figcaption class="fr-mono fr-dim">A key that shows, a key that acts, and a key with the keyboard. The acting key has a double frame and a mark; no colour tells them apart.</figcaption></figure></div></div>';
 
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2130px;box-sizing:border-box">' + merge + run + talk + all + '</div>';
+  }
+
+  /** One phone's screen: the bar in two rows, then the body. tree: true presses "Tree". bare: no bar, before pairing. */
+  function PhoneFrame(caption, body, opts) {
+    opts = opts || {};
+    var barTop = opts.bare ? '<div><span class="fr-wordmark">Fremen</span></div>' :
+      opts.lost ? '<div><span class="fr-wordmark">Fremen</span></div><div class="fr-readout"><span>' + Lamp('closed') + '&nbsp; Hub last heard 10:42 · trying again</span></div>' :
+      '<div><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you 10</button>' + Key('Tree', { pressed: !!opts.tree }) + '</div>' +
+      '<div class="fr-readout"><span>Today <b>est. $8.62</b></span><span>' + Lamp('live') + '&nbsp; Hub heard 4 s ago</span></div>';
+    return '<div style="display:flex;flex-direction:column;gap:10px"><div class="fr-label">' + esc(caption) + '</div>' +
+      '<div class="fr-phone"><header class="fr-phone-bar">' + barTop + '</header>' + (opts.canvas ? body : '<div class="fr-phone-body">' + body + '</div>') + '</div></div>';
+  }
+
+  /**
+   * The hub on a phone (issue #64): what it opens on, a pull request's facts, an agent's panel, the tree,
+   * pairing on the phone and on the computer, and the hub out of reach. All of it is proposed until the
+   * owner answers the issue's questions; nothing here says how the phone connects.
+   */
+  function Phone() {
+    var home = PhoneFrame('1 · What it opens on',
+      '<div class="fr-between"><h2 class="fr-title">For you</h2><span class="fr-mono fr-dim">10 things</span></div>' +
+      still('GitHub read 40 s ago') +
+      SectionHeading('To merge', '5 · 2 can go now') +
+      SubList('orchard-app', 3) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, ord: '1', title: 'Recipes scale to a number of servings', facts: 'Tomas · #41 · +212 −38 in 9 files · out of draft 3 days', state: 'Can be merged · cuts a minor release' }) +
+        PanelRow({ kind: 'you', chip: false, out: false, ord: '2', depth: 1, title: 'Print a recipe', facts: 'Tomas · #42 · +96 −12 in 4 files · out of draft 2 days', state: 'After #41 · cuts a patch release', wait: true }) + '</div>' +
+      SectionHeading('To decide', '3') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'How long is a shared recipe link valid?', facts: 'orchard-app#60 · waiting 6 days', state: 'Holds up 3 issues', note: 'Recommendation: 30 days.' }) + '</div>' +
+      SectionHeading('Only you can do', '2') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'Open Kei\'s session', facts: 'Reads Bram\'s work · closed 2 days', state: '2 drafts wait for a read: lantern-site#20, #22' }) + '</div>' +
+      still('The same list, in the same order, as on the computer. A row is one thing to press: it opens its facts as the whole screen. (Six rows are not drawn.)'));
+
+    var facts = PhoneFrame('2 · A pull request\'s facts',
+      '<div class="fr-between">' + Key('‹ For you') + '<span style="display:flex;gap:8px;align-items:center"><span class="fr-mono fr-dim">1 of 10</span>' + Key('‹', { square: true }) + Key('›', { square: true }) + '</span></div>' +
+      '<h3 class="fr-item-title">Recipes scale to a number of servings</h3>' +
+      '<div class="fr-mono fr-dim">orchard-app#41 · a pull request · Tomas</div>' +
+      Facts([
+        ['Can merge', 'Yes', 'Out of draft, checks passed, no conflict, read at its last commit, and nothing it needs is open.'],
+        ['Size', '+212 −38 in 9 files'],
+        ['Release', 'A minor release', 'Its title starts with "update".']
+      ]) +
+      ActKey('Squash and merge') + Key('Open on GitHub') +
+      SectionHeading('After the press') +
+      Sheet('Squash and merge #41 into main. Its title cuts a minor release.', 'Merge', 'It is public and can\'t be taken back.') +
+      still('The sheet stands at the foot of the screen, over the page. If the phone only reads (question 3), this screen ends at "Open on GitHub".'));
+
+    var agent = PhoneFrame('3 · An agent\'s panel',
+      '<div class="fr-between">' + Key('‹ Tree') + '</div>' +
+      '<h2 class="fr-title">Tomas</h2>' +
+      '<div style="display:flex;gap:8px;align-items:center">' + Lamp('work') + '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard</span></div>' +
+      Facts([['Working in', 'orchard-app, on branch 61-share-links'], ['Sessions', '2 open, the first since 07:34']]) +
+      SectionHeading('Now') +
+      Own('Its last reply, first line', 'The expiry is stored with the link. Next: the page that says a link has run out.') +
+      SectionHeading('Worth knowing', '3') +
+      SectionHeading('Pull requests', '13 open') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', out: false, title: 'Recipes scale to a number of servings', facts: 'orchard-app#41 · Out of draft · read by Ines at 3f2a91c' }) + '</div>' +
+      still('The same panel, in the same order, as one column that scrolls. Nothing is left out for the phone, and nothing is added.') +
+      SectionHeading('Send to Tomas') +
+      Field('A message', '') + ActKey('Send') + ActKey('Pause'));
+
+    var W = 244, gx = 62, gy = 44, ah = 88, ay = gy + 106, pitch = ah + 26, tx = gx + 10, paths = [], flow = [], nodes = '';
+    paths.push('M' + (gx + W / 2) + ' 0V' + (gy - 18) + 'M-10 ' + (gy - 18) + 'H400M' + (gx + W / 2) + ' ' + (gy - 18) + 'v18');
+    nodes += Node(at(GROUPS[0], gx - 294, gy, { compact: true })) + Node(at(GROUPS[1], gx, gy, { compact: true })) + Node(at(GROUPS[2], gx + 294, gy, { compact: true }));
+    ['tomas', 'ines'].forEach(function (key, j) {
+      var y = ay + j * pitch, d = 'M' + tx + ' ' + (gy + 40) + 'V' + (y + ah / 2 - 8) + 'l8 8h4';
+      paths.push(d); if (AGENTS[key].lamp === 'work') flow.push(d);
+      nodes += Node(at(AGENTS[key], gx + 22, y, { compact: true }));
+    });
+    nodes += Node(at(AGENTS.odile, gx - 294 + 22, ay, { compact: true })) + Node(at(AGENTS.bram, gx + 294 + 22, ay, { compact: true }));
+    var tree = PhoneFrame('4 · The tree',
+      '<div class="fr-phone-canvas"><div class="fr-grid"></div>' + Trace({ width: 388, height: 520, paths: paths, flow: flow }) + nodes +
+        '<div class="fr-coord">' + Key('+', { square: true }) + Key('−', { square: true }) + Key('Fit') + '<span class="fr-label">ZM 100 · 3 of 12 on screen</span></div></div>' +
+      '<div class="fr-phone-body" style="flex:none">' + still('It opens at full size on the first agent that needs her, in compact nodes. One finger moves it, two zoom, a press on a node opens its panel as the whole screen. "Fit" shows all twelve, too small to read, to choose where to go.') + '</div>',
+      { tree: true, canvas: true });
+
+    var pair = PhoneFrame('5 · Pairing, on the phone',
+      '<h2 class="fr-title">Pair this phone</h2>' +
+      '<div>The hub shows a code on the computer, under "View", then "Phones". Type it here.</div>' +
+      Field('Code', '', 'Six figures') + ActKey('Pair') +
+      still('Before pairing, this page shows nothing of the hub: no name, no count, no figure.') +
+      SectionHeading('A wrong code') +
+      said('That isn\'t the code on the computer. 4 tries left before this code stops working.', 'bad') +
+      SectionHeading('A code that ran out') +
+      said('That code ran out. The computer shows a new one, under "View", then "Phones".', 'bad') +
+      SectionHeading('Paired') +
+      said('Paired for 30 days, until 2 January. The computer lists this phone and can forget it.', 'ok'),
+      { bare: true });
+
+    var lost = PhoneFrame('6 · The hub out of reach',
+      '<h2 class="fr-title">Can\'t reach the hub</h2>' +
+      '<div>The computer may be off or asleep. Last heard at 10:42.</div>' +
+      Key('Try again') +
+      still('The list is taken away, not left as it was: a count the phone can\'t check isn\'t shown as if it were live, in the list or in the bar. The page tries again by itself while it is open, and the bar says so.') +
+      SectionHeading('A phone the computer forgot') +
+      '<div>This phone is no longer paired. Pair it again with a code from the computer.</div>' +
+      Key('Pair this phone') +
+      SectionHeading('What the phone keeps') +
+      still('That it is paired, and until when. No list, no title and no conversation stays on the phone after the page closes.'),
+      { lost: true });
+
+    var computer = '<div style="display:flex;flex-direction:column;gap:10px"><div class="fr-label">7 · Pairing, on the computer</div>' +
+      '<aside class="fr-panel static" aria-label="Phones">' +
+      head('Phones', '<span class="fr-dim">Under "View"</span>') +
+      SectionHeading('Pair a phone') +
+      '<div style="display:flex;gap:8px">' + ActKey('Show a code') + '</div>' +
+      '<div class="fr-code">472 916</div>' +
+      still('Shown on this screen only, once, for 5 minutes. Five wrong tries end it. Type it on the phone.') +
+      SectionHeading('Phones the hub knows', '2') + '<div class="fr-rows">' +
+        PanelRow({ out: false, title: 'A phone, in Safari', facts: 'Paired 3 December · last here 3 min ago', state: 'Until 2 January' }) +
+        PanelRow({ out: false, title: 'A tablet, in Chrome', facts: 'Paired 20 November · last here 6 days ago', state: 'Until 20 December' }) + '</div>' +
+      '<div style="display:flex;gap:8px">' + ActKey('Forget') + '</div>' +
+      Sheet('Forget "A phone, in Safari"? It has to be paired again with a new code.', 'Forget') +
+      still('The hub names a phone by what its browser says it is, and by the day it was paired. It can\'t know more.') +
+      SectionHeading('What a paired phone may do') +
+      Facts([
+        ['Read', 'Everything this page shows, a conversation between agents included.'],
+        ['Act', 'What this page does, each act told first. Until the page here acts, the phone only reads.'],
+        ['Never', 'Answer a permission prompt, or show the text of a prompt.']
+      ]) +
+      SectionHeading('With no phone paired') +
+      still('The hub listens on this computer only, as before.') + '</aside></div>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2932px;box-sizing:border-box">' + home + facts + agent + tree + pair + lost + computer + '</div>';
   }
 
   function Panel() {
@@ -633,6 +756,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, Stopped: Stopped, Meter: Meter, Acts: Acts, ActKey: ActKey, Sheet: Sheet, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, Stopped: Stopped, Meter: Meter, Acts: Acts, ActKey: ActKey, Sheet: Sheet, Phone: Phone, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();

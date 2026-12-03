@@ -174,3 +174,23 @@ button.fr-sub:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px
 /* What the page says after an act. It stays until the next thing she does. */
 .fr-said { padding: 6px 10px; border-left: 2px solid var(--edge); color: var(--ink-2); }
 .fr-said.ok { border-left-color: var(--ok); color: var(--ink); } .fr-said.bad { border-left-color: var(--bad); color: var(--bad-text); }
+
+/* The hub on a phone (issue #64). 390 wide; every key at least 44 by 44; a title wraps and is never cut. */
+.fr-phone { position: relative; width: 390px; min-height: 760px; display: flex; flex-direction: column; border: 1px solid var(--edge); background: var(--panel); font-size: 14px; line-height: 20px; overflow: hidden; }
+.fr-phone-bar { display: flex; flex-direction: column; border-bottom: 1px solid var(--edge); }
+.fr-phone-bar > div { display: flex; align-items: center; gap: 8px; padding: 8px 16px; }
+.fr-phone-bar > div + div { padding-top: 0; }
+.fr-phone-bar .fr-readout { margin-left: 0; }
+.fr-phone .fr-wordmark { font-size: 14px; line-height: 14px; margin-right: auto; }
+.fr-phone-body { flex: 1; display: flex; flex-direction: column; gap: 13px; padding: 14px 16px 18px; }
+.fr-phone .fr-key, .fr-phone .fr-needs { height: 44px; min-width: 44px; font-size: 12px; }
+.fr-phone .fr-key.square { width: 44px; }
+.fr-phone .fr-row { padding: 10px 0 10px 12px; min-height: 44px; box-sizing: border-box; }
+.fr-phone .fr-row-facts, .fr-phone .fr-facts dd small { font-size: 12px; line-height: 18px; }
+/* 16px in a field: under that, a phone's browser zooms the page when the field takes the keyboard. */
+.fr-phone .fr-input { min-height: 44px; padding: 11px 10px; font-size: 16px; line-height: 20px; box-sizing: border-box; }
+.fr-phone .fr-sheet .fr-key { flex: 1; }
+.fr-phone-canvas { position: relative; flex: none; height: 520px; overflow: hidden; background: var(--glass); }
+.fr-phone-canvas .fr-coord { left: 12px; bottom: 12px; gap: 8px; flex-wrap: wrap; right: 12px; }
+/* The pairing code, on the computer's screen only. */
+.fr-code { padding: 14px; border: 1px solid var(--ink); background: var(--glass); color: var(--ink); font: 500 30px/36px var(--font-mono); letter-spacing: 0.18em; text-align: center; }
