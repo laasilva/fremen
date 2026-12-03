@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Stopped"},{"name":"Meter"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Stopped"},{"name":"Meter"},{"name":"Acts"},{"name":"ActKey"},{"name":"Sheet"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -471,6 +471,87 @@
       '<div style="display:flex;flex-direction:column;gap:26px;width:1000px">' + bars + nodes + '</div>' + list + panel + limits + '</div>';
   }
 
+  /** A key that changes something outside the page. Told from a key that only shows by its double frame and its mark, not by colour. */
+  function ActKey(text) { return '<button type="button" class="fr-key act"><i aria-hidden="true"></i>' + esc(text) + '</button>'; }
+  /** What an act will do, said before it is done. The way out comes first and has the keyboard. */
+  function Sheet(sentence, act, note, field) {
+    return '<div class="fr-sheet" role="dialog" aria-label="' + esc(act) + '"><div>' + esc(sentence) + '</div>' + (field || '') + (note ? '<div class="fr-dim" style="font-size:12px;line-height:17px">' + esc(note) + '</div>' : '') +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' + '<button type="button" class="fr-key focus">Not now</button>' + ActKey(act) + '</div></div>';
+  }
+  function Field(label, value) { return '<label class="fr-field"><span class="fr-label">' + esc(label) + '</span><span class="fr-input' + (value ? '' : ' empty') + '">' + esc(value || 'One message') + '</span></label>'; }
+  function said(text, kind) { return '<div class="fr-said' + (kind ? ' ' + kind : '') + '">' + (kind === 'bad' ? Icon('bad') + ' ' : '') + esc(text) + '</div>'; }
+
+  /**
+   * The hub acts (issue #63): a merge key, a reply, pause and go on, and starting an agent. Four panels.
+   * Pause by a message is the owner's decision; the rest is proposed until she answers the issue's questions.
+   */
+  function Acts() {
+    var merge = '<aside class="fr-panel static" aria-label="Recipes scale to a number of servings">' +
+      '<div class="fr-between">' + Key('‹ For you') + '<span style="display:flex;gap:6px;align-items:center"><span class="fr-mono fr-dim">1 of 10</span>' + Key('‹', { square: true }) + Key('›', { square: true }) + '</span></div>' +
+      '<h3 class="fr-item-title">Recipes scale to a number of servings</h3>' +
+      '<div class="fr-mono fr-dim">orchard-app#41 · a pull request · Tomas</div>' +
+      Facts([['Can merge', 'Yes', 'Out of draft, checks passed, no conflict, read at its last commit, and nothing it needs is open.'], ['Release', 'A minor release', 'Its title starts with "update".']]) +
+      '<div style="display:flex;gap:8px">' + ActKey('Squash and merge') + Key('Open on GitHub') + '</div>' +
+      SectionHeading('After the press, before anything happens') +
+      Sheet('Squash and merge #41 into main. Its title cuts a minor release.', 'Merge', 'It is public and can\'t be taken back.') +
+      SectionHeading('Then') +
+      said('Merging #41…') + said('Merged #41 into main at 10:44. It is under "Merged today".', 'ok') +
+      said('GitHub refused: the branch is behind main and the repository asks for it to be up to date.', 'bad') +
+      still('Each stays until the next thing she does. A refusal is GitHub\'s own sentence, and the row stays where it was.') +
+      SectionHeading('No key, and why') +
+      Facts([['A draft', 'Can\'t be merged from here: it is a draft.'], ['Checks', 'Can\'t be merged from here: its checks failed 4 h ago.'], ['Conflict', 'Can\'t be merged from here: it has a conflict.'], ['Read', 'Can\'t be merged from here: it changed since Ines read it.'], ['Needs', 'Can\'t be merged yet: it needs #41 first.']]) +
+      still('The hub has no way around these. GitHub\'s own page still has.') + '</aside>';
+
+    var run = '<aside class="fr-panel static" aria-label="For you">' +
+      head('For you', '<span>10 things</span><span class="fr-dim">· GitHub read 40 s ago</span>') +
+      SectionHeading('To merge', '5 · 2 can go now') +
+      SubList('orchard-app', 3) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '1', title: 'Recipes scale to a number of servings', facts: 'Tomas · #41 · +212 −38 in 9 files · out of draft 3 days', state: 'Can be merged · cuts a minor release' }) +
+        '<div style="margin-left:36px">' + ActKey('Squash and merge') + '</div>' +
+        PanelRow({ kind: 'you', chip: false, ord: '2', depth: 1, title: 'Print a recipe', facts: 'Tomas · #42 · +96 −12 in 4 files · out of draft 2 days', state: 'After #41 · cuts a patch release', wait: true }) + '</div>' +
+      SubList('lantern-site', 2) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '4', title: 'A list that sorts by date', facts: 'Bram · #18 · +40 −6 in 2 files · out of draft 6 days', state: 'Can be merged' }) +
+        '<div style="margin-left:36px">' + ActKey('Merge') + '</div></div>' +
+      still('A key only on a row that can be merged now. When #41 has merged, #42 says "Can be merged" and gets its key. There is no key for all of them: one press, one merge.') +
+      SectionHeading('What every act has in common') +
+      Facts([['Told first', 'One sentence says what will happen, before it does.'], ['Once', 'One press does one thing. Nothing acts by itself or on a timer.'], ['Said after', 'The page says what happened, in words that stay.'], ['Way out', 'The sheet opens with the keyboard on "Not now". Escape and a press outside leave it.']]) + '</aside>';
+
+    var talk = '<aside class="fr-panel static" aria-label="Tomas">' +
+      head('Tomas', '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard</span>', 'work') +
+      still('The panel as it is, down to Sessions. Then, at its foot:') +
+      SectionHeading('Send to Tomas') +
+      Field('A message', '') + '<div class="fr-between">' + still('Arrives as a message from the hub, not as you typing in the session.') + ActKey('Send') + '</div>' +
+      SectionHeading('After sending') +
+      said('Sent to Tomas at 10:42. The words are in Tomas\'s session; the hub keeps no copy.', 'ok') +
+      said('Could not be delivered: Tomas\'s session didn\'t take it. Nothing was sent.', 'bad') +
+      SectionHeading('Pause, and go on') +
+      '<div style="display:flex;gap:8px">' + ActKey('Pause') + '</div>' +
+      said('Asked to pause at 10:42.') + said('Idle since 10:43.') +
+      '<div style="display:flex;gap:8px">' + ActKey('Go on') + '</div>' +
+      still('The hub asks; it doesn\'t hold. So the page never says "Paused": it says when it asked and what the session did after.') +
+      SectionHeading('What the hub sends') +
+      Own('Pause', 'The owner paused you: finish the step you are on, start nothing new, and wait.') +
+      Own('Go on', 'The owner says: go on.') +
+      still('Fixed words, shown here because they are the hub\'s, not hers.') +
+      SectionHeading('A closed agent') +
+      still('Kei is closed. Nothing can be sent, and there is nothing to pause.') +
+      '<div style="display:flex;gap:8px">' + ActKey('Start Kei') + '</div>' +
+      Sheet('Start Kei in lantern-site, in the background, with this first message.', 'Start', 'Only an agent of the roster that is closed, in its own folder.', Field('First message', '')) + '</aside>';
+
+    var all = '<div style="display:flex;flex-direction:column;gap:12px;width:850px">' +
+      '<header class="fr-bar static"><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you 10</button>' + Key('View') + '<span style="margin-left:auto"></span>' + ActKey('Pause all') + '</header>' +
+      still('One key in the bar for every open agent. It asks first: "Ask 6 agents to pause? Each finishes the step it is on."') +
+      '<header class="fr-bar static"><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you 10</button>' + Key('View') + '<span class="fr-readout" style="margin-left:auto"><span>Asked 6 to pause <b>10:42</b> · 4 idle · 2 still working</span></span>' + ActKey('Go on, all') + '</header>' +
+      still('After it: when it asked, and what the sessions did since. An agent paused by itself keeps its own "Go on".') +
+      '<div style="display:flex;gap:30px;align-items:flex-start;margin-top:8px">' +
+        '<figure style="margin:0;width:244px;display:flex;flex-direction:column;gap:12px">' + Node({ name: 'Bram', role: 'Coder', status: 'pend', lamp: 'idle', state: 'Idle · 3 min', before: 'Last tool: ', tool: 'Edit', after: ', 3 min ago', on: [[22, 26], [30, 35]], words: [['plain', 'Asked to pause at 10:42'], ['pend', '3 open']], spent: 'est. $1.72 · 2.1M tokens' }) +
+          '<figcaption class="fr-mono fr-dim">On the node: plain words, no colour. Its state stays what Claude Code reports.</figcaption></figure>' +
+        '<figure style="margin:0;width:244px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:8px;flex-wrap:wrap">' + Key('View') + ActKey('Merge') + '<button type="button" class="fr-key focus">Not now</button></div>' +
+          '<figcaption class="fr-mono fr-dim">A key that shows, a key that acts, and a key with the keyboard. The acting key has a double frame and a mark; no colour tells them apart.</figcaption></figure></div></div>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2130px;box-sizing:border-box">' + merge + run + talk + all + '</div>';
+  }
+
   function Panel() {
     var week = [['M', 52], ['T', 70], ['W', 44], ['T', 86], ['F', 63], ['S', 20], ['S', 100]];
     return '<aside class="fr-panel" aria-label="Tomas">' +
@@ -552,6 +633,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, Stopped: Stopped, Meter: Meter, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, Stopped: Stopped, Meter: Meter, Acts: Acts, ActKey: ActKey, Sheet: Sheet, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();
