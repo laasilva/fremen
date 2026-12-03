@@ -13,7 +13,7 @@ import {
   type NodeProps,
   type OnNodesChange,
 } from '@xyflow/react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type {
   Activities,
   Activity,
@@ -256,14 +256,18 @@ type Props = {
 }
 
 /** Pan by dragging, zoom with the wheel or the buttons. A node opens its panel. */
-export const Canvas = (props: Props) => (
-  // Another direction, or fewer agents, is another picture, so it is fitted anew.
-  <ReactFlowProvider key={`${props.options.direction} ${props.only}`}>
-    <Flow {...props} />
-  </ReactFlowProvider>
-)
+export function Canvas(props: Props) {
+  /** Where it has moved to. It outlives the part under it, which is made anew and must not go there again. */
+  const moved = useRef<Props['moveTo']>(null)
+  return (
+    // Another direction, or fewer agents, is another picture, so it is fitted anew.
+    <ReactFlowProvider key={`${props.options.direction} ${props.only}`}>
+      <Flow {...props} moved={moved} />
+    </ReactFlowProvider>
+  )
+}
 
-function Flow({ tree, options, only, needs, activity, spending, selected, select, moveTo }: Props) {
+function Flow({ tree, options, only, needs, activity, spending, selected, select, moveTo, moved }: Props & { moved: RefObject<Props['moveTo']> }) {
   const [heights, setHeights] = useState<Map<string, number>>(new Map())
   const measure = useCallback<OnNodesChange<TreeFlowNode>>((changes) => {
     const seen = [...changes].flatMap((c): [string, number][] =>
@@ -282,6 +286,8 @@ function Flow({ tree, options, only, needs, activity, spending, selected, select
     void fitView(FIT)
   }, [ready, fitted, fitView])
   useEffect(() => {
+    if (moveTo === moved.current) return
+    moved.current = moveTo
     const node = nodes.find((n) => n.id === moveTo?.node)
     if (node)
       void setCenter(
