@@ -347,11 +347,14 @@ For issue #45. The owner, after using the first version: "when you click on the 
 
 **Worth knowing** must not become a second "Needs you":
 
-- It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there: "Names you", "Says a decision waits", "Nothing back for 5 h", and "Could not be delivered" in red, as that already is.
+- It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there. Two are facts: "Could not be delivered", in red as that already is, and "Nothing back for 5 h". Two are what a message itself says, which the hub doesn't check, and their words begin "Says" for that reason: "Says a decision waits" and "Says it waits for you".
+- **A row is a conversation, not a message:** one row for each other agent, with the newest message a rule picked, its first line, and "and 3 more in this conversation" when the rules picked more. An agent talks to a handful of others, so the list is short by its shape. A row carries the tag of every rule that picked something in that conversation, the red one first.
+- The newest seven rows are open. The rest are behind a closed "Earlier" key.
+- The two "Says" rules read a message's first sentence only. A wider rule, any message that names the owner, was tried and dropped: measured on a working machine it picked most messages, and a tag on every row says nothing.
 - It has no count outside the panel: nothing in the bar, nothing on a node.
 - A row opens the conversation, to read. It does not open GitHub.
-- The rule stands under the heading in one quiet sentence, ending "Picked by these rules, not by reading them."
-- It keeps the last two days, the newest first, and a message with nothing back leaves when an answer comes.
+- The rule stands under the heading in one quiet sentence: "Conversations from the last two days where a message could not be delivered, got nothing back in four hours, or says in its first sentence that a decision or something else waits for you. Picked by these rules, not by reading them."
+- It keeps the last two days, the newest first, and a conversation picked for "nothing back" leaves when an answer comes.
 - What is hers to do reaches "Needs you" by its own source, a label or a pull request's state, never because a message mentions it.
 - With nothing picked, the section is left out.
 
