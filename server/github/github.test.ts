@@ -3,7 +3,7 @@ import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
 import { canMerge, withStanding } from '../needs.ts'
-import { agentOf, needsFirst, needsLine, parsePulls, readLineOf } from './pulls.ts'
+import { agentOf, LOOKED, needsFirst, needsLine, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
@@ -306,6 +306,19 @@ describe('what a description says must merge first', () => {
   ])('%o: says something that can\'t be read, and reads none of it', (text) =>
     expect(needsFirst(text, APP)).toEqual({ names: [], unreadable: true }),
   )
+  it('takes a short time on the longest description, whatever it holds', () => {
+    // GitHub keeps up to 65,536 characters of a description.
+    for (const body of ['needs # '.repeat(8192), `needs ${'#'.repeat(65_530)}`, `needs #1${' '.repeat(65_520)}x first`, 'a'.repeat(65_536)]) {
+      const started = performance.now()
+      needsFirst(body, APP)
+      needsLine(comment(`Agent: Grace\nNeeds first: ${body}`), APP)
+      expect(performance.now() - started, body.slice(0, 12)).toBeLessThan(100)
+    }
+  })
+  it('reads only the first part of a description', () => {
+    expect(needsFirst(`${'a'.repeat(LOOKED)} needs #4 first.`, APP)).toEqual({ names: [], unreadable: false })
+    expect(needsFirst(`${'a'.repeat(LOOKED - 30)} needs #4 first.`, APP)).toEqual({ names: [`${APP}#4`], unreadable: false })
+  })
   it('keeps what can be read beside what can\'t', () => {
     expect(needsFirst('Needs #4 first. It also needs the docs in #9 first.', APP)).toEqual({ names: [`${APP}#4`], unreadable: true })
   })
