@@ -40,5 +40,20 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L34 | 2026-12-02 | "Worth knowing" lists conversations, not messages: one row for each other agent, the newest picked message, every tag that applies, and how many more. The newest seven are open, the rest behind "Earlier". | Design |
 | L35 | 2026-12-02 | Its rules, after the coder measured them: could not be delivered; nothing back in four hours; and, in a message's first sentence only, that a decision is waiting or that something waits for the owner. The wider rule of L28, any message that names the owner, is dropped: it picked most messages. | The planning session, from the coder's measurement |
 | L36 | 2026-12-02 | The tag for the last rule is "Says it waits for you". "Says" marks what a message claims and the hub doesn't check, as in "Says a decision waits"; "Waits for you" alone is kept for what is the owner's by its label. | Design |
+| L37 | 2026-12-03 | An issue that waits for the owner and names an agent is that agent's on the canvas too: the node's amber "for you" counts it, the colour stays the pull requests', it is counted once (not on its project's node), "Needs you" opens the agent's panel, and a closed agent with one keeps its node. From the code reader's question on the "Only what needs you" key; the planning session held the same view. | Design |
+| L38 | 2026-12-03 | "Only what needs you" is not kept across a reload, since it hides agents; while on, its key is filled and a note says "Showing 3 of 7 agents.", the planner counted. | Design |
+| L39 | 2026-12-03 | "Needs you" at zero is a plain key and opens to "Nothing needs you now." | Design |
+| L40 | 2026-12-03 | In a narrow window the bar takes more rows and nothing in it is cut; a list that would be cut starts at the bar's left edge. The hub's state is a key that opens the sources. | Design, after the coder's measurements |
+| L41 | 2026-12-03 | A session the roster doesn't know shows its folder from the workspace folder down, "apps/tools", and no full path reaches the page. | The coder, kept by Design |
+| L42 | 2026-12-03 | The first-run page as first drawn cannot appear: the hub doesn't start without a workspace folder. The nearest state is a hub with nothing open. | Design |
+| L43 | 2026-12-03 | A node the keyboard comes to ends 16 clear of what is drawn over the canvas, as of its edges: the notices, the zoom keys with the coordinates, and the map. One band at the top and one at the bottom; a node too tall for what is left has the whole canvas. | Design, from reading the keyboard pass |
+| L44 | 2026-12-03 | The hub is to do more than show: ten things, "including the ones you listed that are not present currently like the reply, merge button and phone access". Drawn in four parts, the reading ones first. | Owner |
+| L45 | 2026-12-03 | "Needs you" opens a list, "For you", in three kinds: to merge, to decide, only you can do. A row opens its facts, and "‹" "›" there go through the list. This replaces the walk and the order of issue #4. | Design |
+| L46 | 2026-12-03 | The merge run: by repository, a stack from the bottom up, each row numbered, with its size, its wait, and one of "Can be merged", "After #N" or "Not yet: waits for #N". Where titles choose the release, the row says what it cuts. No new colour. | Design |
+| L47 | 2026-12-03 | What a pull request needs first comes from its base branch or the fixed line `Needs first: #N.`; nothing else is inferred. | The planning session's line, kept by Design |
+| L48 | 2026-12-03 | Decisions are ordered by how many open issues each holds up, then by age, and each row says both. | Design |
+| L49 | 2026-12-03 | A closed reader is the owner's to open: one item for each reader, not for each draft, in "Only you can do" and on the reader's node. The roster says who reads whose work. | Design |
+| L50 | 2026-12-03 | A notice on the desktop for what is newly hers: one for each reading, off until turned on under "View", never for "Worth knowing" or a falling count. The tab's title carries the count. | Design |
+| L51 | 2026-12-03 | "Merged, not released" is plain ink on the project and never in "For you": nothing waits. | Design |
 
-The next number is L37.
+The next number is L52.
