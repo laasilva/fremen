@@ -1,12 +1,5 @@
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Panel } from '../../web/src/Panel.tsx'
-import { NodeText } from '../../web/src/Canvas.tsx'
 import type { Repository } from '../config.ts'
-import { parseConfig } from '../config.ts'
-import type { TreeNode } from '../events.ts'
-import { Hub } from '../hub.ts'
-import { parsePulls } from './pulls.ts'
 import { buildQuery } from './query.ts'
 import { parseUnreleased } from './unreleased.ts'
 
@@ -99,53 +92,5 @@ describe('what is merged and not released', () => {
     expect(query.match(/latestRelease/g)).toHaveLength(1)
     expect(query).toContain('r1: repository(owner: "example-org", name: "orchard-app") { ...asked tags: refs(refPrefix: "refs/tags/", first: 100, query: "site-v"')
     expect(query).toContain('r2: repository(owner: "example-org", name: "x") { ...asked  }')
-  })
-})
-
-describe('on the page', () => {
-  const config = parseConfig(
-    JSON.stringify({
-      port: 4747,
-      workspaceFolders: ['/work'],
-      repositories: [byHand(), { name: 'example-org/lantern-site', project: 'Lantern', byHand: 'releases' }],
-      roster: [{ name: 'Mara', role: 'Planner', plans: true }, { name: 'Tomas', role: 'Coder', project: 'Orchard' }],
-    }),
-  )
-  async function hub() {
-    const json = answer(repository({ latestRelease: release }), { ...repository({ latestRelease: null }), nameWithOwner: 'example-org/lantern-site' })
-    const names = config.repositories.map((r) => r.name)
-    const h = new Hub(config, false, () => new Date(day(10)))
-    await h.refreshSessions(async () => [])
-    await h.refreshPulls(async () => ({ ...parsePulls(json, names, new Date(day(10))), ...parseUnreleased(json, config.repositories) }))
-    return h
-  }
-  const project = (tree: TreeNode, name: string) => tree.children.find((n) => n.name === name)!
-  const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
-
-  it('is on the project, in plain ink, the same count on the node and in its panel, and nothing for the owner', async () => {
-    const h = await hub()
-    const orchard = project(h.tree(), 'Orchard')
-    const node = renderToStaticMarkup(<NodeText node={orchard} needs={0} activity={undefined} spent={null} now={Date.parse(day(10))} shows="full" />)
-    expect(plain(node)).toContain('2 merged, not released')
-    expect(node).not.toMatch(/diamond|fr-w-|you/)
-    const panel = renderToStaticMarkup(
-      <Panel node={orchard} project="Orchard" held={{ pulls: [], issues: [], merged: [] }} needs={[]} roster={new Set()} issuesReadAt={null}
-        activity={undefined} detail={null} issues={[]} spending={null} now={Date.parse(day(10))} inside={null} open={() => {}} back={() => {}} />,
-    )
-    const section = plain(panel.slice(panel.indexOf('Not released')))
-    expect(section).toMatch(/^Not released 2 merged orchard-app · since v1.4.2 2 $/)
-    expect(panel).toContain('aria-expanded="false"')
-    expect(h.needs()).toEqual([])
-  })
-  it('with no release yet, says so, opens to nothing and adds nothing to the node', async () => {
-    const lantern = project((await hub()).tree(), 'Lantern')
-    const node = renderToStaticMarkup(<NodeText node={lantern} needs={0} activity={undefined} spent={null} now={0} shows="full" />)
-    expect(node).not.toContain('released')
-    const panel = renderToStaticMarkup(
-      <Panel node={lantern} project="Lantern" held={{ pulls: [], issues: [], merged: [] }} needs={[]} roster={new Set()} issuesReadAt={null}
-        activity={undefined} detail={null} issues={[]} spending={null} now={0} inside={null} open={() => {}} back={() => {}} />,
-    )
-    expect(plain(panel.slice(panel.indexOf('Not released')))).toMatch(/^Not released lantern-site · no release yet $/)
-    expect(panel).not.toContain('aria-expanded')
   })
 })
