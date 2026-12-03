@@ -19,8 +19,8 @@ fragment pulls on Repository {
   open: pullRequests(states: OPEN, first: 50, orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
     nodes {
-      number title url isDraft createdAt body mergeable
-      comments(last: 50) { nodes { body createdAt } }
+      number title url isDraft createdAt body authorAssociation mergeable
+      comments(last: 50) { nodes { body authorAssociation createdAt } }
       closingIssuesReferences(first: 10) { nodes { number repository { nameWithOwner } } }
       commits(last: 1) { nodes { commit { oid committedDate statusCheckRollup {
         state
@@ -32,12 +32,12 @@ fragment pulls on Repository {
     }
   }
   merged: pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
-    nodes { number title url mergedAt body }
+    nodes { number title url mergedAt body authorAssociation }
   }
   issues(states: OPEN, first: 50, labels: ["${OWNER_LABEL}"], orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
     nodes {
-      number title url createdAt body
+      number title url createdAt body authorAssociation
       blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
     }
   }

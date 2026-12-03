@@ -62,6 +62,10 @@ can read what the page shows.
 | `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
 | `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
 
+The lines the hub reads on GitHub, such as `Agent:` and `Read:`, count only when they were written by
+an owner, a member or a collaborator of the repository. Anyone can comment on a public repository, so a
+text by any other account stays listed, with no agent and no read.
+
 ### An agent's colour
 
 It comes from the agent's open pull requests and those merged today, the first that fits:

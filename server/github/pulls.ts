@@ -15,9 +15,22 @@ const lines = (text: string) =>
     .map((l) => l.trim())
     .filter((l) => l !== '')
 
-/** The name on the first line, `Agent: <name>`, or null. Nothing else says who wrote a text. */
-export function agentOf(text: string): string | null {
-  return /^Agent: (\S.*)$/.exec(lines(text)[0] ?? '')?.[1] ?? null
+/** A description or a comment, and what its account is to the repository. */
+export type Written = { body: string; authorAssociation?: string }
+
+const LET_IN = ['OWNER', 'MEMBER', 'COLLABORATOR']
+
+/**
+ * The lines of a text that can hold a fixed line, such as `Agent:`, `Read:` or `Recommendation:`.
+ * Anyone can write on a public repository, so a text counts only from an account that the repository
+ * let in. Any other has none, and so has one whose account GitHub didn't name.
+ */
+export const fixedLines = (text: Written): string[] =>
+  LET_IN.includes(text.authorAssociation ?? '') ? lines(text.body) : []
+
+/** The name on the first line, `Agent: <name>`, or null. Nothing else says which agent wrote a text. */
+export function agentOf(text: Written): string | null {
+  return /^Agent: (\S.*)$/.exec(fixedLines(text)[0] ?? '')?.[1] ?? null
 }
 
 const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.?$/
@@ -26,9 +39,9 @@ const READ = /^Read: (can leave draft|changes asked)(?: at ([0-9a-f]{7,40}))?\.?
  * The reader's word: `Agent: <name>`, then the `Read:` line, which can name the commit that was read
  * (`Read: can leave draft at 398e8e4.`). Any other comment isn't one.
  */
-export function readLineOf(comment: { body: string; createdAt: string }): ReadLine | null {
-  const by = agentOf(comment.body)
-  const [, verdict, commit = null] = READ.exec(lines(comment.body)[1] ?? '') ?? []
+export function readLineOf(comment: Written & { createdAt: string }): ReadLine | null {
+  const by = agentOf(comment)
+  const [, verdict, commit = null] = READ.exec(fixedLines(comment)[1] ?? '') ?? []
   return by && verdict
     ? { by, verdict: verdict as ReadLine['verdict'], at: comment.createdAt, commit }
     : null
@@ -48,7 +61,7 @@ function changedSince(read: ReadLine | null, last: Commit | undefined): boolean 
  */
 function decidingRead(
   author: string | null,
-  comments: { body: string; createdAt: string }[],
+  comments: (Written & { createdAt: string })[],
 ): ReadLine | null {
   const inOrder = comments
     .flatMap((c) => readLineOf(c) ?? [])
@@ -112,7 +125,7 @@ export function needsFirst(text: string, repository: string): string[] {
   return [...new Set(refs.map((m) => `${m[1] ?? repository}#${m[2]}`))]
 }
 
-type RawPull = { number: number; title: string; url: string; body: string }
+type RawPull = Written & { number: number; title: string; url: string }
 type IssueRef = { number: number; repository: { nameWithOwner: string } }
 const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
 
@@ -125,7 +138,7 @@ type RawRepository = {
       createdAt: string
       mergeable: string
       closingIssuesReferences: { nodes: IssueRef[] }
-      comments: { nodes: { body: string; createdAt: string }[] }
+      comments: { nodes: (Written & { createdAt: string })[] }
       commits: { nodes: { commit: Commit }[] }
     })[]
   }
@@ -151,8 +164,8 @@ const ownerIssue = (
   title: i.title,
   url: i.url,
   openedAt: i.createdAt,
-  decides: /^#+\s*decide first\b/im.test(i.body),
-  recommendations: lines(i.body).filter((l) => l.startsWith('Recommendation:')),
+  decides: fixedLines(i).some((l) => /^#+\s*decide first\b/i.test(l)),
+  recommendations: fixedLines(i).filter((l) => l.startsWith('Recommendation:')),
   holdsUp: i.blocking.nodes
     .filter((b) => b.state === 'OPEN')
     .map(refOf)
@@ -164,7 +177,7 @@ const shared = (repository: string, p: RawPull) => ({
   number: p.number,
   title: p.title,
   url: p.url,
-  agent: agentOf(p.body),
+  agent: agentOf(p),
 })
 
 /** `repositories` is the list the question was built from: GitHub answers in that order. */
@@ -201,7 +214,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
       .flatMap((r) =>
         r.open.nodes.map((p) => {
           const commit = p.commits.nodes[0]?.commit
-          const read = decidingRead(agentOf(p.body), p.comments.nodes)
+          const read = decidingRead(agentOf(p), p.comments.nodes)
           return {
             ...shared(r.nameWithOwner, p),
             draft: p.isDraft,

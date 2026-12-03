@@ -8,7 +8,11 @@ import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
 const day = (n: number) => `2030-01-0${n}T10:00:00Z`
-const comment = (body: string, n = 1) => ({ body, createdAt: day(n) })
+const comment = (body: string, n = 1, authorAssociation = 'OWNER') => ({
+  body,
+  createdAt: day(n),
+  authorAssociation,
+})
 const raw = (change: object = {}) => ({
   number: 7,
   title: 'Scale a recipe',
@@ -16,6 +20,7 @@ const raw = (change: object = {}) => ({
   isDraft: true,
   createdAt: day(1),
   body: 'Agent: Grace\n\nCloses #3',
+  authorAssociation: 'OWNER',
   mergeable: 'MERGEABLE',
   closingIssuesReferences: { nodes: [] },
   comments: { nodes: [] },
@@ -53,7 +58,7 @@ describe('whose a text is', () => {
     ['**Agent: Grace**', null],
     ['Agent:', null],
     ['', null],
-  ])('%o: %s', (text, agent) => expect(agentOf(text)).toBe(agent))
+  ])('%o: %s', (text, agent) => expect(agentOf(comment(text))).toBe(agent))
 })
 
 describe("a reader's word", () => {
@@ -80,6 +85,48 @@ describe("a reader's word", () => {
     ).toEqual({ by: 'Ada', verdict: 'can leave draft', at: day(3), commit: null })
     expect(read(comment('Agent: Ada\nRead: can leave draft at 398e8e4.'))?.commit).toBe('398e8e4')
     expect(read(comment('Agent: Grace\nRead: can leave draft.'))).toBeNull()
+  })
+})
+
+describe('a text by an account the repository has not let in', () => {
+  const outsiders = ['CONTRIBUTOR', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', 'NONE', undefined]
+  const insiders = ['OWNER', 'MEMBER', 'COLLABORATOR']
+  const read = (authorAssociation?: string) => ({
+    ...comment('Agent: Ada\nRead: can leave draft.'),
+    authorAssociation,
+  })
+  const asks = (authorAssociation?: string) => {
+    const body = 'Agent: Ada\n\n## Decide first\n\nRecommendation: yes.'
+    const issue = { ...raw({ body, authorAssociation }), blocking: { nodes: [] } }
+    return parse(answer([], [], 0, [issue])).issues
+  }
+
+  it.each(outsiders)("%s: a pull request's description names no agent, and it stays listed", (by) => {
+    expect(one({ authorAssociation: by })).toMatchObject({ number: 7, agent: null })
+    const merged = { ...raw({ authorAssociation: by }), mergedAt: day(2) }
+    expect(parse(answer([], [merged]), new Date(day(2))).merged).toMatchObject([{ number: 7, agent: null }])
+  })
+
+  it.each(outsiders)('%s: a comment is no read, and takes none back', (by) => {
+    const shown = one({ isDraft: false, comments: { nodes: [read(by)] } })
+    expect(shown.read).toBeNull()
+    expect(canMerge(shown)).toBe(false)
+    const against = { ...comment('Agent: Ada\nRead: changes asked.', 5), authorAssociation: by }
+    expect(canMerge(one({ isDraft: false, comments: { nodes: [read('OWNER'), against] } }))).toBe(true)
+  })
+
+  it.each(outsiders)("%s: an issue's description asks nothing of the owner, and it stays listed", (by) => {
+    expect(asks(by)).toMatchObject([{ number: 7, decides: false, recommendations: [] }])
+  })
+
+  it.each(insiders)('%s: all three count', (by) => {
+    expect(one({ authorAssociation: by }).agent).toBe('Grace')
+    expect(one({ comments: { nodes: [read(by)] } }).read?.by).toBe('Ada')
+    expect(asks(by)).toMatchObject([{ decides: true, recommendations: ['Recommendation: yes.'] }])
+  })
+
+  it('is told apart by what is asked of GitHub, for each of the four lists', () => {
+    expect(buildQuery([APP]).match(/\bbody authorAssociation\b/g)).toHaveLength(4)
   })
 })
 
