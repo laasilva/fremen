@@ -95,6 +95,20 @@ describe('an issue that loses the owner\'s label', () => {
 })
 
 describe('what is pending on a node', () => {
+  it.each([['Edsger', ['across', 'agent:Edsger', 'project:Orchard']], [null, ['project:Orchard']]])(
+    'goes by the owner\'s list for whose an issue for them is, as the canvas does: %s',
+    async (agent, on) => {
+      const hub = new Hub(config)
+      const own = { repository: APP, number: 7, title: '', url: '', openedAt: at, agent, decides: true, recommendations: [], holdsUp: [] }
+      // The list of all is older, and its first line named another agent then.
+      await hub.refreshIssues(async () => ({ issues: [issue(7, { agent: 'Grace', forOwner: { decides: true, recommendations: [] } })], problem: null }))
+      await hub.refreshPulls(async () => ({ open: [], merged: [], issues: [own], problem: null }))
+      const { nodes, issues } = hub.pending()
+      expect(Object.keys(nodes).filter((id) => nodes[id]!.issues.length > 0).toSorted()).toEqual(on)
+      expect(issues[0]!.agent).toBe(agent)
+    },
+  )
+
   it('is an owner\'s issue on the agent it names and on its project, before the list of all issues has it', async () => {
     const hub = new Hub(config)
     const own = { repository: APP, number: 7, title: '', url: '', openedAt: at, agent: 'Edsger', decides: true, recommendations: [], holdsUp: [] }
