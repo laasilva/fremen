@@ -101,6 +101,13 @@ describe('"For you"', () => {
     expect(plain(show())).toContain('Issue 60 orchard-app#60 · waiting 6 days Holds up 3 issues Recommendation: 30 days.')
   })
 
+  it('drops the minutes of a wait past an hour, and the facts keep them', () => {
+    const left = new Date(now + 40_000 - (24 * 60 + 6) * 60_000).toISOString()
+    const all = [merge(pull(41, { outOfDraftAt: left }))]
+    expect(plain(show(null, all))).toContain('out of draft 24 h Can be merged')
+    expect(plain(show(all[0]!.item, all))).toContain('Out of draft 24 h 6 min ago')
+  })
+
   it('says so when nothing waits, and never before GitHub was read', () => {
     expect(plain(show(null, []))).toBe('For you Close Nothing needs you now. GitHub read 40 s ago')
     expect(plain(show(null, [], null))).toBe('For you Close GitHub is not read yet')

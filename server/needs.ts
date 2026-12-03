@@ -59,13 +59,12 @@ function nearest(stack: Stack, needs: NeedsFirst[]): NeedsFirst[] {
 function standsOf(stack: Stack, pull: ReadPull): Stands {
   const why = whyNot(pull)
   if (why) return { can: 'not hers', why }
-  const needs = nearest(stack, stack.get(keyOf(pull))!.needs)
+  const { needs } = stack.get(keyOf(pull))!
   if (needs.length === 0) return { can: 'now' }
-  const waits = needs.flatMap((n) => {
-    const not = whyNot(stack.get(n.name.toLowerCase())!.pull)
-    return not ? { ...n, why: not } : []
-  })
-  return waits.length > 0 ? { can: 'not yet', waits } : { can: 'after', after: needs }
+  const notHers = (n: NeedsFirst) => whyNot(stack.get(n.name.toLowerCase())!.pull)
+  // Looked for among all of them: one that isn't hers counts also when a nearer one is.
+  const waits = nearest(stack, needs.filter(notHers)).map((n) => ({ ...n, why: notHers(n)! }))
+  return waits.length > 0 ? { can: 'not yet', waits } : { can: 'after', after: nearest(stack, needs) }
 }
 
 /** Every open pull request with whether the owner can merge it now, and what its title would release. */
@@ -97,21 +96,26 @@ function repositoriesOf(pulls: OpenPull[], stack: Stack): string[] {
   return order
 }
 
-/** One repository's: a stack from the bottom up, each set in under the one it comes after. */
+/**
+ * One repository's: a stack from the bottom up, each set in under the one it comes after. One that is not in
+ * the list, such as a draft in the middle, still holds its stack together.
+ */
 function inOrder(pulls: OpenPull[], stack: Stack): { pull: OpenPull; depth: 0 | 1 | 2 }[] {
   const all = byTime(pulls, (p) => p.outOfDraftAt ?? p.openedAt)
   const left = new Set(all.map(keyOf))
   const placed: { pull: OpenPull; depth: 0 | 1 | 2 }[] = []
-  const needs = (p: OpenPull) => stack.get(keyOf(p))!.needs.map((n) => n.name.toLowerCase())
-  const isFree = (p: OpenPull) => left.has(keyOf(p)) && !needs(p).some((n) => left.has(n))
+  const below = new Map(all.map((p) => [keyOf(p), under(stack, keyOf(p))]))
+  const isFree = (p: OpenPull) =>
+    left.has(keyOf(p)) && ![...below.get(keyOf(p))!].some((key) => key !== keyOf(p) && left.has(key))
   const place = (pull: OpenPull, depth: 0 | 1 | 2) => {
     left.delete(keyOf(pull))
     placed.push({ pull, depth })
-    for (const p of all) if (isFree(p) && needs(p).includes(keyOf(pull))) place(p, depth === 0 ? 1 : 2)
+    for (const p of all) if (isFree(p) && below.get(keyOf(p))!.has(keyOf(pull))) place(p, depth === 0 ? 1 : 2)
   }
   while (left.size > 0) {
-    // With none free, two need each other. Neither may be missing from the list, so the oldest goes first.
-    place(all.find(isFree) ?? all.find((p) => left.has(keyOf(p)))!, 0)
+    // With none free, some need each other. None may be missing from the list, so the oldest of those goes first.
+    const inCircle = (p: OpenPull) => left.has(keyOf(p)) && below.get(keyOf(p))!.has(keyOf(p))
+    place(all.find(isFree) ?? all.find(inCircle)!, 0)
   }
   return placed
 }

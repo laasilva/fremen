@@ -164,6 +164,7 @@ describe('"For you"', () => {
 
   it('is kept over a reload', () => {
     expect(viewOf({ view: row('x') })).toEqual(row('x'))
+    expect(viewOf({ view: { ...row('x'), node: 'Ada' } })).toEqual(row('x'))
     expect(viewOf({ view: { node: 'Ada', item: 'x', inside: null } })).toEqual(panel('Ada'))
   })
 })

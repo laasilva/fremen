@@ -22,7 +22,11 @@ export function usePanel(of: string, inside: string | null, back: () => void) {
     left.current = null
     const buttons = panel.current.querySelectorAll<HTMLElement>('[data-opens]')
     const button = place && [...buttons].find((b) => b.dataset.opens === place.opens)
-    if (button) panel.current.scrollTop = place.scroll
+    if (button) {
+      panel.current.scrollTop = place.scroll
+      const row = button.closest('.fr-row') ?? button
+      row.scrollIntoView({ block: 'nearest' })
+    }
     const target = button ?? heading.current
     target?.focus({ preventScroll: true })
   }, [inside])
@@ -42,6 +46,10 @@ export function usePanel(of: string, inside: string | null, back: () => void) {
     heading,
     leave: (opens: string) => {
       left.current = { of, scroll: panel.current?.scrollTop ?? 0, opens }
+    },
+    /** It went on to the next thing without going back, so the way back is to the button of that one. */
+    onto: (opens: string) => {
+      left.current = { of, scroll: left.current?.scroll ?? 0, opens }
     },
   }
 }

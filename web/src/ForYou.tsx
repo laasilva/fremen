@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Need, OpenIssue, OpenPull, OwnerIssue, TreeNode } from '../../server/events.ts'
-import { ago, duration } from './ago.ts'
+import { ago, roughly } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { IssueFacts } from './IssueFacts.tsx'
 import { faceOf, itemIn } from './kinds.ts'
@@ -79,7 +79,7 @@ function ToMerge({ needs, now, open }: ListProps) {
                   pull.agent ?? 'No author named',
                   `#${pull.number}`,
                   sizeOf(pull),
-                  `out of draft ${duration(pull.outOfDraftAt ?? pull.openedAt, now)}`,
+                  `out of draft ${roughly(pull.outOfDraftAt ?? pull.openedAt, now)}`,
                 ].join(' · ')}
                 stands={canBeMerged(pull) + cuts(pull)}
                 wait={pull.stands.can !== 'now'}
@@ -107,7 +107,7 @@ function Asked({ needs, now, open, kind, name }: ListProps & { kind: 'decide' | 
             key={item}
             item={item}
             of={issue}
-            facts={`${shortName(issue)} · waiting ${duration(issue.openedAt, now)}`}
+            facts={`${shortName(issue)} · waiting ${roughly(issue.openedAt, now)}`}
             stands={holdsUp(issue)}
             wait={issue.holdsUp.length === 0}
             open={open}
@@ -140,11 +140,15 @@ type Props = {
 
 /** Everything that waits for the owner, in the order to do it. It shows and links, and changes nothing. */
 export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: Props) {
-  const { panel, heading, leave } = usePanel('For you', item, back)
+  const { panel, heading, leave, onto } = usePanel('For you', item, back)
   const found = item === null ? null : itemIn(item, needs, tree, issues)
   if (found) {
     const place = needs.findIndex((n) => n.item === item)
-    const step = (by: number) => open(needs.at((place + by) % needs.length)!.item)
+    const step = (by: number) => {
+      const next = needs.at((place + by) % needs.length)!.item
+      onto(next)
+      open(next)
+    }
     const title = 'pull' in found ? found.pull.title : faceOf(found.issue).title
     return (
       <aside ref={panel} className="fr-panel" aria-label={title}>

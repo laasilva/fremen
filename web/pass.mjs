@@ -92,7 +92,8 @@ async function click(x, y) {
 const FOCUSED = `(() => {
   const e = document.activeElement
   if (!e || e === document.body) return null
-  const r = e.getBoundingClientRect(), style = getComputedStyle(e)
+  // The title of a row is its key, and the frame is round the row.
+  const r = e.getBoundingClientRect(), style = getComputedStyle(e, e.matches('button.fr-row-title') ? '::after' : undefined)
   const at = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2)
   const name = (e.getAttribute('aria-label') ?? e.textContent).trim().replace(/\\s+/g, ' ').slice(0, 60)
   return {
@@ -365,9 +366,29 @@ try {
     if ((await focused())?.name !== 'Next') through.push('the keyboard left the key')
   }
   check('"›" goes through the list in its order and back to the first, and keeps the keyboard', JSON.stringify([...through, await panel()]) !== JSON.stringify([...rows.map((r) => r.name), rows[0].name]) && through)
+  for (const b of [1, 2]) {
+    await page(`document.querySelector('[aria-label=Previous]').click()`)
+    await wait(300)
+  }
+  const last = await panel()
   await accessible('The facts of a thing for you')
   await press('Escape')
   await wait(250)
+  const on = await focused()
+  check('"‹ For you" goes back to the row of the thing that was open, not the one first opened', on?.name !== last || on.hidden ? `it went to ${on?.name}, from ${last}` : on.name === rows[0].name && 'that was the first')
+  check('a press anywhere on a row opens it, and its arrow stays a link', await (async () => {
+    const wrong = []
+    for (const line of ['.fr-row-facts', '.fr-row-state']) {
+      await page(`document.querySelector('.fr-panel .fr-row ${line}').scrollIntoView({ block: 'center' })`)
+      const at = await middle(`.fr-panel .fr-row ${line}`)
+      await click(at.x, at.y)
+      if ((await panel()) !== rows[0].name) wrong.push(`${line} opened ${await panel()}`)
+      await press('Escape')
+      await wait(250)
+    }
+    if (!(await page(`(() => { const a = document.querySelector('.fr-panel .fr-row-out'), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`))) wrong.push('the arrow is under the row')
+    return wrong
+  })())
   await accessible('The list of "For you"')
   await press('Escape')
   await wait(300)

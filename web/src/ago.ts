@@ -9,6 +9,9 @@ export function duration(iso: string, now: number): string {
   return `${Math.floor(hours / 24)} days`
 }
 
+/** On a row of a list, where the minutes past an hour only take room. */
+export const roughly = (iso: string, now: number) => duration(iso, now).replace(/ h \d+ min$/, ' h')
+
 const isDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })

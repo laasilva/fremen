@@ -358,6 +358,26 @@ button.fr-row-title {
 button.fr-row-title:hover {
   text-decoration: underline;
 }
+/* The title is the row's one key, and its area is the whole row. The arrow to GitHub stands above it. */
+.fr-row:has(button.fr-row-title) {
+  position: relative;
+}
+button.fr-row-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+button.fr-row-title:focus-visible {
+  outline: none;
+}
+button.fr-row-title:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.fr-row-out {
+  position: relative;
+  z-index: 1;
+}
 .fr-row-trouble .fr-ic {
   margin-right: var(--space-1);
 }
