@@ -66,6 +66,7 @@ function github(start: number): string {
       isDraft: p.draft ?? false,
       createdAt: ago((p.days ?? 2) * DAY),
       body: `${p.agent ? `Agent: ${p.agent}` : 'No line that names an agent'}\n\nInvented.`,
+      authorAssociation: 'OWNER',
       mergeable: p.mergeable ?? 'MERGEABLE',
       closingIssuesReferences: {
         nodes: p.closes ? [{ number: p.closes, repository: { nameWithOwner: repository } }] : [],
@@ -73,6 +74,7 @@ function github(start: number): string {
       comments: {
         nodes: (p.reads ?? []).map(([by, verdict, commit], n) => ({
           body: `Agent: ${by}\nRead: ${verdict} at ${commit}.`,
+          authorAssociation: 'OWNER',
           createdAt: ago((90 - n * 10) * MINUTE),
         })),
       },
@@ -105,6 +107,7 @@ function github(start: number): string {
       // A minute ago, but never yesterday.
       mergedAt: new Date(Math.max(start - MINUTE, new Date(start).setHours(0, 0, 0, 0))).toISOString(),
       body: `Agent: ${agent}`,
+      authorAssociation: 'OWNER',
     }))
   const issue = (repository: string, number: number, title: string, body: string, blocks: number[]) => ({
     number,
@@ -112,6 +115,7 @@ function github(start: number): string {
     url: `https://github.com/${repository}/issues/${number}`,
     createdAt: ago(6 * DAY),
     body,
+    authorAssociation: 'OWNER',
     blocking: {
       nodes: blocks.map((n) => ({ number: n, state: 'OPEN', repository: { nameWithOwner: repository } })),
     },
@@ -218,6 +222,7 @@ function openIssues(start: number): string {
         url: `https://github.com/${repository}/issues/${i.number}`,
         createdAt: ago(6 * DAY),
         body: `${i.by ? `Agent: ${i.by}\n\n` : ''}${i.for ?? 'Invented.'}`,
+        authorAssociation: 'OWNER',
         milestone: i.milestone ? milestones[i.milestone] : null,
         labels: { nodes: i.for ? [{ name: 'needs: owner' }] : [] },
         assignees: { nodes: i.assigned || i.by ? [{ login: 'example-account' }] : [] },
