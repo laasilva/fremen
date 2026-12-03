@@ -3,6 +3,9 @@ import { clock, duration, roughly } from './ago.ts'
 import { Words } from './Canvas.tsx'
 import { Fact } from './IssueFacts.tsx'
 
+/** An agent of no project works across all of them, as the canvas says. */
+const ACROSS = 'Across every project'
+
 export type StoppedNeed = Extract<Need, { kind: 'stopped' }>
 
 /** "Odile asked a question", or "Odile has a plan to approve". */
@@ -15,7 +18,7 @@ export const answerIn = (agent: string) => `Answer in ${agent}'s session`
 
 /** Its row's line of facts: where, what, and for how long. */
 export const stopFacts = ({ project, stopped }: StoppedNeed, now: number) =>
-  `${project ?? 'No project'} · ${whatOf(stopped)} · ${roughly(stopped.since, now)}`
+  `${project ?? ACROSS} · ${whatOf(stopped)} · ${roughly(stopped.since, now)}`
 
 /** The amber block, on the node and in the panel. */
 export const StopBlock = ({ stopped, now }: { stopped: Stopped; now: number }) => (
@@ -30,7 +33,7 @@ export function StoppedFacts({ need, now }: { need: StoppedNeed; now: number }) 
   return (
     <>
       <h3 className="fr-item-title">{titleOfStop(agent, stopped)}</h3>
-      <p className="fr-mono fr-dim">{agent} · {need.project ?? 'no project'}</p>
+      <p className="fr-mono fr-dim">{agent} · {need.project ?? ACROSS}</p>
       <dl className="fr-facts">
         <Fact name="State" from={`Its session's record ends with a call to ${stopped.tool}, and nothing after it.`}>
           Stopped on you for {duration(stopped.since, now)}

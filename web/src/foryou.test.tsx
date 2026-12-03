@@ -81,6 +81,11 @@ describe('an agent stopped on the owner', () => {
     expect(text).toContain("What it asked stays in its session. Fremen doesn't show it.")
     expect(text).toContain('1 of 8')
   })
+  it('says an agent of no project works across every project, as the canvas does', () => {
+    const across = { ...stopped, project: null }
+    expect(plain(show(null, [across]))).toContain('Odile asked a question Across every project · a question · 12 min')
+    expect(plain(show(across.item, [across]))).toContain('Odile · Across every project')
+  })
   it('has a plan to approve', () => {
     const plan = { ...stopped, stopped: { ...(stopped as Extract<Need, { kind: 'stopped' }>).stopped, on: 'plan' as const, tool: 'ExitPlanMode' } }
     expect(plain(show(null, [plan]))).toContain('Odile has a plan to approve Orchard · a plan to approve · 12 min')

@@ -199,7 +199,7 @@ export function Panel(props: Props) {
           activity={activity}
           now={now}
           talk={talkTo}
-          turns={detail && detail.turns.length > 0 ? <Turns turns={detail.turns} rows={rows} /> : undefined}
+          turns={detail && detail.turns.length > 0 ? <Turns turns={detail.turns} rows={rows} stopped={activity.stopped ?? null} /> : undefined}
         />
       )}
       {spending && <SpendingSection node={node} spending={spending} now={now} />}

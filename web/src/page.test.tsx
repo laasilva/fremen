@@ -512,6 +512,15 @@ describe('more about an agent', () => {
     expect(plain(html(detail()))).toContain('Sessions 1 Working · 22 min Started 09:10 · model-a · effort high orchard-app/server · 61-share-links')
   })
 
+  it('says the call a stop is on has no answer, and any other open call runs', () => {
+    const asks = turn({ calls: [call('q', 'AskUserQuestion', 22, { end: null }), call('b', 'Bash', 21, { end: null })] })
+    const stopped = { on: 'question' as const, tool: 'AskUserQuestion', since: clockAt(19, 22) }
+    const text = plain(html(detail({ turns: [asks] }), { activity: { ...activity, stopped } }))
+    expect(text).toMatch(/AskUserQuestion\s*no answer for \d+ min/)
+    expect(text).toMatch(/Bash\s*running \d+ min/)
+    expect(plain(html(detail({ turns: [asks] })))).toMatch(/AskUserQuestion\s*running \d+ min/)
+  })
+
   it('shows what it knows before the hub has answered', () => {
     const text = plain(html(null))
     expect(text).toContain('Running Bash for 2 min.')

@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Need, Source } from '../../server/events.ts'
+import { needsOf } from '../../server/needs.ts'
 import { ask, News, permission, readOnce, standing, tabTitle, tell, wordsOf } from './notices.ts'
 import { FIRST } from './options.ts'
 import { ViewKey } from './ViewKey.tsx'
@@ -65,6 +66,16 @@ describe('the words of a notice', () => {
     [reader(2), "Only you: Open Kei's session: 2 drafts wait for a read"],
     [reader(1), "Only you: Open Kei's session: 1 draft waits for a read"],
   ])('are the kind and the title of one thing: %#', (need, body) => expect(wordsOf([need])).toEqual({ title: 'Fremen: 1 new for you', body }))
+  it('tell a second question of the same agent as new, after the first was answered', () => {
+    const asked = (minute: number) =>
+      needsOf([], [], [], [{ agent: 'Odile', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion', since: `2030-01-02T10:${minute}:00.000Z` } }])
+    const news = new News()
+    news.take([], true)
+    expect(news.take(asked(10), true)).toHaveLength(1)
+    expect(news.take(asked(10), true)).toEqual([])
+    expect(news.take([], true)).toEqual([])
+    expect(news.take(asked(20), true)).toHaveLength(1)
+  })
   it('say who is stopped on her, and on what, for one', () => {
     const stop = (on: 'question' | 'plan') =>
       ({ kind: 'stopped', item: `stopped:Odile@${on}`, agent: 'Odile', project: 'Orchard', stopped: { on, tool: 'AskUserQuestion', since: 'then' } }) as Need
