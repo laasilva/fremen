@@ -138,8 +138,14 @@ function nameOfRef(word: string, repository: string, beside: boolean): string | 
   return near ? `${repository.replace(/[^/]*$/, '')}${near[1]}#${near[2]}` : null
 }
 
+/** How much of a list, and of the words between "needs" and "first", is read. A longer one can't be read. */
+const LIST = 200
+/** How much of a description is looked through for "needs … first". */
+export const LOOKED = 16_384
+
 /** Several, joined by commas and "and". One that isn't a reference makes the whole list unreadable. */
 function listOf(text: string, repository: string, beside: boolean): Named {
+  if (text.length > LIST) return { names: [], unreadable: true }
   const refs = text.trim().split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => nameOfRef(w, repository, beside))
   return refs.every((r) => r !== null) ? { names: refs, unreadable: false } : { names: [], unreadable: true }
 }
@@ -149,15 +155,30 @@ const both = (all: Named[]): Named => ({
   unreadable: all.some((n) => n.unreadable),
 })
 
-/** "needs … first" in one sentence, with a "#" between: what is said so is never read as nothing. */
-const SAID = /\bneeds\s+((?:(?![.!?](?:\s|$))[^])*?#(?:(?![.!?](?:\s|$))[^])*?)\s+first\b/gi
+/**
+ * The words between "needs" and the next "first" in one sentence, where they hold a "#": what is said so is
+ * never read as nothing. Each step looks at a part of fixed length, so the cost grows only with the text's.
+ */
+function said(text: string): string[] {
+  const found: string[] = []
+  for (const sentence of text.slice(0, LOOKED).split(/[.!?](?=\s|$)/)) {
+    for (const start of sentence.matchAll(/\bneeds\s/gi)) {
+      const from = start.index + start[0].length
+      const window = sentence.slice(from, from + LIST + 8)
+      const end = /\sfirst\b/i.exec(window)
+      const words = end && window.slice(0, end.index).trim()
+      if (words && words.includes('#')) found.push(words)
+    }
+  }
+  return found
+}
 
 /**
  * The pull requests a description names in `needs #N first`. A name before "#" counts as a repository only as
  * `owner/name#N`: in a sentence, "PR#41" is not a repository named PR.
  */
 export const needsFirst = (text: string, repository: string): Named =>
-  both([...text.matchAll(SAID)].map((m) => listOf(m[1]!, repository, false)))
+  both(said(text).map((words) => listOf(words, repository, false)))
 
 /** The pull requests named on a fixed line, `Needs first: #41, owner/name#70.` */
 export const needsLine = (text: Written, repository: string): Named =>
