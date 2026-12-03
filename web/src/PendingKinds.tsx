@@ -93,6 +93,8 @@ export function Part(props: { rows: Rows; name: string; count: number; at: strin
 
 type Draw<T> = (row: T) => ReactNode
 
+const KIND = { pulls: 'Pull requests', issues: 'Issues' }
+
 function KindRows<S extends string, T>(props: {
   kind: Kind<S, T>
   name: 'pulls' | 'issues'
@@ -102,10 +104,10 @@ function KindRows<S extends string, T>(props: {
   apart?: { state: S; inside: (rows: T[]) => ReactNode }
 }) {
   const { kind, name, rows, draw, apart } = props
-  if ('list' in kind) return <ul className="fr-rows">{kind.list.map(draw)}</ul>
+  if ('list' in kind) return <ul className="fr-rows" aria-label={KIND[name]}>{kind.list.map(draw)}</ul>
   return kind.parts.map((p) => (
     <Part key={p.state} rows={rows} name={p.state} count={p.rows.length} at={keyOf(name, p.state)} closed={p.closed}>
-      {apart?.state === p.state ? apart.inside(p.rows) : <ul className="fr-rows">{p.rows.map(draw)}</ul>}
+      {apart?.state === p.state ? apart.inside(p.rows) : <ul className="fr-rows" aria-label={`${KIND[name]}, ${p.state}`}>{p.rows.map(draw)}</ul>}
     </Part>
   ))
 }
@@ -212,7 +214,7 @@ export function IssuesSection({ issues, roster, rows, readAt }: IssuesProps) {
           inside: (all) =>
             byMilestone(all).map((m) => (
               <Part key={m.title} rows={rows} name={m.title} count={m.rows.length} at={keyOf('milestone', m.title)} closed>
-                <ul className="fr-rows">{m.rows.map(draw(true))}</ul>
+                <ul className="fr-rows" aria-label={`Issues not started, ${m.title}`}>{m.rows.map(draw(true))}</ul>
               </Part>
             )),
         }}

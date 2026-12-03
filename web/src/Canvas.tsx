@@ -13,7 +13,7 @@ import {
   type NodeProps,
   type OnNodesChange,
 } from '@xyflow/react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import type {
   Activities,
   Activity,
@@ -150,12 +150,15 @@ export const nodeClass = (node: TreeNode, selected: boolean) =>
 function FlowNode({ data: { node, needs } }: NodeProps<TreeFlowNode>) {
   const now = useNow()
   const { options, selected, activity, spending, select } = useContext(Select)
+  const intoView = useIntoView()
   return (
     <>
       <button
         type="button"
         className={nodeClass(node, selected === node.id)}
         aria-pressed={selected === node.id}
+        data-node={node.id}
+        onFocus={intoView}
         onClick={() => select(node.id)}
       >
         <NodeText
@@ -239,6 +242,51 @@ function Coordinates({ nodes }: { nodes: TreeFlowNode[] }) {
   )
 }
 
+/**
+ * A node the keyboard comes to is moved into view, when the panel or the edge of the screen cut it. The
+ * browser tries to by scrolling the canvas's own boxes, and the library puts them back a moment later. So
+ * they are put back first, or the node would be measured where it doesn't stay.
+ */
+function useIntoView() {
+  const { getViewport, setViewport } = useReactFlow()
+  return (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.matches(':focus-visible')) return
+    for (let box = e.currentTarget.parentElement; box && !box.matches('.under'); box = box.parentElement) {
+      box.scrollTop = 0
+      box.scrollLeft = 0
+    }
+    const [node, canvas] = [e.currentTarget, e.currentTarget.closest('.react-flow')!].map((x) => x.getBoundingClientRect())
+    const by = (low: number, high: number, from: number, to: number) =>
+      low < from + EDGE ? from + EDGE - low : high > to - EDGE ? Math.max(to - EDGE - high, from + EDGE - low) : 0
+    const [top, bottom] = clearOf(e.currentTarget.closest('.fr-canvas')!, canvas!, node!.height)
+    const [x, y] = [by(node!.left, node!.right, canvas!.left, canvas!.right), by(node!.top, node!.bottom, top, bottom)]
+    const view = getViewport()
+    if (x !== 0 || y !== 0) void setViewport({ ...view, x: view.x + x, y: view.y + y })
+  }
+}
+const EDGE = 16
+
+/**
+ * The part of the canvas, from top to bottom, with nothing drawn over it: under the notices, and above the
+ * keys, the figures and the map. A node too tall for that has the whole canvas.
+ */
+function clearOf(area: Element, canvas: DOMRect, height: number): [top: number, bottom: number] {
+  const over = (part: string) => area.querySelector(part)?.getBoundingClientRect()
+  const notes = over('.notes')
+  const top = notes && notes.height > 0 ? notes.bottom : canvas.top
+  const bottom = Math.min(canvas.bottom, ...['.fr-coord', '.map'].flatMap((part) => over(part)?.top ?? []))
+  return height <= bottom - top - 2 * EDGE ? [top, bottom] : [canvas.top, canvas.bottom]
+}
+
+/**
+ * What the library has no setting for. It calls its canvas an application, which takes a screen reader's own
+ * keys away, and this one has no keys. It makes each line a picture, and the order of the nodes says the same.
+ */
+const forScreenReaders = (canvas: HTMLElement | null) => {
+  canvas?.setAttribute('role', 'group')
+  canvas?.querySelector('.react-flow__edges')?.setAttribute('aria-hidden', 'true')
+}
+
 const nodeTypes = { tree: FlowNode }
 const edgeTypes = { trace: Trace }
 
@@ -301,6 +349,7 @@ function Flow({ tree, options, only, needs, activity, spending, selected, select
   return (
     <Select value={{ options, selected, activity, spending, select }}>
       <ReactFlow
+        ref={forScreenReaders}
         nodes={nodes}
         edges={edges}
         onNodesChange={measure}
@@ -316,7 +365,9 @@ function Flow({ tree, options, only, needs, activity, spending, selected, select
         attributionPosition="bottom-center"
         aria-label="The planner, the projects and their agents"
       >
-        <Background variant={BackgroundVariant.Cross} gap={GRID} size={8} />
+        <div aria-hidden="true">
+          <Background variant={BackgroundVariant.Cross} gap={GRID} size={8} />
+        </div>
         <Coordinates nodes={nodes} />
         <MiniMap
           className="map"

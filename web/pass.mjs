@@ -1,0 +1,403 @@
+/**
+ * A pass over the whole page as a person meets it, with no package: a browser that is on this computer, real
+ * mouse and key events, and the accessibility tree that browser computes.
+ *
+ *   ./fremen.sh demo --no-open
+ *   node web/pass.mjs http://127.0.0.1:4748/ [the browser's program]
+ *
+ * It runs on a demo only, and says each thing it looked at. `npm test` has no browser and doesn't run it.
+ * Chrome, Edge and other browsers on Chromium understand it. Firefox doesn't.
+ */
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const USUAL = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+]
+const [url, program = USUAL.find((p) => existsSync(p))] = process.argv.slice(2)
+if (!url || !program) {
+  console.error('Usage: node web/pass.mjs <the address of a demo> [the program of a browser on Chromium]')
+  process.exit(2)
+}
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+const profile = mkdtempSync(join(tmpdir(), 'fremen-pass-'))
+const browser = spawn(program, ['--headless=new', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'])
+let said = ''
+browser.stderr.on('data', (d) => (said += d))
+for (let i = 0; i < 80 && !/ws:\/\/\S+/.test(said); i++) await wait(250)
+const port = /ws:\/\/127\.0\.0\.1:(\d+)/.exec(said)?.[1]
+if (!port) {
+  browser.kill()
+  await wait(500)
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+  console.error('The browser did not start.')
+  process.exit(2)
+}
+const target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')
+const socket = new WebSocket(target.webSocketDebuggerUrl)
+await new Promise((done) => (socket.onopen = done))
+let asked = 0
+const answers = new Map()
+const errors = []
+socket.onmessage = ({ data }) => {
+  const m = JSON.parse(data)
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
+  answers.get(m.id)?.(m.result ?? m.error)
+}
+const send = (method, params = {}) =>
+  new Promise((done) => {
+    answers.set(++asked, done)
+    socket.send(JSON.stringify({ id: asked, method, params }))
+  })
+const page = async (code) => {
+  const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: code, returnByValue: true, awaitPromise: true })
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
+  return result.value
+}
+
+let failed = 0
+let looked = 0
+/** `got` is what is wrong, so an empty list, an empty text, false and undefined are right. */
+function check(what, got) {
+  looked++
+  const wrong = Array.isArray(got) ? got.length > 0 : Boolean(got)
+  if (wrong) failed++
+  console.log(`${wrong ? 'WRONG' : 'right'}  ${what}${wrong ? `\n       ${[got].flat().slice(0, 12).join('\n       ')}` : ''}`)
+}
+
+const KEYS = { Tab: 9, Enter: 13, Escape: 27 }
+async function press(key, shift = false) {
+  const event = { key, code: key, windowsVirtualKeyCode: KEYS[key], modifiers: shift ? 8 : 0 }
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, ...(key === 'Enter' && { text: '\r' }) })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event })
+  await wait(40)
+}
+const mouse = (type, x, y, more = {}) =>
+  send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !more.buttons ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1, ...more })
+async function click(x, y) {
+  await mouse('mouseMoved', x, y)
+  await mouse('mousePressed', x, y, { buttons: 1 })
+  await mouse('mouseReleased', x, y)
+  await wait(700)
+}
+
+/** What the keyboard is on, and whether a person can see that. */
+const FOCUSED = `(() => {
+  const e = document.activeElement
+  if (!e || e === document.body) return null
+  const r = e.getBoundingClientRect(), style = getComputedStyle(e)
+  const at = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2)
+  const name = (e.getAttribute('aria-label') ?? e.textContent).trim().replace(/\\s+/g, ' ').slice(0, 60)
+  return {
+    id: e.dataset.node ?? e.dataset.opens ?? null, tag: e.tagName, name,
+    node: e.dataset.node ?? null, inPanel: e.closest('.fr-panel') !== null, expanded: e.getAttribute('aria-expanded') ?? (e.tagName === 'SUMMARY' ? String(e.parentElement.open) : null),
+    hidden: !(e === at || e.contains(at)), outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
+  }
+})()`
+const focused = () => page(FOCUSED)
+/** Everything Tab reaches from the top of the page, or from where the keyboard is. */
+async function walk(fromTop = true, most = 250) {
+  if (fromTop) await page(`document.activeElement.blur(), getSelection().removeAllRanges(), document.body.setAttribute('tabindex', '-1'), document.body.focus(), document.body.removeAttribute('tabindex')`)
+  const seen = []
+  for (let i = 0; i < most; i++) {
+    await press('Tab')
+    const at = await focused()
+    // After a reload the browser goes from the last thing to the first, with nothing between them.
+    const same = (f) => JSON.stringify([f.tag, f.id, f.name])
+    if (at === null || (!fromTop && !at.inPanel) || (seen.length > 0 && same(at) === same(seen[0]))) break
+    seen.push(at)
+  }
+  return seen
+}
+const unseen = (seen) => seen.filter((f) => f.hidden || !f.outline).map((f) => `${f.name}${f.hidden ? ' is hidden' : ''}${f.outline ? '' : ' has no outline'}`)
+const panel = () => page(`document.querySelector('.fr-panel')?.getAttribute('aria-label') ?? null`)
+const nodes = () => page(`[...document.querySelectorAll('[data-node]')].map((n) => ({ id: n.dataset.node, name: n.querySelector('.fr-name')?.textContent ?? n.textContent.split(' · ')[0] }))`)
+const boxOf = (id) => page(`(() => { const r = document.querySelector('[data-node="' + CSS.escape(${JSON.stringify(id)}) + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+const fit = async () => {
+  await page(`[...document.querySelectorAll('.fr-coord .fr-key')].at(-1).click()`)
+  await wait(400)
+}
+const focusNode = (id) => page(`document.querySelector('[data-node="' + CSS.escape(${JSON.stringify(id)}) + '"]').focus()`)
+const size = (width, height = 1000) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+const media = (light, motion = 'no-preference') =>
+  send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: light }, { name: 'prefers-reduced-motion', value: motion }] })
+
+/** A part of the tree with no name, by the element it stands for. */
+async function described(n) {
+  const { node } = await send('DOM.describeNode', { backendNodeId: n.backendDOMNodeId })
+  const attributes = node?.attributes ?? []
+  return `${n.role.value}: ${node?.nodeName} ${attributes[attributes.indexOf('class') + 1] ?? ''}`
+}
+
+async function accessible(where) {
+  const { nodes: all } = await send('Accessibility.getFullAXTree')
+  const told = all.filter((n) => !n.ignored)
+  const role = (n) => n.role?.value ?? ''
+  const name = (n) => (n.name?.value ?? '').trim()
+  const has = (n, p) => n.properties?.some((q) => q.name === p)
+  const NAMED = /^(button|link|heading|list|image|img|complementary|group|DisclosureTriangle.*)$/
+  // A group that is a closed or open list is named by its key.
+  const nameless = told.filter((n) => NAMED.test(role(n)) && name(n) === '' && !(role(n) === 'group' && !has(n, 'labelledby')))
+  check(`${where}: each key, link, heading, list and picture has a name`, await Promise.all(nameless.map(described)))
+  check(`${where}: each list that opens says whether it is open`, told.filter((n) => /^DisclosureTriangle/.test(role(n)) && !has(n, 'expanded')).map(name))
+  check(`${where}: nothing is an id of the page's own`, told.map(name).filter((n) => /\b(agent|project|session):|rf__/.test(n)))
+  check(`${where}: nothing takes the keys a screen reader uses`, told.filter((n) => role(n) === 'application').map(name))
+  return told.map((n) => ({ role: role(n), name: name(n), pressed: n.properties?.find((p) => p.name === 'pressed')?.value.value }))
+}
+
+try {
+  await send('Runtime.enable')
+  await send('Page.enable')
+  await send('Accessibility.enable')
+  await size(1400)
+  await media('dark')
+  await send('Page.navigate', { url })
+  for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5 && document.querySelectorAll('.fr-strip').length > 2`)); i++) await wait(250)
+  if (!(await page(`/Invented data/.test(document.querySelector('.demo')?.textContent ?? '')`))) throw new Error('This is no demo. The pass runs on invented data only.')
+  await wait(1200)
+  const all = await nodes()
+
+  console.log('\nThe mouse: real events, at the place of the node')
+  const missed = []
+  for (const n of all) {
+    await fit()
+    const { x, y } = await boxOf(n.id)
+    await click(x, y)
+    const open = await panel()
+    if (open !== n.name) missed.push(`${n.name} opened ${open}`)
+    await press('Escape')
+    await wait(250)
+  }
+  check('a click on each node opens its panel', missed)
+  await fit()
+  const moved = () => page(`document.querySelector('.react-flow__viewport').style.transform`)
+  const before = await moved()
+  const from = await boxOf(all[1].id)
+  await mouse('mouseMoved', from.x, from.y)
+  await mouse('mousePressed', from.x, from.y, { buttons: 1 })
+  for (let i = 1; i <= 8; i++) await mouse('mouseMoved', from.x + i * 10, from.y + i * 5, { buttons: 1 })
+  await mouse('mouseReleased', from.x + 80, from.y + 40)
+  await wait(500)
+  check('dragging from a node pans the canvas', before === (await moved()) && 'it did not move')
+  check('dragging from a node opens nothing', await panel())
+  await fit()
+
+  console.log('\nThe keyboard alone')
+  for (const light of ['dark', 'light']) {
+    await media(light)
+    await wait(200)
+    const seen = await walk()
+    check(`${light}: Tab reaches each node, in the order of the page`, JSON.stringify(seen.flatMap((f) => f.node ?? [])) !== JSON.stringify(all.map((n) => n.id)) && seen.flatMap((f) => f.node ?? []))
+    check(`${light}: what the keyboard is on can be seen, and has its outline`, unseen(seen))
+  }
+  await media('dark')
+
+  const lists = await page(`document.querySelectorAll('.fr-bar .drop').length`)
+  for (let i = 0; i < lists; i++) {
+    const key = `document.querySelectorAll('.fr-bar .drop > summary')[${i}]`
+    const name = await page(`(${key}).textContent.trim().slice(0, 20)`)
+    await page(`(${key}).focus()`)
+    await press('Enter')
+    const open = await focused()
+    await press('Escape')
+    const shut = await focused()
+    check(`"${name}" opens with Enter and closes with Escape, and the keyboard stays on it`, !(open.expanded === 'true' && shut.expanded === 'false' && shut.tag === 'SUMMARY'))
+    await page(`(${key}).parentElement.open = true, (${key}).focus()`)
+    const isOpen = await page(`(${key}).parentElement.open`)
+    // Tab, until it is on something that isn't in this list.
+    for (let k = 0; k < 80; k++) {
+      await press('Tab')
+      if (!(await page(`(${key}).parentElement.contains(document.activeElement)`))) break
+    }
+    const left = await page(`!(${key}).parentElement.contains(document.activeElement)`)
+    check(`"${name}" closes when the keyboard leaves it`, !(isOpen && left) ? 'it was never opened and left' : (await page(`(${key}).parentElement.open`)) && 'it stays open')
+    await page(`(${key}).parentElement.open = false`)
+  }
+
+  // With a panel open the canvas is narrower, and "Fit" was for the whole of it.
+  await fit()
+  await focusNode(all[0].id)
+  await press('Enter')
+  await wait(500)
+  const cut = `[...document.querySelectorAll('[data-node]')].filter((n) => { const r = n.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect(); return r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom }).length`
+  const outside = await page(cut)
+  check('a panel cuts some nodes off, so that this looks at the right thing', outside === 0)
+  /** Through every node with Tab, and then back with Shift and Tab. Which of them, if they fit, are not whole in view. */
+  const notInView = async () => {
+    const wrong = []
+    await page(`document.querySelector('.fr-bar .drop.end > summary').focus()`)
+    for (let i = 0; i < 2 * all.length - 1; i++) {
+      await press('Tab', i >= all.length)
+      // The library puts its box back a moment after the browser has scrolled it.
+      await wait(80)
+      const at = await page(`(() => {
+        const e = document.activeElement, r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect()
+        const past = [c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom].map(Math.round)
+        // What is drawn over the canvas: the notices at the top, and the keys, the figures and the map at the bottom.
+        const [notes, ...foot] = ['.notes', '.fr-coord', '.map'].map((s) => document.querySelector(s).getBoundingClientRect())
+        const top = notes.height > 0 ? notes.bottom : c.top, bottom = Math.min(...foot.map((f) => f.top))
+        const near = Math.round(Math.min(r.top - top, bottom - r.bottom))
+        return {
+          node: e.dataset.node ?? null, fits: r.width <= c.width - 32 && r.height <= c.height - 32, past, whole: past.every((p) => p <= 0),
+          clear: r.height > bottom - top - 32 || near >= 15, near,
+        }
+      })()`)
+      if (!at.node || (at.fits && !at.whole)) wrong.push(`${at.node ?? 'no node'}: past the left, right, top and bottom by ${at.past}`)
+      else if (!at.clear) wrong.push(`${at.node}: ${at.near} from what is drawn over the canvas, where 16 is right`)
+    }
+    return wrong
+  }
+  check('Tab moves a node that is out of view into it', await notInView())
+  await press('Escape')
+  await wait(300)
+  // Opened a second time, the page has a notice at the top, about what changed since.
+  await send('Page.reload')
+  for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5 && document.querySelector('.notes').textContent !== ''`)); i++) await wait(250)
+  await wait(1200)
+  check('the page has a notice over the canvas, so that this looks at the right thing', !(await page(`document.querySelector('.notes').textContent !== ''`)))
+  for (const times of [0, 2, 3, 4]) {
+    await fit()
+    for (let i = 0; i < times; i++) {
+      const { x, y } = await page(`(() => { const r = document.querySelector('[aria-label="Zoom in"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+      await click(x, y)
+    }
+    check(`and at ${await page(`document.querySelector('.fr-coord .fr-label').textContent.split(' · ')[0]`)}, whichever edge cut it`, await notInView())
+  }
+  await fit()
+
+  const lost = { open: [], back: [], keys: [], shut: [], inside: [], hidden: [] }
+  for (const n of all) {
+    await fit()
+    await focusNode(n.id)
+    await press('Enter')
+    await wait(500)
+    if ((await panel()) !== n.name) lost.open.push(n.name)
+    const inPanel = await walk(false)
+    lost.hidden.push(...unseen(inPanel).map((w) => `${n.name}: ${w}`))
+    // Each list that is closed opens, shows its rows to Tab, and closes.
+    const closed = inPanel.filter((f) => f.expanded === 'false' && f.tag === 'BUTTON')
+    for (const c of closed) {
+      const key = `[...document.querySelectorAll('.fr-panel button[aria-expanded]')].find((b) => b.textContent.trim().replace(/\\s+/g, ' ').slice(0, 60) === ${JSON.stringify(c.name)})`
+      await page(`(${key}).focus()`)
+      const rows = await page(`document.querySelector('.fr-panel').innerText.length`)
+      await press('Enter')
+      if ((await focused())?.expanded !== 'true' || (await page(`document.querySelector('.fr-panel').innerText.length`)) <= rows) lost.keys.push(`${n.name}: ${c.name}`)
+      await press('Enter')
+      if ((await focused())?.expanded !== 'false') lost.shut.push(`${n.name}: ${c.name}`)
+    }
+    // Each row opens what it is about, and Escape comes back to the same row.
+    for (const r of inPanel.filter((f) => f.id && f.tag === 'BUTTON')) {
+      await page(`document.querySelector('.fr-panel [data-opens="' + CSS.escape(${JSON.stringify(r.id)}) + '"]').focus()`)
+      await press('Enter')
+      await wait(200)
+      const inside = await focused()
+      if (!/^Back to /.test(inside?.name ?? '')) lost.inside.push(`${n.name}: ${r.name}: ${inside?.name}`)
+      await press('Escape')
+      await wait(200)
+      const back = await focused()
+      if (back?.id !== r.id) lost.back.push(`${n.name}: ${r.name}: ${back?.name ?? 'nowhere'}`)
+    }
+    await press('Escape')
+    await wait(300)
+    const back = await focused()
+    if ((await panel()) !== null || back?.node !== n.id) lost.back.push(`${n.name}: the panel: ${back?.name ?? 'nowhere'}`)
+  }
+  check('Enter on each node opens its panel', lost.open)
+  check('in each panel, what the keyboard is on can be seen, and has its outline', lost.hidden)
+  check('each closed list in a panel opens with Enter', lost.keys)
+  check('and closes with it', lost.shut)
+  check('each row opens what it is about', lost.inside)
+  check('Escape goes back to the row, and then to the node', lost.back)
+
+  console.log("\nWhat a screen reader is told: the browser's accessibility tree, not a screen reader")
+  await fit()
+  await accessible('The canvas')
+  await page(`document.querySelectorAll('.drop').forEach((d) => d.removeAttribute('name')), document.querySelectorAll('.drop, .rest').forEach((d) => (d.open = true))`)
+  await wait(200)
+  const open = await accessible('The lists of the bar, open')
+  check('a pressed key is told as pressed', !open.some((n) => n.role === 'button' && n.pressed === 'true'))
+  await page(`document.querySelectorAll('.drop, .rest').forEach((d) => (d.open = false)), document.querySelectorAll('.drop').forEach((d) => d.setAttribute('name', 'bar'))`)
+  for (const n of all) {
+    await focusNode(n.id)
+    await press('Enter')
+    await wait(500)
+    await page(`document.querySelectorAll('.fr-panel button[aria-expanded=false]').forEach((b) => b.click())`)
+    await wait(200)
+    await accessible(`The panel of ${n.name}`)
+    await page(`document.querySelectorAll('.fr-panel button[aria-expanded=true]').forEach((b) => b.click())`)
+    await press('Escape')
+    await wait(200)
+  }
+
+  console.log('\nNarrow and wide')
+  const option = async (name) => {
+    await page(`[...document.querySelectorAll('.fr-switch button, .dropped > .fr-key')].find((b) => b.textContent === ${JSON.stringify(name)}).click()`)
+    await wait(900)
+  }
+  for (const direction of ['Down', 'Right']) {
+    await option(direction)
+    for (const width of [1000, 1240, 1600, 2560]) {
+      await size(width)
+      await wait(300)
+      await fit()
+      check(`${direction}, ${width} wide: nothing is cut or over another, and the page doesn't scroll sideways`, await page(`(() => {
+        const wrong = []
+        if (document.documentElement.scrollWidth > innerWidth) wrong.push('the page scrolls sideways')
+        for (const e of document.querySelectorAll('.fr-bar summary, .fr-bar .fr-key, .fr-bar h1')) {
+          if (!e.checkVisibility() || e.closest('.dropped')) continue
+          const r = e.getBoundingClientRect()
+          if (r.left < 0 || r.right > innerWidth) wrong.push(e.textContent + ' is cut')
+        }
+        const boxes = [...document.querySelectorAll('[data-node]')].map((e) => [e, e.getBoundingClientRect()])
+        for (const [a, p] of boxes) {
+          for (const [b, q] of boxes)
+            if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) wrong.push(a.dataset.node + ' over ' + b.dataset.node)
+          // The brackets stand outside the frame, so it is the words that are looked at.
+          for (const words of a.querySelectorAll('span, strong, div')) {
+            const r = words.getBoundingClientRect()
+            if (r.width > 0 && (r.right > p.right + 1 || r.bottom > p.bottom + 1)) wrong.push(a.dataset.node + ' cuts "' + words.textContent.slice(0, 30) + '"')
+          }
+        }
+        return wrong
+      })()`))
+    }
+  }
+  await option('Reset view')
+
+  console.log('\n"Reduce motion" set')
+  await size(1400)
+  const running = `document.getAnimations().filter((a) => a.playState === 'running').map((a) => (a.animationName ?? a.transitionProperty) + ' on ' + (a.effect.target.className?.baseVal ?? a.effect.target.className))`
+  const usual = await page(running)
+  check('without it, something moves, so that this looks at the right thing', usual.length === 0)
+  for (const light of ['dark', 'light']) {
+    await media(light, 'reduce')
+    await wait(300)
+    const states = [await page(running)]
+    await focusNode(all[0].id)
+    await press('Enter')
+    await wait(300)
+    states.push(await page(running))
+    await press('Escape')
+    for (const name of ['Right', 'Compact', 'Reset view']) {
+      await option(name)
+      states.push(await page(running))
+    }
+    check(`${light}: nothing moves, with the panel open and in each position of the view`, states.flat())
+  }
+
+  check('the page threw nothing', errors)
+} finally {
+  await Promise.race([send('Browser.close'), wait(2000)])
+  browser.kill()
+  await wait(500)
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+}
+console.log(`\n${looked} looked at, ${failed} wrong`)
+process.exit(failed > 0 ? 1 : 0)

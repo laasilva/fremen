@@ -167,10 +167,10 @@ export function WorthKnowing({ known, rows, talk }: { known: Known[]; rows: Rows
         four hours, or says in its first sentence that a decision or something else waits for you. Picked by
         these rules, not by reading them.
       </p>
-      <ul className="fr-rows">{known.slice(0, SEVEN).map(draw)}</ul>
+      <ul className="fr-rows" aria-label="Worth knowing">{known.slice(0, SEVEN).map(draw)}</ul>
       {earlier.length > 0 && (
         <Part rows={rows} name="Earlier" count={earlier.length} at={keyOf('known', 'Earlier')} closed>
-          <ul className="fr-rows">{earlier.map(draw)}</ul>
+          <ul className="fr-rows" aria-label="Worth knowing, earlier">{earlier.map(draw)}</ul>
         </Part>
       )}
     </section>
@@ -186,8 +186,8 @@ const OPEN_CALLS = 4
 export function Turns({ turns: [latest, before], rows }: { turns: Turn[]; rows: Rows }) {
   if (!latest) return null
   const { now } = rows
-  const list = (some: Turn['calls']) => (
-    <ul className="fr-rows calls">
+  const list = (some: Turn['calls'], name: string) => (
+    <ul className="fr-rows calls" aria-label={`Tool calls, ${name}`}>
       {some.map((c) => (
         <li key={c.id} className="fr-call">
           <span className="fr-mono whole">{c.name}</span>
@@ -204,7 +204,7 @@ export function Turns({ turns: [latest, before], rows }: { turns: Turn[]; rows: 
   return (
     <>
       <Part rows={rows} name={runs ? 'This turn' : 'The last turn'} count={latest.count} at="" closed={false}>
-        {list(latest.calls.slice(0, OPEN_CALLS))}
+        {list(latest.calls.slice(0, OPEN_CALLS), 'the latest')}
       </Part>
       {earlier > 0 && (
         <Part
@@ -214,14 +214,14 @@ export function Turns({ turns: [latest, before], rows }: { turns: Turn[]; rows: 
           at={keyOf('turn', 'earlier')}
           closed
         >
-          {list(latest.calls.slice(OPEN_CALLS))}
+          {list(latest.calls.slice(OPEN_CALLS), 'earlier in the turn')}
           {cut(latest)}
         </Part>
       )}
       {before && (
         <>
           <Part rows={rows} name="The turn before" count={before.count} at={keyOf('turn', 'before')} closed>
-            {list(before.calls)}
+            {list(before.calls, 'the turn before')}
             {cut(before)}
           </Part>
           {before.endedAt && (
@@ -241,7 +241,7 @@ export function SessionRows({ detail: { sessions }, now }: { detail: AgentDetail
   return (
     <section>
       <Heading count={sessions.length}>Sessions</Heading>
-      <ul className="fr-rows">
+      <ul className="fr-rows" aria-label="Sessions">
         {sessions.map((s) => (
           <li key={s.id} className="fr-row">
             <div>

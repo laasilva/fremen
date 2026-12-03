@@ -116,7 +116,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
         </div>
         <p className="quiet">{dayWords(strip, now)}</p>
         {turns ?? (
-          <ul className="fr-rows">
+          <ul className="fr-rows" aria-label="Tool calls">
             {calls.map((c) => (
               <li key={c.at + c.name} className="fr-between fr-mono">
                 <span className="whole">{c.name}</span>{' '}
@@ -129,7 +129,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
       {(exchanges.length > 0 || others > 0) && (
         <section>
           <Heading count={`${exchanges.length} ${exchanges.length === 1 ? 'agent' : 'agents'}`}>Messages</Heading>
-          <ul className="fr-rows">
+          <ul className="fr-rows" aria-label="Messages">
             {exchanges.map((e) => (
               <li key={e.with} className="fr-row">
                 <div>
@@ -162,7 +162,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
 export function Messages({ own, said, now }: { own: string; said: Said[]; now: number }) {
   return (
     <>
-      <ul className="talk">
+      <ul className="talk" aria-label="The conversation">
         {said.map((m) => (
           <li key={m.at + m.from} className={m.from === own ? 'own' : 'other'}>
             <strong>{m.from}</strong> <time dateTime={m.at}>{clock(m.at, now)}</time>

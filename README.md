@@ -189,6 +189,12 @@ What a colour means, the words and what the page never shows are the same in eve
 "Only what needs you" leaves the planner, the groups, and the agents with something for you. While it is on, a
 note says how many agents are shown of how many. It isn't kept: the page always opens with everyone.
 
+### With the keyboard
+
+Tab goes through the bar, the nodes and the panel in the order they are read, and a node that is out of view is
+moved into it. Enter opens, and opens and closes a list. Escape takes one step back: out of an open list of the
+bar, from a pull request or a conversation to its row, and from the panel to its node.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
@@ -206,6 +212,18 @@ or the project that holds it, and "Next thing for you" goes on to the next.
 An issue's own lines that start with `Recommendation:` show under it.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
+
+`npm test` has no browser. `web/pass.mjs` goes through the whole page in one that is on your computer: a real
+click on each node, the keyboard alone, the accessibility tree, four widths in both directions, and "reduce
+motion". It needs a browser on Chromium (Chrome or Edge) and Node 22, takes a few minutes, and runs on the demo
+only:
+
+```bash
+./fremen.sh demo --no-open
+node web/pass.mjs http://127.0.0.1:4748/
+```
+
+With WSL and a browser on Windows, run the second with the Node of Windows, from a folder of Windows.
 
 The look is the designer's: every colour, face and size is in `design/system/project/tokens.json`. The
 build writes `web/src/tokens.css` from it, and the parts come from `components/bundle.css` beside it.
