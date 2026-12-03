@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, Need, Spent, TreeNode } from '../../server/events.ts'
 import { useDetail } from './AgentDetail.tsx'
-import { ago } from './ago.ts'
+import { ago, roughlyAgo } from './ago.ts'
 import { useBarLists } from './bar.ts'
 import { Canvas } from './Canvas.tsx'
 import { ForYou, NeedsKey } from './ForYou.tsx'
@@ -235,7 +235,7 @@ export function TopBar({ hub, merged, connected, now, children, spent, view }: B
                 <div>
                   <span className="fr-row-title">{p.title}</span>
                   <span className="fr-row-facts">
-                    {shortName(p)} · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
+                    {shortName(p)} · {p.agent ?? 'no agent named'} · {roughlyAgo(p.mergedAt, now)}
                   </span>
                 </div>
                 <Out url={p.url} title={p.title} />

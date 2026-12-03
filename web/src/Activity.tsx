@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
-import { ago, clock, dateOf, duration, timeOf } from './ago.ts'
+import { ago, clock, dateOf, duration, roughly, roughlyAgo, timeOf } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { Mark } from './Mark.tsx'
 
@@ -120,7 +120,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
             {calls.map((c) => (
               <li key={c.at + c.name} className="fr-between fr-mono">
                 <span className="whole">{c.name}</span>{' '}
-                <span className="fr-dim">{c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}</span>
+                <span className="fr-dim">{c.end ? roughlyAgo(c.at, now) : `running for ${roughly(c.at, now)}`}</span>
               </li>
             ))}
           </ul>
@@ -137,7 +137,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
                     {/* "From" would say that it arrived. */}
                     {e.out ? `To ${e.with}` : e.failed ? `${e.with} wrote` : `From ${e.with}`}
                   </button>{' '}
-                  <span className="fr-mono fr-dim">{ago(e.at, now)}</span>
+                  <span className="fr-mono fr-dim">{roughlyAgo(e.at, now)}</span>
                   {e.failed && <span className="fr-w-bad"> · Could not be delivered</span>}
                   <span className="fr-mono fr-dim"> · {e.count} in all</span>
                   <div className="fr-words">{e.firstLine}</div>

@@ -14,6 +14,7 @@ import { layout } from './layout.ts'
 import { Panel, PullText } from './Panel.tsx'
 import { IssuesSection } from './PendingKinds.tsx'
 import { PullFacts } from './PullFacts.tsx'
+import { UnreleasedSection } from './Unreleased.tsx'
 import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
@@ -795,4 +796,62 @@ describe('spending', () => {
 
 it('says a demo is invented data', () => {
   expect(renderToStaticMarkup(<DemoStrip />)).toContain('Invented data')
+})
+
+describe('time on a row', () => {
+  // Everything happened an hour and twelve minutes before now.
+  const now = later(72 * 60)
+  const rows = (html: string) =>
+    [...html.matchAll(/<(ol|ul) class="[^"]*\bfr-rows\b[^"]*"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '))
+  const merged = { repository: 'example-org/example-app', number: 5, title: 'Merged one', url: 'm5', agent: 'Grace', mergedAt: at }
+  const issue = {
+    repository: 'example-org/example-app', number: 3, title: 'Issue 3', url: 'i3', openedAt: at, labels: [], milestone: null,
+    assignees: [], forOwner: null, agent: 'Grace', blockedBy: [], holdsUp: [],
+  } as OpenIssue
+  const pending = { ...pull, number: 8, url: 'u8', checks: { state: 'pending' as const, at, dated: 'check' as const } }
+  const failed = { ...pull, number: 9, url: 'u9', checks: { state: 'failed' as const, at, dated: 'check' as const } }
+  const call = (id: string, end: string | null) => ({ id, name: 'Bash', at, end, words: null })
+  const detail: AgentDetail = {
+    sessions: [],
+    reply: null,
+    turns: [{ startedAt: at, endedAt: null, count: 2, mostly: ['Bash'], calls: [call('a', null), call('b', at)] }],
+    known: [{ with: 'Ada', at, firstLine: 'A line.', reasons: ['nothing back'], silentSince: at, more: 0 }],
+  }
+  const activity = {
+    calls: [{ name: 'Bash', at, end: null }, { name: 'Read', at, end: at }],
+    lastHour: 2, strip: [], exchanges: [{ with: 'Ada', out: true, at, firstLine: 'A line.', failed: false, count: 1 }], others: 0, lastWrote: null,
+  } as Activity
+  const grace = node('Grace', {
+    holds: {
+      sessions: [], pulls: [pull, pending, failed], merged: [merged], issues: [],
+      unreleased: [{ repository: 'example-org/example-app', release: { name: 'v1.0.0', at }, merged: [merged], cut: false }],
+    },
+  })
+  const panel = renderToStaticMarkup(
+    <Panel {...holding({ pulls: [pull, pending, failed], issues: [{ id: 'issue:example-org/example-app#3', owner: null, issue }], merged: [merged] })}
+      detail={detail} activity={activity} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
+  )
+  const bar = renderToStaticMarkup(<TopBar hub={null} merged={[merged]} connected={false} now={now} />)
+  // Before the hub has sent the agent's turns, the panel lists the calls it has.
+  const early = renderToStaticMarkup(
+    <Panel {...holding({})} activity={activity} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
+  )
+  const unreleased = renderToStaticMarkup(
+    <UnreleasedSection unreleased={grace.holds.unreleased!} rows={{ now, whose: true, open: () => {}, opened: new Set(['unreleased example-org/example-app']), toggle: () => {} }} />,
+  )
+
+  it('has no hours and minutes together on any row, in every kind of row', () => {
+    const all = [panel, bar, early, unreleased].flatMap(rows)
+    expect(all.length).toBe(10)
+    expect(all.filter((r) => /\d+ h \d+ min/.test(r))).toEqual([])
+    for (const words of [
+      'opened 1 h ago', 'Checks passed 1 h ago', 'Checks pending for 1 h', 'merged 1 h ago', 'Nothing back for 1 h', 'running 1 h', 'running for 1 h', 'Grace · #5 · merged 1 h ago', 'example-app#5 · Grace · 1 h ago', 'To Ada 1 h ago',
+    ]) expect(all.join(' | ')).toContain(words)
+  })
+
+  it('keeps the full time in a pull request\'s and an issue\'s facts', () => {
+    const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    expect(plain(renderToStaticMarkup(<PullFacts pull={pending} now={now} />))).toContain('1 h 12 min')
+    expect(plain(renderToStaticMarkup(<IssueFacts issue={{ id: 'issue:example-org/example-app#3', owner: null, issue }} now={now} />))).toContain('1 h 12 min')
+  })
 })

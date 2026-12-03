@@ -1,5 +1,5 @@
 import type { MergedPull, Unreleased } from '../../server/events.ts'
-import { ago } from './ago.ts'
+import { ago, roughlyAgo } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { mergedSince } from './holding.ts'
 import { Out } from './Mark.tsx'
@@ -14,7 +14,7 @@ const MergedRows = ({ merged, label, rows }: { merged: MergedPull[]; label: stri
           <span className="fr-row-title">{p.title}</span>
           <span className="fr-row-facts">
             {rows.whose && `${p.agent ?? 'No author named'} · `}
-            #{p.number} · merged {ago(p.mergedAt, rows.now)}
+            #{p.number} · merged {roughlyAgo(p.mergedAt, rows.now)}
           </span>
         </div>
         <Out url={p.url} title={p.title} />

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Need, OpenPull } from '../../server/events.ts'
-import { ago } from './ago.ts'
+import { ago, roughlyAgo } from './ago.ts'
 import { Words } from './Canvas.tsx'
 import { Heading } from './Heading.tsx'
 import { itemOf, summaryParts } from './holding.ts'
@@ -185,7 +185,7 @@ export function IssuesSection({ issues, roster, rows, readAt }: IssuesProps) {
       return (
         <Row key={i.id} rows={rows} id={i.id} title={face.title} url={face.url} look={i.owner ? ' you' : ''}>
           <span className="fr-row-facts">
-            {[shortName(face), !inNotStarted && standing(i, rows.whose, roster), ago(face.openedAt, rows.now)]
+            {[shortName(face), !inNotStarted && standing(i, rows.whose, roster), roughlyAgo(face.openedAt, rows.now)]
               .filter(Boolean)
               .join(' · ')}
           </span>
