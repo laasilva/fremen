@@ -7,6 +7,7 @@ import { faceOf, itemIn } from './kinds.ts'
 import { Out } from './Mark.tsx'
 import { closedFor, ReaderFacts, titleOf, waits } from './ReaderFacts.tsx'
 import { PullFacts } from './PullFacts.tsx'
+import { answerIn, stopFacts, StoppedFacts, titleOfStop } from './StoppedFacts.tsx'
 import { canBeMerged, shortName, sizeOf } from './standing.ts'
 import { usePanel } from './usePanel.ts'
 
@@ -109,7 +110,7 @@ const ReaderRow = ({ item, reader, now, open }: { item: string; reader: ClosedRe
 )
 
 function Asked({ needs, now, open, kinds, name }: ListProps & { kinds: Need['kind'][]; name: string }) {
-  const asked = needs.flatMap((n) => (n.kind !== 'merge' && kinds.includes(n.kind) ? n : []))
+  const asked = needs.flatMap((n) => (n.kind !== 'merge' && n.kind !== 'stopped' && kinds.includes(n.kind) ? n : []))
   if (asked.length === 0) return null
   return (
     <section>
@@ -141,6 +142,30 @@ function Asked({ needs, now, open, kinds, name }: ListProps & { kinds: Need['kin
   )
 }
 
+/** First: an agent does nothing until she answers. There is nothing to open on GitHub. */
+function StoppedOnYou({ needs, now, open }: ListProps) {
+  const stopped = needs.flatMap((n) => (n.kind === 'stopped' ? n : []))
+  if (stopped.length === 0) return null
+  return (
+    <section>
+      <Heading count={stopped.length}>Stopped on you</Heading>
+      <ol className="fr-rows" aria-label="Stopped on you">
+        {stopped.map((n) => (
+          <Row
+            key={n.item}
+            item={n.item}
+            of={{ title: titleOfStop(n.agent, n.stopped) }}
+            facts={stopFacts(n, now)}
+            stands={answerIn(n.agent)}
+            wait={false}
+            open={open}
+          />
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 type Props = {
   needs: Need[]
   tree: TreeNode
@@ -166,7 +191,11 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
       onto(next)
       open(next)
     }
-    const title = 'pull' in found ? found.pull.title : 'issue' in found ? faceOf(found.issue).title : titleOf(found.reader)
+    const title =
+      'pull' in found ? found.pull.title
+      : 'issue' in found ? faceOf(found.issue).title
+      : 'stopped' in found ? titleOfStop(found.stopped.agent, found.stopped.stopped)
+      : titleOf(found.reader)
     return (
       <aside ref={panel} className="fr-panel" aria-label={title}>
         <div className="fr-between">
@@ -192,6 +221,7 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
         {'pull' in found && <PullFacts pull={found.pull} now={now} />}
         {'issue' in found && <IssueFacts issue={found.issue} now={now} />}
         {'reader' in found && <ReaderFacts reader={found.reader} now={now} />}
+        {'stopped' in found && <StoppedFacts need={found.stopped} now={now} />}
       </aside>
     )
   }
@@ -221,6 +251,7 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
           {readAt ? `GitHub read ${ago(readAt, now)}` : 'GitHub is not read yet'}
         </span>
       </p>
+      <StoppedOnYou {...list} />
       <ToMerge {...list} />
       <Asked {...list} kinds={['decide']} name="To decide" />
       <Asked {...list} kinds={['do', 'open']} name="Only you can do" />

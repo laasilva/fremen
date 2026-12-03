@@ -45,6 +45,7 @@ const after = (...numbers: number[]): Pick<ReadPull, 'needsFirst'> => ({
 /** A row of the list in one line: its kind and number, how far it is set in, and where it stands. */
 function line(n: Need): string {
   if (n.kind === 'open') return `open ${n.reader.name}`
+  if (n.kind === 'stopped') return `stopped ${n.agent}`
   if (n.kind !== 'merge') return `${n.kind} ${n.issue.number}`
   const { stands, number } = n.pull
   const names = (all: NeedsFirst[]) => all.map((a) => a.name.split('#')[1]).join(',')

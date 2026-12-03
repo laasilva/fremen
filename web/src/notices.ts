@@ -19,11 +19,14 @@ export class News {
   }
 }
 
-/** Closed readers come from the sessions. Where those can't be read there are none, and nothing to wait for. */
+/**
+ * Closed readers come from the sessions, and a session stopped on her from what they did. Where those can't be
+ * read there are none, and nothing to wait for.
+ */
 export function readOnce(sources: Source[]): boolean {
   const of = (id: Source['id']) => sources.find((s) => s.id === id)
-  const sessions = of('sessions')
-  return of('github')?.lastReadAt != null && (sessions?.lastReadAt != null || sessions?.problem != null)
+  const tried = (id: Source['id']) => of(id)?.lastReadAt != null || of(id)?.problem != null
+  return of('github')?.lastReadAt != null && tried('sessions') && tried('activity')
 }
 
 const KIND: Record<Need['kind'], [one: string, several: string]> = {
@@ -31,9 +34,11 @@ const KIND: Record<Need['kind'], [one: string, several: string]> = {
   decide: ['To decide', 'to decide'],
   do: ['Only you', 'only you can do'],
   open: ['Only you', 'only you can do'],
+  stopped: ['Stopped on you', 'stopped on you'],
 }
 
 function thing(need: Need): string {
+  if (need.kind === 'stopped') return `${need.agent} is stopped on you`
   if (need.kind === 'open') return `${titleOf(need.reader)}: ${waiting(need.reader)}`
   const of = need.kind === 'merge' ? need.pull : need.issue
   return `${of.title} · ${shortName(of)}`
@@ -42,6 +47,8 @@ function thing(need: Need): string {
 /** The notice for what one reading brought. It has nothing that the page doesn't show. */
 export function wordsOf(fresh: Need[]): { title: string; body: string } {
   const [first] = fresh
+  if (first?.kind === 'stopped' && fresh.length === 1)
+    return { title: `Fremen: ${first.agent} is stopped on you`, body: first.stopped.on === 'plan' ? 'A plan to approve' : 'A question' }
   const counts = [...new Set(fresh.map((n) => KIND[n.kind][1]))].map(
     (name) => `${fresh.filter((n) => KIND[n.kind][1] === name).length} ${name}`,
   )

@@ -53,7 +53,9 @@ export function itemIn(
   needs: Need[],
   tree: TreeNode,
   issues: OpenIssue[],
-): { pull: OpenPull } | { issue: AnyIssue } | { reader: ClosedReader } | null {
+): { pull: OpenPull } | { issue: AnyIssue } | { reader: ClosedReader } | { stopped: Extract<Need, { kind: 'stopped' }> } | null {
+  const stopped = needs.find((n) => n.item === id && n.kind === 'stopped')
+  if (stopped?.kind === 'stopped') return { stopped }
   const reader = needs.find((n) => n.item === id && n.kind === 'open')
   if (reader?.kind === 'open') return { reader: reader.reader }
   const held = allNodes(tree).map((n) => n.holds)

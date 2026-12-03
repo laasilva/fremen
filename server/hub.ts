@@ -198,7 +198,11 @@ export class Hub {
       const { roster } = this.#config
       const named = this.#sessions && new Set(this.#sessions.flatMap((s) => s.name ?? []))
       const readers = closedReaders(roster, named, this.#pulls.open, this.#lastOpen)
-      const needs = needsOf(this.#pulls.open, this.#pulls.issues, readers)
+      const stopped = roster.flatMap((a) => {
+        const s = this.#activity[a.name]?.stopped
+        return s ? { agent: a.name, project: a.project, stopped: s } : []
+      })
+      const needs = needsOf(this.#pulls.open, this.#pulls.issues, readers, stopped)
       if (JSON.stringify(needs) !== JSON.stringify(this.#needs)) {
         this.#needs = needs
         this.#send('needs', needs)
@@ -206,7 +210,7 @@ export class Hub {
       const tree = buildTree(
         roster,
         this.#sessions,
-        { ...this.#pulls, others: this.#issues, readers },
+        { ...this.#pulls, others: this.#issues, readers, stopped },
         this.#config.repositories,
         this.#lastOpen,
         this.#folders,
