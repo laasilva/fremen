@@ -293,7 +293,7 @@ describe('a node', () => {
     for (const status of ['idle', 'open', 'closed', 'unknown'] as const) expect(isWorking(node({ status }), called(2), now)).toBe(false)
     expect(isWorking(node({ type: 'project', status: null }), {}, now)).toBe(false)
     const drawn = (to: TreeNode) => {
-      const props = { data: { to }, targetHandleId: 'side', sourceX: 0, sourceY: 0, targetX: 20, targetY: 50 }
+      const props = { data: { to }, targetHandleId: 'agent', sourceX: 0, sourceY: 0, targetX: 20, targetY: 50 }
       return renderToStaticMarkup(<svg><Trace {...(props as unknown as Parameters<typeof Trace>[0])} /></svg>)
     }
     expect(drawn(busy)).toContain('fr-flow')
@@ -302,10 +302,18 @@ describe('a node', () => {
 })
 
 it('cuts every corner of a trace at 45 degrees, and marks where it meets the bar', () => {
-  expect(traceOf('side', { sourceX: 10, sourceY: 50, targetX: 22, targetY: 120 })).toEqual({ path: 'M10 50V112l8 8H22', pad: null })
-  expect(traceOf('top', { sourceX: 400, sourceY: 100, targetX: 100, targetY: 150 })).toEqual({ path: 'M400 100V132H108l-8 8V150', pad: [400, 132] })
-  expect(traceOf('top', { sourceX: 400, sourceY: 100, targetX: 600, targetY: 150 }).path).toBe('M400 100V132H592l8 8V150')
-  expect(traceOf('top', { sourceX: 400, sourceY: 100, targetX: 400, targetY: 150 }).path).toBe('M400 100V150')
+  expect(traceOf('agent', { sourceX: 10, sourceY: 50, targetX: 22, targetY: 120 })).toEqual({ path: 'M10 50V112l8 8H22', pad: null })
+  expect(traceOf('group', { sourceX: 400, sourceY: 100, targetX: 100, targetY: 150 })).toEqual({ path: 'M400 100V132H108l-8 8V150', pad: [400, 132] })
+  expect(traceOf('group', { sourceX: 400, sourceY: 100, targetX: 600, targetY: 150 }).path).toBe('M400 100V132H592l8 8V150')
+  expect(traceOf('group', { sourceX: 400, sourceY: 100, targetX: 400, targetY: 150 }).path).toBe('M400 100V150')
+  // With less room than a corner it doesn't come back on itself.
+  expect(traceOf('group', { sourceX: 400, sourceY: 100, targetX: 403, targetY: 150 }).path).toBe('M400 100V132H400l3 3V150')
+})
+
+it('turns the traces with the tree', () => {
+  expect(traceOf('agent', { sourceX: 534, sourceY: 10, targetX: 682, targetY: 22 }, 'right')).toEqual({ path: 'M534 10H674l8 8V22', pad: null })
+  expect(traceOf('group', { sourceX: 244, sourceY: 200, targetX: 288, targetY: 30 }, 'right')).toEqual({ path: 'M244 200H270V38l8 -8H288', pad: [270, 200] })
+  expect(traceOf('group', { sourceX: 244, sourceY: 200, targetX: 288, targetY: 370 }, 'right').path).toBe('M244 200H270V362l8 8H288')
 })
 
 it('reads out the real zoom and how far the view has moved', () => {

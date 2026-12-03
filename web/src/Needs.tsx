@@ -58,6 +58,7 @@ export function NeedsList({ needs, now, open }: { needs: Need[]; now: number; op
         <summary className="fr-key">Needs you 0</summary>
       )}
       <div className="dropped">
+      {needs.length === 0 && <p>Nothing needs you now.</p>}
       {ranks.map((rank) => (
         <section key={rank}>
           <Heading>{HEADING[rank]}</Heading>

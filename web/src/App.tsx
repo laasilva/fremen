@@ -8,16 +8,19 @@ import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
 import { NeedsList, SinceLine } from './Needs.tsx'
+import { useOptions } from './options.ts'
 import { Panel } from './Panel.tsx'
 import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
 import { gone, useSteps } from './steps.ts'
 import { useHub, useNow } from './useHub.ts'
+import { ViewKey } from './ViewKey.tsx'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
   const { hub, tree, merged, needs, pending, activity, spending, connected } = useHub()
   const now = useNow()
+  const [options, choose] = useOptions()
   const [view, steps] = useSteps()
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
   const open = (item: string) => {
@@ -39,49 +42,59 @@ export function App() {
   const place = needs.findIndex((n) => n.item === view.item)
   const following = place >= 0 ? needs[place + 1] : undefined
   return (
-    <main className="fr">
+    <main className="fr" data-texture={options.lines}>
       {hub?.demo && <DemoStrip />}
       <div className="fr-screen">
-      <TopBar hub={hub} merged={merged} connected={connected} now={now} spent={spending && everyone(spending)}>
-        <NeedsList needs={needs} now={now} open={open} />
-      </TopBar>
-        <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
-          {tree && (
-            <Canvas
-              tree={tree}
+        <TopBar
+          hub={hub}
+          merged={merged}
+          connected={connected}
+          now={now}
+          spent={spending && everyone(spending)}
+          view={<ViewKey options={options} choose={choose} />}
+        >
+          <NeedsList needs={needs} now={now} open={open} />
+        </TopBar>
+        <div className="under">
+          <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
+            {tree && (
+              <Canvas
+                tree={tree}
+                options={options}
+                needs={needs}
+                activity={activity}
+                spending={spending}
+                selected={view.node}
+                moveTo={moveTo}
+                select={(id) => steps.go({ node: id, item: null, inside: null })}
+              />
+            )}
+            <div className="notes">
+              <Problems hub={hub} now={now} />
+              <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
+            </div>
+          </div>
+          {tree && node && pending && held && (
+            <Panel
+              node={node}
+              project={projectOf(tree, node)}
+              held={held}
+              roster={rosterOf(tree)}
+              issuesReadAt={olderIssues(hub)}
               needs={needs}
-              activity={activity}
+              activity={node.type === 'agent' ? activity[node.name] : undefined}
+              detail={detail}
+              issues={pending.issues}
               spending={spending}
-              selected={view.node}
-              moveTo={moveTo}
-              select={(id) => steps.go({ node: id, item: null, inside: null })}
+              item={view.item}
+              inside={view.inside}
+              now={now}
+              open={(inside) => steps.go({ ...view, inside })}
+              back={steps.back}
+              next={following ? () => open(following.item) : null}
             />
           )}
-          <div className="notes">
-            <Problems hub={hub} now={now} />
-            <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
-          </div>
         </div>
-        {tree && node && pending && held && (
-          <Panel
-            node={node}
-            project={projectOf(tree, node)}
-            held={held}
-            roster={rosterOf(tree)}
-            issuesReadAt={olderIssues(hub)}
-            needs={needs}
-            activity={node.type === 'agent' ? activity[node.name] : undefined}
-            detail={detail}
-            issues={pending.issues}
-            spending={spending}
-            item={view.item}
-            inside={view.inside}
-            now={now}
-            open={(inside) => steps.go({ ...view, inside })}
-            back={steps.back}
-            next={following ? () => open(following.item) : null}
-          />
-        )}
       </div>
     </main>
   )
@@ -135,54 +148,59 @@ const Problems = ({ hub, now }: Pick<Props, 'hub' | 'now'>) =>
       </p>
     ))
 
-type BarProps = Props & { children?: ReactNode; spent?: Spent | null }
+type BarProps = Props & { children?: ReactNode; spent?: Spent | null; view?: ReactNode }
 
 /** The hub's name, what waits for the owner, today's figures, and how fresh each source is. */
-export function TopBar({ hub, merged, connected, now, children, spent }: BarProps) {
+export function TopBar({ hub, merged, connected, now, children, spent, view }: BarProps) {
   return (
     <header className="fr-bar">
-      <h1 className="fr-wordmark">Fremen</h1>
-      {children}
-      <details className="drop" name="bar">
-        <summary className="fr-key">Merged today: {merged.length}</summary>
-        <ul className="dropped fr-rows">
-          {merged.map((p) => (
-            <li key={p.url} className="fr-row">
-              <div>
-                <span className="fr-row-title">{p.title}</span>
-                <span className="fr-row-facts">
-                  {shortName(p)} · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
-                </span>
-              </div>
-              <Out url={p.url} title={p.title} />
-            </li>
-          ))}
-        </ul>
-      </details>
-      <div className="fr-readout">
-        {spent && (
-          <span>
-            Today, everyone: <b>{figure(spent)}</b>
-          </span>
-        )}
+      <div className="keys">
+        <h1 className="fr-wordmark">Fremen</h1>
+        {children}
+        <details className="drop" name="bar">
+          <summary className="fr-key">Merged today: {merged.length}</summary>
+          <ul className="dropped fr-rows">
+            {merged.map((p) => (
+              <li key={p.url} className="fr-row">
+                <div>
+                  <span className="fr-row-title">{p.title}</span>
+                  <span className="fr-row-facts">
+                    {shortName(p)} · {p.agent ?? 'no agent named'} · {ago(p.mergedAt, now)}
+                  </span>
+                </div>
+                <Out url={p.url} title={p.title} />
+              </li>
+            ))}
+          </ul>
+        </details>
+        {view}
       </div>
-      <details className="drop end" name="bar">
-        <summary className="fresh">
-          {connected && <Lamp of="live" />}
-          <span role="status" className={connected ? undefined : 'fr-w-bad'}>
-            {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
-          </span>{' '}
-          {hub && <span className="fr-mono">Last update {ago(hub.sentAt, now)}</span>}
-        </summary>
-        <ul className="dropped">
-          {hub?.sources.map((s) => (
-            <li key={s.id}>
-              {reading(s, now)}
-              {s.problem && <strong className="fr-w-bad"> {s.problem}</strong>}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <div className="state">
+        <div className="fr-readout">
+          {spent && (
+            <span>
+              Today, everyone: <b>{figure(spent)}</b>
+            </span>
+          )}
+        </div>
+        <details className="drop end" name="bar">
+          <summary className="fresh">
+            {connected && <Lamp of="live" />}
+            <span role="status" className={connected ? undefined : 'fr-w-bad'}>
+              {connected ? 'Connected to the hub.' : 'Not connected. Is the hub running?'}
+            </span>{' '}
+            {hub && <span className="fr-mono">Last update {ago(hub.sentAt, now)}</span>}
+          </summary>
+          <ul className="dropped">
+            {hub?.sources.map((s) => (
+              <li key={s.id}>
+                {reading(s, now)}
+                {s.problem && <strong className="fr-w-bad"> {s.problem}</strong>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      </div>
     </header>
   )
 }

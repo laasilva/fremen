@@ -12,9 +12,21 @@ body {
   flex-direction: column;
   height: 100vh;
 }
+/* The bar is as high as its rows, and the canvas and the panel have what is left. */
 .fr-screen {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.under {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.under > .fr-canvas,
+.under > .fr-panel {
+  top: 0;
 }
 
 /* The type of each part is its token, so a change of the token is seen. */
@@ -98,7 +110,8 @@ a {
 a.fr-key {
   text-decoration: none;
 }
-.fr-panel > .fr-key {
+.fr-panel > .fr-key,
+.dropped > .fr-key {
   align-self: flex-start;
 }
 section {
@@ -128,9 +141,31 @@ section {
 
 /* The bar. Each list lies over the canvas, under its key, and above the notes and the panel. */
 .fr-bar {
+  position: relative;
+  box-sizing: border-box;
+  height: auto;
+  min-height: var(--bar-height);
+  flex: none;
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: var(--space-2);
+  padding-block: var(--space-2);
   z-index: 7;
 }
+/* The name and the keys, and the figures and the hub's state. Where both don't fit, the second is a row of its own. */
+.keys,
+.state {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+}
+.keys {
+  flex-grow: 1;
+}
 .fr-readout {
+  margin-left: 0;
   text-transform: none;
 }
 .drop {
@@ -155,6 +190,18 @@ section {
 .end .dropped {
   left: auto;
   right: 0;
+}
+/* A list wouldn't fit under its own key, so it starts at the bar's edge. */
+@media (max-width: 1040px) {
+  .drop {
+    position: static;
+  }
+  .drop .dropped {
+    top: 100%;
+    left: var(--space-4);
+    right: auto;
+    max-width: calc(100% - 2 * var(--space-4));
+  }
 }
 /* As high as a key, so that its list stands where the others do. */
 .fresh {
@@ -383,4 +430,11 @@ button.fr-row-title:hover {
 }
 [data-theme='day'] .demo {
   color: var(--raised);
+}
+
+/* The view's options: a name, and its switch. */
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
