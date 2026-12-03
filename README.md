@@ -170,7 +170,8 @@ never in "For you".
 - "Since" counts what merged into the repository's main branch after the commit that release was made from.
   It goes by time, so a release made from another branch is counted as if made from the main branch.
 - With GitHub's releases it is the one GitHub marks as the latest, which leaves out drafts and pre-releases.
-  With tags it is the newest tag of the pattern, of the last 100 that start as the pattern does.
+  With tags it is the newest tag of the pattern, of the last 100 that start as the pattern does. `v*` also
+  takes a tag such as `v2.4.0-rc1`; `v*.*.*` doesn't take `v2.4`, and no pattern tells a pre-release apart.
 - The project's node says "5 merged, not released". Only the 50 merged last are asked for, so with more
   than that it says "50+".
 - A repository with no release yet says "orchard-app · no release yet", opens to nothing, and adds nothing
