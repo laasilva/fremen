@@ -16,6 +16,7 @@
     &show=agent                   more about an agent (issue #45): a working agent and an idle one
     &show=run                     what waits for the owner, in the order to do it (issue #61): the list "Needs you"
                                   opens, one pull request of the run, what isn't released, and the notice
+    &show=stopped                 a session stopped on the owner, and the plan's limits (issue #62)
   The tokens come from ../system/project/tokens.json through tokens.css (run ../system/build.py),
   the parts from ../system/project/components/bundle.css and bundle.js.
 -->
@@ -37,7 +38,9 @@
   document.documentElement.dataset.theme = q.get('light') === 'day' ? 'day' : 'night';
   if (q.get('texture') === 'off') document.documentElement.dataset.texture = 'off';
   var root = document.getElementById('root'), F = window.Fremen, A = F.demo.agents;
-  if (q.get('show') === 'run') {
+  if (q.get('show') === 'stopped') {
+    root.innerHTML = F.Stopped();
+  } else if (q.get('show') === 'run') {
     root.innerHTML = F.Run();
   } else if (q.get('show') === 'agent') {
     root.innerHTML = F.AgentPanel();

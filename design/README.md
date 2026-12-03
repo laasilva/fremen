@@ -42,7 +42,7 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent` or `run`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent`, `run` or `stopped`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
@@ -52,6 +52,7 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/panels-night.png`, `panels-daylight.png` | Everything pending, by kind: an agent's panel, a project's, the same with "Not started" opened, and an issue's facts. `?show=panels` |
 | `look/renders/agent-night.png`, `agent-daylight.png` | More about an agent: a working agent and an idle one. `?show=agent` |
 | `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
+| `look/renders/stopped-night.png`, `stopped-daylight.png` | A session stopped on the owner, and the plan's limits: the bar at four levels, two stopped nodes, the list, an agent's panel, and the limits opened. `?show=stopped` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -300,6 +301,8 @@ Until now the key walked her items one at a time. It now opens **"For you"** in 
 
 In this list no row carries the "for you" block: every row is hers, and the amber edge says it.
 
+**Opening a row still shows where it belongs.** When a row's facts open, the canvas moves so that the item's agent, or its project, is in view, and that node is ringed. "‹" and "›" do the same when the node changes. The link back at the top is "‹ For you". At none, "Needs you" stays a plain key that opens to "Nothing needs you now."
+
 ### The merge run
 
 She merges in sittings. A sitting needs the pull requests in the order they can be merged, so:
@@ -326,6 +329,7 @@ A draft with no reader's line at its last commit can't move while none of its re
 
 - The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does.
 - It stops when the reader's session opens, or when the drafts get their line from another reader.
+- Among the things only she can do it sorts by how long its oldest waiting draft has been without a read. The row still says how long the session has been closed.
 - The hub learns who reads whose work from its roster: each agent has `readers`, the names who read its pull requests. An agent with none listed never raises this.
 
 ### A notice on the desktop
@@ -335,6 +339,7 @@ So that the page need not be watched, the browser shows a notice when something 
 - **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide".
 - **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing.
 - A press on it brings the page forward and opens "For you".
+- **Not while the page is in front and can be seen.** The count on the page and in the tab changes, and that is enough.
 - **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that."
 - **The tab's title carries the count,** "(10) Fremen", whether notices are on or off, and "Fremen" alone at none.
 - A notice shows a pull request's or an issue's title, which is on GitHub. It never shows anything the page itself doesn't show.
@@ -343,7 +348,7 @@ So that the page need not be watched, the browser shows a notice when something 
 
 Where a merge releases nothing by itself, the project's panel has "Not released" after "Merged today": for each such repository "orchard-app · since v1.4.2" with its count, opening to the merged pull requests, newest first, and one line with when that release was made. The project's node says "5 merged, not released" in plain ink.
 
-It is not amber and it is not in "For you": nothing waits. It says what a release would carry on the day she wants one. A repository where a merge is the release has no such section. The hub's configuration says which kind a repository is and how its last release is found.
+It is not amber and it is not in "For you": nothing waits. It says what a release would carry on the day she wants one. A repository where a merge is the release has no such section. One that releases by hand and has no release yet says "orchard-app · no release yet", doesn't open, and adds nothing to the node. The hub's configuration says which kind a repository is and how its last release is found.
 
 ### What each of the five reads
 
@@ -354,6 +359,40 @@ It is not amber and it is not in "For you": nothing waits. It says what a releas
 | A closed reader | The reader's lines on a draft | `readers` for each agent of the roster |
 | The notice | Nothing new | Nothing: on or off is kept in the browser, with the view's options |
 | Not released | The last release and what merged since | Which repositories release by hand, and how a release is marked |
+
+## A session stopped on her, and the plan's limits
+
+For issue #62, the second part of what the owner decided on 2026-12-03. Drawn in `look/renders/stopped-night.png` and `stopped-daylight.png`. Both things come from Claude Code only through a setting on the machine, which is the owner's to allow and to type; the page says what it shows without it.
+
+### Stopped on you
+
+A session is stopped on the owner in two cases, and the hub says which:
+
+| Case | How the hub knows | Needs the setting |
+| --- | --- | --- |
+| **A permission:** the session asked to use a tool and waits for yes or no | A hook on Claude Code's own notice that a permission is waiting | Yes |
+| **A question:** the session asked her something and waits for the answer | The session's record, which the hub already follows: the tool that asks has no answer yet | No |
+
+**Finished and idle is not "stopped".** An agent that ended its turn and waits is "Idle", as today. Most idle agents wait for another agent, not for her, so Claude Code's notice for an idle session is not used and nothing turns amber for it.
+
+- **On the node:** the amber block, "Stopped on you · 4 min", first in its line of words. The line above says "Wants to run Bash" or "Asked with AskUserQuestion". The node keeps its pull requests' colour, and its state stays what Claude Code reports.
+- **In "For you":** a kind of its own, "Stopped on you", first, before "To merge". An agent is doing nothing until she answers. The longest wait first. A row says "Tomas wants to run Bash", then "Orchard · a permission · 4 min", then "Answer in Tomas's session". It has no arrow: there is nothing on GitHub.
+- **In the agent's panel,** under "Now": the block, the tool's name, when it was asked, and, for a command, the agent's own one-line description of it under "Tomas says of the command", as the owner allowed for the panel. Then where to answer.
+- **A notice at once,** not at the next reading of GitHub: "Fremen: Tomas is stopped on you", "A permission, to run Bash". Once for each stop.
+- **It clears when the session's record moves again:** an answer, yes or no, or a new message. A session that closes stops counting.
+
+**What the hub keeps from the hook:** that it is a permission, which session, and when. **Never:** the notice's sentence, the command, a question's words, or what a tool was given. A notice from a session outside the hub's folders is dropped.
+
+**Without the hook** the page still shows a question, and says nothing about permissions: a session waiting on one looks like one running a long tool, as today. The list of sources says "Permissions: not told. The hook isn't set."
+
+### The plan's limits
+
+Every agent draws on one account, so a limit reached stops all of them at once. Claude Code hands the figures to the status line's program and to nothing else.
+
+- **In the bar,** before today's spending: "5 h", ten cells, "62%", "again 14:10"; then "Week", ten cells, "31%". The figures are a key that opens "Plan limits" in the panel: both limits with when each starts again, how old the figures are and which session they came from, and "One account: every agent here draws on the same limits."
+- **Plain until a limit is reached.** Near a limit the figure says so and nothing is wrong yet. At a limit: the triangle and the trouble colour, "The 5-hour limit is reached. Every agent is stopped until 14:10.", and one notice.
+- **How old.** The status line runs while a session works, so with every agent idle the figures age. Past ten minutes the bar says "read 25 min ago" after them.
+- **Without the status line** the bar says "Plan limits not read" and shows no figure. The hub can't know the size of the plan, so it guesses none.
 
 ## The panel
 
@@ -572,6 +611,7 @@ Started with no folder listed, the hub does not start: it says in the terminal w
 | #5 activity | The strip of the day on a node, the activity and messages in `agent-panel.png`, `conversation.png` |
 | #6 cost | The spending line on nodes, `project-panel.png`, and "Spending without a bill" |
 | #61 what waits for her | "What waits for her, in the order to do it": `look/renders/run-night.png`, `run-daylight.png`, and the part `Run` |
+| #62 stopped on her, and limits | "A session stopped on her, and the plan's limits": `look/renders/stopped-night.png`, `stopped-daylight.png`, and the parts `Stopped` and `Meter` |
 
 ## Open
 

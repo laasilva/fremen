@@ -55,5 +55,9 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L49 | 2026-12-03 | A closed reader is the owner's to open: one item for each reader, not for each draft, in "Only you can do" and on the reader's node. The roster says who reads whose work. | Design |
 | L50 | 2026-12-03 | A notice on the desktop for what is newly hers: one for each reading, off until turned on under "View", never for "Worth knowing" or a falling count. The tab's title carries the count. | Design |
 | L51 | 2026-12-03 | "Merged, not released" is plain ink on the project and never in "For you": nothing waits. | Design |
+| L52 | 2026-12-03 | Opening a row of "For you" still moves the canvas to its agent's or project's node and rings it; a closed reader sorts by its oldest waiting draft; no notice while the page is in front; a repository with no release yet says so and lists nothing. Four cases the build issues raised. | Design |
+| L53 | 2026-12-03 | "Stopped on you" has two cases: a permission, known through a hook, and a question, known from the session's record without one. Finished and idle is not "stopped" and is never amber. | Design |
+| L54 | 2026-12-03 | "Stopped on you" is first in "For you" and on the node's words, raises its notice at once, and clears when the session's record moves. The hub keeps the kind, the session and the time from the hook, and never its sentence or the command. | Design |
+| L55 | 2026-12-03 | The plan's limits are plain figures in the bar, each with ten cells and when it starts again; the trouble colour only at a limit; their age shown past ten minutes; and with no status line, "not read" and no figure, since the hub can't know the plan's size. | Design |
 
-The next number is L52.
+The next number is L56.
