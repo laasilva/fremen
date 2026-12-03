@@ -40,7 +40,7 @@ export function pendingOn(node: TreeNode, tree: TreeNode, pending: Pending, merg
     pulls: ids.pulls.flatMap((id) => pulls.get(id) ?? []),
     issues: [...new Set([...own, ...ids.issues])]
       .map((id): AnyIssue => ({ id, owner: owners.get(id) ?? null, issue: read.get(id) ?? null }))
-      // Read as the owner's and not in the fresher list now: closed, or no longer hers.
+      // Read as the owner's, and not in the fresher list, which wasn't read whole: nothing says what it is now.
       .filter((i) => i.owner !== null || (i.issue !== null && i.issue.forOwner === null))
       .toSorted((a, b) => faceOf(a).openedAt.localeCompare(faceOf(b).openedAt)),
     merged: ids.merged.flatMap((id) => done.get(id) ?? []),

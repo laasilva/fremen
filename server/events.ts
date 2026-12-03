@@ -144,7 +144,7 @@ export type SessionInfo = {
   startedAt: string | null
   /** The desktop app's own id for the session. */
   desktopId: string | null
-  /** Set only for a session the roster doesn't know. Its recorded name is never sent. */
+  /** From the workspace folder down, and only for a session the roster doesn't know. Its recorded name is never sent. */
   folder: string | null
 }
 

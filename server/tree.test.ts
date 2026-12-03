@@ -175,14 +175,16 @@ describe('the tree', () => {
   })
 
   it('holds a session outside the roster by its folder, never by its recorded name', () => {
-    const tree = buildTree(config.roster, [open('1', 'Please fix the sign-up page'), open('2', null)])
+    const sessions = [open('1', 'Please fix the sign-up page'), { ...open('2', null), folder: '/work/example' }, { ...open('3', null), folder: '/elsewhere/secret' }]
+    const tree = buildTree(config.roster, sessions, undefined, [], new Map(), ['/work/example'])
     const strangers = tree.children.at(-1)!
     expect(strangers.name).toBe('Not in the roster')
     expect(strangers.children.map((c) => c.holds.sessions[0]!.folder)).toEqual([
-      '/work/example/app',
-      '/work/example/app',
+      'app',
+      'example',
+      null,
     ])
-    expect(JSON.stringify(tree)).not.toContain('sign-up')
+    for (const word of ['sign-up', '/work', 'secret']) expect(JSON.stringify(tree)).not.toContain(word)
   })
 
   it('claims nothing about a status it does not know', () => {

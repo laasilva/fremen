@@ -1,6 +1,6 @@
 import type { Agent, Repository } from './config.ts'
 import type { Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, TreeNode } from './events.ts'
-import type { OpenSession } from './sessions/read.ts'
+import { shownFolder, type OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
 export type FromGitHub = {
@@ -20,15 +20,15 @@ const statusOf = (s: OpenSession): Status =>
 
 /**
  * Claude Code can make a session's name from the first thing typed, so no name is sent: an agent's
- * is the roster's, and a session the roster doesn't know shows its folder.
+ * is the roster's, and a session the roster doesn't know shows its folder, from the workspace folder down.
  */
-const sessionInfo = (s: OpenSession, known: boolean): SessionInfo => ({
+const sessionInfo = (s: OpenSession, folder: string | null): SessionInfo => ({
   id: s.id,
   status: statusOf(s),
   since: iso(s.statusSince),
   startedAt: iso(s.startedAt),
   desktopId: s.desktopId,
-  folder: known ? null : s.folder,
+  folder,
 })
 
 /** Names repeat, so an agent can have several sessions. The busiest one speaks for it. */
@@ -53,8 +53,8 @@ const branch = (
   children,
 })
 
-const strangerNode = (s: OpenSession): TreeNode => {
-  const session = sessionInfo(s, false)
+const strangerNode = (s: OpenSession, folders: string[]): TreeNode => {
+  const session = sessionInfo(s, shownFolder(s.folder, folders))
   return {
     ...branch('group', `session:${s.id}`, 'Unnamed session', [], { sessions: [session] }),
     type: 'session',
@@ -79,6 +79,8 @@ export function buildTree(
   github: FromGitHub = NOTHING,
   repositories: Repository[] = [],
   lastOpen: Map<string, string> = new Map(),
+  /** The workspace folders, under every name they have. */
+  folders: string[] = [],
 ): TreeNode {
   const planner = roster.find((a) => a.plans)
   if (!planner) throw new Error('The roster has no planner.')
@@ -89,7 +91,7 @@ export function buildTree(
     const own = (sessions ?? [])
       .filter((s) => s.name === agent.name)
       .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
-      .map((s) => sessionInfo(s, true))
+      .map((s) => sessionInfo(s, null))
     const pulls = github.open.filter((p) => p.agent === agent.name)
     const merged = github.merged.filter((p) => p.agent === agent.name)
     return {
@@ -140,7 +142,7 @@ export function buildTree(
   const strangers = (sessions ?? []).filter((s) => s.name === null || !known.has(s.name))
   const beside = [
     branch('group', 'noproject', 'No project', [], heldBy(null)),
-    branch('group', 'strangers', 'Not in the roster', strangers.map(strangerNode)),
+    branch('group', 'strangers', 'Not in the roster', strangers.map((s) => strangerNode(s, folders))),
   ].filter(
     (n) =>
       n.children.length > 0 ||

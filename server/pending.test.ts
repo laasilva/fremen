@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig } from './config.ts'
-import type { OpenPull } from './events.ts'
+import type { OpenPull, OwnerIssue } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
 import { Hub } from './hub.ts'
 import { pendingOf } from './pending.ts'
@@ -45,6 +45,53 @@ it('says of an issue what the others and the pull requests say of it', () => {
     holdsUp: [],
   })
   expect(issues[1]).toMatchObject({ forOwner, holdsUp: [`${APP}#7`] })
+})
+
+describe('an issue that loses the owner\'s label', () => {
+  const forOwner = { decides: true, recommendations: [] }
+  const labelled = issue(7, { forOwner, labels: ['needs: owner', 'bug'], assignees: ['x'] })
+  const owners = (...numbers: number[]): OwnerIssue[] =>
+    numbers.map((number) => ({ repository: APP.toUpperCase(), number, title: '', url: '', openedAt: at, agent: null, decides: true, recommendations: [], holdsUp: [] }))
+  const look = (issues: OwnerIssue[], problem: string | null = null) => async () => ({ open: [], merged: [], issues, problem })
+
+  it('stays in its project without the label at the next look, and no longer waits for them', async () => {
+    const hub = new Hub(config)
+    await hub.refreshPulls(look(owners(7)))
+    await hub.refreshIssues(async () => ({ issues: [labelled, issue(8, { blockedBy: [{ name: `${APP}#7`, title: '', open: true }] })], problem: null }))
+    expect(hub.pending().issues[0]).toMatchObject({ forOwner, labels: ['needs: owner', 'bug'] })
+    expect(hub.pending().issues[1]!.blockedBy[0]!.forOwner).toBe(true)
+    expect(hub.needs()).toHaveLength(1)
+
+    await hub.refreshPulls(look([]))
+    const { issues, nodes } = hub.pending()
+    expect(issues[0]).toMatchObject({ forOwner: null, labels: ['bug'], assignees: ['x'] })
+    expect(issues[1]!.blockedBy[0]).toMatchObject({ open: true, forOwner: false })
+    expect(nodes['project:Orchard']!.issues).toContain(`issue:${APP}#7`)
+    expect(hub.needs()).toEqual([])
+    // As the page has it: in the state its other facts give it.
+    const project = hub.tree().children.find((n) => n.id === 'project:Orchard')!
+    const shown = pendingOn(project, hub.tree(), hub.pending(), []).issues
+    expect(shown.map((i) => [i.issue!.number, issueState(i)])).toEqual([[7, 'In progress'], [8, 'Blocked']])
+  })
+
+  it('keeps it while GitHub has not been read, or not whole', async () => {
+    const hub = new Hub(config)
+    await hub.refreshIssues(async () => ({ issues: [labelled], problem: null }))
+    expect(hub.pending().issues[0]!.forOwner).toEqual(forOwner)
+    await hub.refreshPulls(look([], 'One repository was not read.'))
+    expect(hub.pending().issues[0]!.forOwner).toEqual(forOwner)
+  })
+
+  it('keeps one that was just added, which the owner\'s list is too old to have', async () => {
+    let minute = 0
+    const hub = new Hub(config, false, () => new Date(2030, 0, 1, 10, minute++))
+    await hub.refreshPulls(look([]))
+    await hub.refreshIssues(async () => ({ issues: [labelled], problem: null }))
+    await hub.refreshPulls(() => Promise.reject(new Error('GitHub did not answer.')))
+    expect(hub.pending().issues[0]!.forOwner).toEqual(forOwner)
+    await hub.refreshPulls(look([]))
+    expect(hub.pending().issues[0]!.forOwner).toBeNull()
+  })
 })
 
 describe('what is pending on a node', () => {

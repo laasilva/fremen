@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { isAbsolute, relative } from 'node:path'
+import { basename, isAbsolute, relative } from 'node:path'
 import { parseSessions } from './command.ts'
 import type { ProcessCheck } from './process.ts'
 import type { Recorded } from './registry.ts'
@@ -33,6 +33,13 @@ export function bothNames(folder: string): string[] {
 export function isInside(folder: string, path: string): boolean {
   const way = relative(folder, path)
   return way === '' || (way !== '..' && !way.startsWith('../') && !isAbsolute(way))
+}
+
+/** From the workspace folder down, so that no full path reaches the page. Outside of them it is nothing. */
+export function shownFolder(path: string, folders: string[]): string | null {
+  const inside = folders.filter((f) => isInside(f, path)).toSorted((a, b) => b.length - a.length)[0]
+  if (inside === undefined) return null
+  return relative(inside, path) || basename(inside)
 }
 
 /** The open sessions whose folder is inside a workspace folder. The rest are dropped here, first. */
