@@ -169,7 +169,9 @@ page. No database at first: memory, and a small local file of how far each trans
   `Read: changes asked.` The reader names the commit read when possible,
   `Read: can leave draft at 398e8e4.`, so the hub can tell exactly whether the pull request changed
   since; without a commit it compares dates. The hub reads these lines, here and in the
-  repositories it watches.
+  repositories it watches. It counts a fixed line only when its account is an owner, a member or a
+  collaborator of that repository, because anyone can write on a public one. A text by any other
+  account stays listed, with no agent and no read.
 - **A pull request that must merge after another says so on a line of its own,** under the
   `Agent:` line: `Needs first: #44, #46.`, or `Needs first: owner/name#70.` for one in another
   repository. No line when it needs nothing. The hub's merge run orders stacks by it. (Proposed
