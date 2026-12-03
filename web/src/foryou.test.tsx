@@ -1,0 +1,160 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands, TreeNode } from '../../server/events.ts'
+import { ForYou, NeedsKey } from './ForYou.tsx'
+import { PullFacts } from './PullFacts.tsx'
+
+// Every agent, repository and pull request here is invented.
+const APP = 'example-org/orchard-app'
+const SITE = 'example-org/lantern-site'
+const at = (day: number) => `2030-01-${String(day).padStart(2, '0')}T10:00:00.000Z`
+const now = Date.parse(at(10))
+const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
+  repository: APP,
+  number,
+  title: `Pull ${number}`,
+  url: `u${number}`,
+  agent: 'Tomas',
+  draft: false,
+  openedAt: at(1),
+  read: { by: 'Ines', verdict: 'can leave draft', at: at(8), commit: '3f2a91c' },
+  changedSinceRead: false,
+  checks: { state: 'passed', at: at(8), dated: 'check' },
+  conflicts: false,
+  size: { added: 96, removed: 12, files: 4 },
+  outOfDraftAt: at(7),
+  needsFirst: [],
+  stands: { can: 'now' },
+  release: null,
+  ...change,
+})
+const first = (number: number, from: NeedsFirst['from'] = 'base', repository = APP): NeedsFirst => ({ name: `${repository}#${number}`, from })
+const merge = (p: OpenPull, depth: 0 | 1 | 2 = 0): Need => ({ kind: 'merge', item: `pull:${p.repository}#${p.number}`, pull: p, depth })
+const ask = (kind: 'decide' | 'do', number: number, change: Partial<OwnerIssue> = {}): Need => ({
+  kind,
+  item: `issue:${APP}#${number}`,
+  issue: { repository: APP, number, title: `Issue ${number}`, url: `i${number}`, openedAt: at(4), agent: null, decides: kind === 'decide', recommendations: [], holdsUp: [], ...change },
+})
+const needs: Need[] = [
+  merge(pull(41, { release: { word: 'update', cuts: 'minor' } })),
+  merge(pull(42, { stands: { can: 'after', after: [first(41)] }, release: { word: 'docs', cuts: null } }), 1),
+  merge(pull(46, { stands: { can: 'after', after: [first(42, 'line')] }, agent: null, size: { added: 1, removed: 0, files: 1 } }), 2),
+  merge(pull(21, { repository: SITE, stands: { can: 'not yet', waits: [{ ...first(20, 'base', SITE), why: 'a draft' }] } })),
+  ask('decide', 60, { holdsUp: ['a/b#1', 'a/b#2', 'a/b#3'], recommendations: ['Recommendation: 30 days.'] }),
+  ask('decide', 63),
+  ask('do', 62, { holdsUp: ['a/b#1'] }),
+]
+const tree: TreeNode = {
+  id: 'agent:Mara', type: 'agent', name: 'Mara', role: 'Planner', status: 'idle', since: null, summary: null, children: [],
+  holds: { sessions: [], pulls: [pull(50, { stands: { can: 'not hers', why: 'a draft' } })], merged: [], issues: [] },
+}
+const show = (item: string | null = null, all = needs, readAt: string | null = at(10)) =>
+  renderToStaticMarkup(
+    <ForYou needs={all} tree={tree} issues={[]} readAt={readAt} now={now + 40_000} item={item} open={() => {}} back={() => {}} />,
+  )
+const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replace(/\s+/g, ' ').trim()
+
+describe('"For you"', () => {
+  it('has three kinds with their counts, and how many can be merged now', () => {
+    const text = plain(show())
+    expect(text).toContain('For you Close 7 things · GitHub read 40 s ago')
+    expect(text).toContain('To merge 4 · 1 can go now')
+    expect(text).toContain('To decide 2')
+    expect(text).toContain('Only you can do 1')
+    expect(plain(show(null, needs.slice(4, 6)))).not.toMatch(/To merge|Only you/)
+  })
+
+  it('numbers the whole run, by repository, with a stack set in from the bottom up', () => {
+    const html = show()
+    expect([...html.matchAll(/<li class="fr-row you( after-\d)?"><span class="fr-ord">(\d)</g)].map((m) => [m[2], m[1]])).toEqual([
+      ['1', undefined],
+      ['2', ' after-1'],
+      ['3', ' after-2'],
+      ['4', undefined],
+    ])
+    expect(plain(html)).toMatch(/orchard-app 3 1 Pull 41 .* lantern-site 1 4 Pull 21 /)
+  })
+
+  it('says of each its size, its wait, where it stands, and the release where a title chooses one', () => {
+    const text = plain(show())
+    expect(text).toContain('Tomas · #41 · +96 −12 in 4 files · out of draft 3 days Can be merged · cuts a minor release')
+    expect(text).toContain('After #41 · cuts no release')
+    expect(text).toContain('No author named · #46 · +1 −0 in 1 file · out of draft 3 days After #42 ')
+    expect(text).toContain('Not yet: waits for #20, a draft ')
+  })
+
+  it('has only what can be done now in full ink, and no amber block on a row', () => {
+    const html = show()
+    expect([...html.matchAll(/fr-row-state( wait)?">([^<]+)/g)].map((m) => `${m[2]}${m[1] ?? ''}`)).toEqual([
+      'Can be merged · cuts a minor release',
+      'After #41 · cuts no release wait',
+      'After #42 wait',
+      'Not yet: waits for #20, a draft wait',
+      'Holds up 3 issues',
+      'Holds up nothing wait',
+      'Holds up 1 issue',
+    ])
+    expect(html).not.toContain('fr-you')
+  })
+
+  it('says how long a decision has waited, and keeps its recommendation', () => {
+    expect(plain(show())).toContain('Issue 60 orchard-app#60 · waiting 6 days Holds up 3 issues Recommendation: 30 days.')
+  })
+
+  it('says so when nothing waits, and never before GitHub was read', () => {
+    expect(plain(show(null, []))).toBe('For you Close Nothing needs you now. GitHub read 40 s ago')
+    expect(plain(show(null, [], null))).toBe('For you Close GitHub is not read yet')
+  })
+})
+
+describe('the facts of one of them', () => {
+  it('have the way back, the place in the list, and a key each way', () => {
+    const html = show(needs[1]!.item)
+    expect(plain(html)).toMatch(/^‹ For you 2 of 7 ‹ › Pull 42 orchard-app#42 · a pull request · Tomas Can merge After #41/)
+    expect(html).toMatch(/aria-label="Previous".*aria-label="Next"/)
+    expect(plain(show(needs[4]!.item))).toMatch(/^‹ For you 5 of 7 ‹ › Issue 60 .*Waits for you: a decision/)
+  })
+
+  it('stay when it is no longer the owner\'s, and say so', () => {
+    expect(plain(show(`pull:${APP}#50`))).toMatch(/^‹ For you No longer for you Pull 50/)
+  })
+
+  it.each([
+    [{ can: 'now' }, 'Can be merged Out of draft, read, checks passed, no conflict, and nothing it needs is open.'],
+    [{ can: 'after', after: [first(41)] }, "After #41 Its base is #41's branch, and #41 is open."],
+    [
+      { can: 'after', after: [first(41, 'line'), first(7, 'words', 'example-org/orchard-api')] },
+      'After #41 and orchard-api#7 Its description has the line "Needs first:" with #41, and #41 is open. Its description says it needs orchard-api#7 first, and orchard-api#7 is open.',
+    ],
+    [{ can: 'not yet', waits: [{ ...first(40), why: 'in trouble' }] }, "Not yet: waits for #40, in trouble Its base is #40's branch, and #40 is open."],
+    [{ can: 'not hers', why: 'a draft' }, 'Not yet: a draft It is yours when it is out of draft and read'],
+  ] as [Stands, string][])('say whether it can be merged, and from what: %#', (stands, words) => {
+    expect(plain(renderToStaticMarkup(<PullFacts pull={pull(1, { stands })} now={now} />))).toContain(`Can merge ${words}`)
+  })
+
+  it('name what it needs where the hub cannot see whether that is open', () => {
+    const html = renderToStaticMarkup(<PullFacts pull={pull(1, { needsFirst: [first(3, 'line', 'example-org/api')] })} now={now} />)
+    expect(plain(html)).toContain('nothing it needs is open where the hub looks: api#3.')
+  })
+
+  it('say the size, when it left draft, its checks, who read it and the release', () => {
+    const facts = (change: Partial<OpenPull>) => plain(renderToStaticMarkup(<PullFacts pull={pull(1, change)} now={now} />))
+    const text = facts({ release: { word: 'fix', cuts: 'patch' } })
+    expect(text).toContain('Size +96 −12 in 4 files Out of draft 3 days ago Checks Passed 2 days ago At its last commit.')
+    expect(text).toContain('Read By Ines at 3f2a91c Its last commit. Written 2 days ago.')
+    expect(text).toContain('Release A patch release Its title starts with "fix". Opened 9 days ago')
+    expect(text).not.toContain('Conflicts')
+    expect(facts({ release: { word: 'docs', cuts: null } })).toContain('Release None Its title starts with "docs", which cuts none.')
+    expect(facts({})).not.toContain('Release')
+    expect(facts({ changedSinceRead: true })).toContain('Changed since.')
+    expect(facts({ draft: true, outOfDraftAt: null, read: null })).toMatch(/Out of draft No, it is a draft .*Read No Read line/)
+    expect(facts({ conflicts: true })).toContain('Conflicts Yes')
+    expect(facts({ conflicts: null })).toContain('Conflicts Not known yet')
+  })
+})
+
+it('"Needs you" is the owner\'s amber only when something waits, and says whether its list is open', () => {
+  const key = (count: number, open = false) => renderToStaticMarkup(<NeedsKey count={count} open={open} press={() => {}} />)
+  expect(key(1)).toMatch(/class="fr-needs" aria-expanded="false".*◆.*Needs you 1/)
+  expect(key(0, true)).toMatch(/class="fr-key" aria-expanded="true"> Needs you 0</)
+})

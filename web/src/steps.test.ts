@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Source } from '../../server/events.ts'
 import { CANVAS, gone, Steps, viewOf, type View } from './steps.ts'
 
-const panel = (node: string, item: string | null = null): View => ({ node, item, inside: null })
+const panel = (node: string): View => ({ node, forYou: false, inside: null })
 const talk = (node: string, id: string): View => ({ ...panel(node), inside: { what: 'talk', id } })
 const facts = (node: string, id: string): View => ({ ...panel(node), inside: { what: 'facts', id } })
 
@@ -54,7 +54,7 @@ describe('the browser\'s back button and Escape', () => {
     const button = browser()
     const escape = browser()
     const seen = [button, escape].map((b) => {
-      b.steps.go(panel('Ada', 'x'))
+      b.steps.go(panel('Ada'))
       b.steps.go(inside)
       return [0, 1].map(() => {
         if (b === button) b.backButton()
@@ -65,7 +65,7 @@ describe('the browser\'s back button and Escape', () => {
         return b.shown()
       })
     })
-    expect(seen[0]).toEqual([panel('Ada', 'x'), CANVAS])
+    expect(seen[0]).toEqual([panel('Ada'), CANVAS])
     expect(seen[1]).toEqual(seen[0])
     expect([button.depth(), escape.depth()]).toEqual([0, 0])
   })
@@ -86,9 +86,9 @@ describe('the browser\'s back button and Escape', () => {
     b.steps.go(panel('Grace'))
     expect(b.depth()).toBe(1)
     b.steps.go(talk('Grace', 'Ada'))
-    b.steps.go(panel('Alan', 'x'))
+    b.steps.go(panel('Alan'))
     b.settle()
-    expect([b.shown(), b.depth()]).toEqual([panel('Alan', 'x'), 1])
+    expect([b.shown(), b.depth()]).toEqual([panel('Alan'), 1])
     b.backButton()
     expect(b.shown()).toEqual(CANVAS)
   })
@@ -120,6 +120,51 @@ describe('the browser\'s back button and Escape', () => {
     expect(b.shown()).toEqual(panel('Ada'))
     b.forwardButton()
     expect(b.shown()).toEqual(talk('Ada', 'Grace'))
+  })
+})
+
+describe('"For you"', () => {
+  const list: View = { node: null, forYou: true, inside: null }
+  const row = (id: string): View => ({ ...list, inside: { what: 'facts', id } })
+
+  it('is one step from the canvas, and the facts of a row one more, however many were gone through', () => {
+    const b = browser()
+    b.steps.go(list)
+    for (const id of ['x', 'y', 'z']) b.steps.go(row(id))
+    expect([b.shown(), b.depth()]).toEqual([row('z'), 2])
+    b.steps.back()
+    b.settle()
+    expect(b.shown()).toEqual(list)
+    b.backButton()
+    expect([b.shown(), b.depth()]).toEqual([CANVAS, 0])
+  })
+
+  it('takes the place of a node\'s panel, and a node\'s panel takes its place', () => {
+    const b = browser()
+    b.steps.go(panel('Ada'))
+    b.steps.go(facts('Ada', 'x'))
+    b.steps.go(list)
+    b.settle()
+    expect([b.shown(), b.depth()]).toEqual([list, 1])
+    b.steps.go(row('x'))
+    b.steps.go(panel('Grace'))
+    b.settle()
+    expect([b.shown(), b.depth()]).toEqual([panel('Grace'), 1])
+  })
+
+  it('has the list between the canvas and the facts, when it is on its way out', () => {
+    const b = browser()
+    b.steps.go(list)
+    b.steps.back()
+    b.steps.go(row('x'))
+    b.settle()
+    b.backButton()
+    expect(b.shown()).toEqual(list)
+  })
+
+  it('is kept over a reload', () => {
+    expect(viewOf({ view: row('x') })).toEqual(row('x'))
+    expect(viewOf({ view: { node: 'Ada', item: 'x', inside: null } })).toEqual(panel('Ada'))
   })
 })
 
