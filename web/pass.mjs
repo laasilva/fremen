@@ -561,7 +561,14 @@ try {
   const nodeWords = await page(`[...document.querySelectorAll('[data-node]')].map((n) => n.textContent)`)
   check('the page\'s clock is past an hour, so that this looks at the right thing', !nodeWords.some((w) => / · 1 h\b/.test(w)) && nodeWords)
   check('no node says hours and minutes together', nodeWords.filter((w) => /\d+ h \d+ min/.test(w)))
-  check('no node cuts its name', await page(`[...document.querySelectorAll('[data-node] .fr-name')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)`))
+  // A tool's name is the one part a node may cut.
+  const cutWords = `[...document.querySelectorAll('[data-node] *')].filter((e) => !e.matches('.tool') && e.children.length === 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.closest('[data-node]').dataset.node + ': ' + e.textContent)`
+  check('no node cuts its words, but for a tool\'s name', await page(cutWords))
+  await option('Compact')
+  await fit()
+  check('nor in a compact node', await page(cutWords))
+  await option('Reset view')
+  await fit()
   const heads = []
   for (const n of all.filter((n) => n.id.startsWith('agent:'))) {
     await focusNode(n.id)
