@@ -124,6 +124,16 @@ agents.
 - Your plan's limits aren't shown. Claude Code gives them only to `/usage` and to a status line
   command, which is a setting the hub doesn't change.
 
+### Everything pending
+
+A click on an agent or a project opens its panel, with everything pending there by kind: pull requests,
+issues, and what merged today. A project has all of its repositories', whoever wrote or holds them.
+
+- Up to five rows a kind is one list. With more it is split by state, and a state of more than seven rows
+  is a key that opens. "For you", "In trouble" and "Blocked" always stand open.
+- "Not started" is a count, and opens by milestone, once there are more than five issues.
+- A row opens its facts, with where each comes from. The arrow opens it on GitHub.
+
 ### Which agent has an issue
 
 An issue is an agent's only when its description starts with a line `Agent: <name>`, as a pull request's

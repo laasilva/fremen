@@ -1,5 +1,5 @@
 import type { Repository } from './config.ts'
-import type { OpenIssue, OpenPull, Pending, TreeNode } from './events.ts'
+import type { MergedPull, OpenIssue, OpenPull, Pending, TreeNode } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
 import { issueId, pullId } from './needs.ts'
 
@@ -32,13 +32,15 @@ export function pendingOf(
   pulls: OpenPull[],
   read: ReadIssue[],
   repositories: Repository[],
+  done: MergedPull[] = [],
 ): Pending {
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
   const issues = whole(read)
-  const among = (pull: (p: OpenPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
+  const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
     issues: issues.filter(issue).map(issueId),
+    merged: done.filter(pull).map(pullId),
   })
   const on = (node: TreeNode): Pending['nodes'][string] => {
     if (node.type === 'agent') return among((p) => p.agent === node.name, (i) => i.agent === node.name)
@@ -49,5 +51,5 @@ export function pendingOf(
     return among((p) => names.has(p.agent ?? ''), (i) => names.has(i.agent ?? ''))
   }
   const nodes = every(tree).map((n): [string, Pending['nodes'][string]] => [n.id, on(n)])
-  return { issues, nodes: Object.fromEntries(nodes.filter(([, n]) => n.pulls.length + n.issues.length > 0)) }
+  return { issues, nodes: Object.fromEntries(nodes.filter(([, n]) => n.pulls.length + n.issues.length + n.merged.length > 0)) }
 }

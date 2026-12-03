@@ -83,12 +83,13 @@ export type OpenIssue = {
 
 /**
  * Everything pending, by node. A pull request is named `pull:owner/name#N` and an issue
- * `issue:owner/name#N`. The pull requests themselves are in the tree, each on one node.
+ * `issue:owner/name#N`. The pull requests themselves are in the tree, each on one node, and
+ * those merged today in their own message.
  */
 export type Pending = {
   issues: OpenIssue[]
   /** By the node's id. A node with nothing pending isn't here. */
-  nodes: Record<string, { pulls: string[]; issues: string[] }>
+  nodes: Record<string, { pulls: string[]; issues: string[]; merged: string[] }>
 }
 
 /** An open issue labelled for the owner. */
