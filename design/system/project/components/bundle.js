@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -78,10 +78,16 @@
     return '<div class="fr-section">' + esc(title) + (count ? '<b>' + esc(count) + '</b>' : '') + '</div>';
   }
 
-  /** kind: you | bad | '' */
+  /**
+   * kind: you | bad | ''. For a list whose order matters: ord, the row's place; depth, 1 or 2, a row that
+   * comes after the one above it; state, one sentence on whether it can be done now. chip: false leaves
+   * the "for you" block out, in a list where every row is the owner's.
+   */
   function PanelRow(r) {
-    return '<div class="fr-row ' + (r.kind || '') + '"><div><span class="fr-row-title">' + (r.kind === 'you' ? ForYou('for you') + ' ' : '') + esc(r.title) + '</span>' +
-      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.note ? '<span class="fr-row-note">' + esc(r.note) + '</span>' : '') + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
+    return '<div class="fr-row ' + (r.kind || '') + (r.depth ? ' after-' + r.depth : '') + '">' + (r.ord ? '<span class="fr-ord">' + esc(r.ord) + '</span>' : '') +
+      '<div><span class="fr-row-title">' + (r.kind === 'you' && r.chip !== false ? ForYou('for you') + ' ' : '') + esc(r.title) + '</span>' +
+      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.state ? '<span class="fr-row-state' + (r.wait ? ' wait' : '') + '">' + esc(r.state) + '</span>' : '') +
+      (r.note ? '<span class="fr-row-note">' + esc(r.note) + '</span>' : '') + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
       '</div>' + (r.out === false ? '' : '<span class="fr-row-out" title="Open on GitHub">' + Icon('out') + '</span>') + '</div>';
   }
 
@@ -306,6 +312,92 @@
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:832px;box-sizing:border-box">' + tomas(true) + odile + '</div>';
   }
 
+  /**
+   * What waits for the owner, in the order to do it (issue #61). Four panels: the list "Needs you" opens,
+   * one pull request of the run, a project with something merged and not released, and the notice.
+   */
+  function Run() {
+    var list = '<aside class="fr-panel static" aria-label="For you">' +
+      head('For you', '<span>10 things</span><span class="fr-dim">· GitHub read 40 s ago</span>') +
+      SectionHeading('To merge', '5 · 2 can go now') +
+      SubList('orchard-app', 3) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '1', title: 'Recipes scale to a number of servings', facts: 'Tomas · #41 · +212 −38 in 9 files · out of draft 3 days', state: 'Can be merged · cuts a minor release' }) +
+        PanelRow({ kind: 'you', chip: false, ord: '2', depth: 1, title: 'Print a recipe', facts: 'Tomas · #42 · +96 −12 in 4 files · out of draft 2 days', state: 'After #41 · cuts a patch release', wait: true }) +
+        PanelRow({ kind: 'you', chip: false, ord: '3', depth: 2, title: 'A print view keeps its photo', facts: 'Ines · #46 · +31 −4 in 2 files · out of draft 5 h', state: 'After #42 · cuts a patch release', wait: true }) + '</div>' +
+      SubList('lantern-site', 2) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '4', title: 'A list that sorts by date', facts: 'Bram · #18 · +40 −6 in 2 files · out of draft 6 days', state: 'Can be merged' }) +
+        PanelRow({ kind: 'you', chip: false, ord: '5', title: 'An archive page', facts: 'Bram · #21 · +388 −120 in 14 files · out of draft 1 day', state: 'Not yet: waits for #20, a draft', wait: true }) + '</div>' +
+      SectionHeading('To decide', '3') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, title: 'How long is a shared recipe link valid?', facts: 'orchard-app#60 · waiting 6 days', state: 'Holds up 3 issues', note: 'Recommendation: 30 days.' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Which unit names does a recipe show?', facts: 'orchard-app#65 · waiting 2 days', state: 'Holds up 1 issue', note: 'Recommendation: the short ones, "g" and "ml".' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Which colours for the labels?', facts: 'orchard-app#63 · waiting 6 days', state: 'Holds up nothing', wait: true }) + '</div>' +
+      SectionHeading('Only you can do', '2') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'Open Kei\'s session', facts: 'Reads Bram\'s work · closed 2 days', state: '2 drafts wait for a read: lantern-site#20, #22' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Type the key for the mail provider', facts: 'orchard-app#62 · waiting 6 days', state: 'Holds up 1 issue' }) + '</div>' +
+      still('A row opens its facts. "Previous" and "Next" there go through this list in this order.') + '</aside>';
+
+    var one = '<aside class="fr-panel static" aria-label="Print a recipe">' +
+      '<div class="fr-between">' + Key('‹ For you') + '<span style="display:flex;gap:6px;align-items:center"><span class="fr-mono fr-dim">2 of 10</span>' + Key('‹', { square: true }) + Key('›', { square: true }) + '</span></div>' +
+      '<h3 class="fr-item-title">Print a recipe</h3>' +
+      '<div class="fr-mono fr-dim">orchard-app#42 · a pull request · Tomas</div>' +
+      Facts([
+        ['Can merge', 'After #41', 'Its base is #41\'s branch, and #41 is open.'],
+        ['Size', '+96 −12 in 4 files'],
+        ['Out of draft', '2 days ago'],
+        ['Checks', 'Passed 2 days ago', 'At its last commit.'],
+        ['Read', 'By Ines at 3f2a91c', 'Its last commit.'],
+        ['Release', 'A patch release', 'Its title starts with "fix".']
+      ]) +
+      '<div>' + Key('Open on GitHub') + '</div>' +
+      SectionHeading('How a row says where it stands') +
+      Facts([
+        ['Can be merged', 'Out of draft, checks passed, no conflict, and nothing it needs is open.'],
+        ['After #41', 'It needs #41, which is yours and comes first in the list.'],
+        ['Not yet', 'It needs one that is not yours to merge: a draft, or in trouble. It says which.'],
+        ['Needs first', 'From its base branch, or a line "Needs first: #41." in its description.']
+      ]) +
+      SectionHeading('The order') +
+      still('Repositories by their oldest pull request for you. Inside one, a stack from the bottom up, then the oldest out of draft first. Decisions by how many open issues each holds up, then the oldest.') + '</aside>';
+
+    var orchard = { group: true, name: 'Orchard', state: '2 agents', words: [['you', '3 decisions for you'], ['you', '1 thing only you can do'], ['plain', '5 merged, not released']], spent: 'est. $5.16 · 6.4M tokens' };
+    var kei = { name: 'Kei', role: 'Coder', status: 'pend', closed: true, lamp: 'closed', state: 'Closed · 2 days', words: [['you', '2 drafts wait for a read here']] };
+    var project = '<div style="display:flex;flex-direction:column;gap:20px;width:var(--panel-width)">' +
+      '<div style="display:flex;flex-direction:column;gap:14px;width:244px">' + Node(orchard) + Node(kei) + '</div>' +
+      '<aside class="fr-panel static" aria-label="Orchard">' +
+      head('Orchard', '<span>2 agents</span><span class="fr-dim">· 1 repository</span>') +
+      still('Pull requests, Issues and Merged today stand above, as they are.') +
+      SectionHeading('Not released', '5 merged') +
+      SubList('orchard-app · since v1.4.2', 5, { closed: false }) + '<div class="fr-rows">' +
+        PanelRow({ title: 'Pictures load as you scroll', facts: 'Tomas · #40 · merged 1 h ago' }) +
+        PanelRow({ title: 'Search finds an ingredient', facts: 'Ines · #39 · merged yesterday' }) +
+        PanelRow({ title: 'A recipe keeps its place when edited', facts: 'Ines · #37 · merged 3 days ago' }) + '</div>' +
+      still('(Two more rows, not drawn.) v1.4.2 was released 4 days ago. Nothing here waits: it says what a release would carry.') +
+      SectionHeading('A repository where a merge is the release') +
+      still('It has no "Not released", and its project\'s node doesn\'t say so.') + '</aside></div>';
+
+    var notice = '<aside class="fr-panel static" aria-label="The notice">' +
+      head('The notice', '<span class="fr-dim">What the browser shows, in its own frame. Words only.</span>', null, 'Drawing') +
+      SectionHeading('One new thing') +
+      Facts([
+        ['Title', 'Fremen: 1 new for you'],
+        ['To merge', 'Print a recipe · orchard-app#42'],
+        ['To decide', 'Which unit names does a recipe show? · orchard-app#65'],
+        ['Only you', 'Open Kei\'s session: 2 drafts wait for a read']
+      ]) +
+      SectionHeading('Several in one reading') +
+      Facts([['Title', 'Fremen: 3 new for you'], ['Says', '2 to merge · 1 to decide']]) +
+      SectionHeading('It never fires') +
+      still('When the count goes down. For "Worth knowing". For what was already there when the page opened. Twice for one thing. A press on it brings the page forward and opens "For you".') +
+      SectionHeading('Under "View"') +
+      '<div class="fr-between"><span>Notices</span><span class="fr-switch">' + Key('Off', { pressed: true }) + Key('On', { pressed: false }) + '</span></div>' +
+      still('Off until turned on. The browser asks its question then, once, and not when the page opens. Refused: "Your browser doesn\'t let this page show notices. Its settings for this page change that."') +
+      SectionHeading('The tab') +
+      '<div class="fr-mono">(10) Fremen</div>' +
+      still('The count of "Needs you", whether notices are on or off. "Fremen" alone at none.') + '</aside>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:1608px;box-sizing:border-box">' + list + one + project + notice + '</div>';
+  }
+
   function Panel() {
     var week = [['M', 52], ['T', 70], ['W', 44], ['T', 86], ['F', 63], ['S', 20], ['S', 100]];
     return '<aside class="fr-panel" aria-label="Tomas">' +
@@ -387,6 +479,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Panels: Panels, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();
