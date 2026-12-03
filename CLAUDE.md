@@ -74,6 +74,11 @@ small local server and one page in the browser. Named Fremen by the owner on 202
     "Read-only at first".
   - *Phone:* the hub reached from her phone. This reverses "It listens on 127.0.0.1 only".
 
+  **Pause and resume, by message** (the owner, 2026-12-03, in the designer's session, on #63's
+  question 8: "the message way"). The hub sends an agent a fixed message, in the reply's own
+  channel: finish the step, start nothing new, wait. The page says "Asked to pause at 10:42",
+  never "Paused", since it can't know the agent stopped. No hook and no new setting.
+
   **Not decided, and hers:** how the phone reaches the hub, whether the phone may act, the merge
   method, and which hooks go in which settings file. Each is a "Decide first" on its issue, and
   no settings file changes before she has seen the exact change. **Until a track's own issue is
