@@ -54,6 +54,7 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
 | `look/renders/stopped-night.png`, `stopped-daylight.png` | A session stopped on the owner, and the plan's limits: the bar at four levels, two stopped nodes, the list, an agent's panel, and the limits opened. `?show=stopped` |
 | `look/renders/acts-night.png`, `acts-daylight.png` | The hub acts: the merge key and its sheet, the run with its keys, a reply, pause and go on, starting an agent, and how a key that acts looks. `?show=acts` |
+| `look/renders/phone-night.png`, `phone-daylight.png` | The hub on a phone: what it opens on, a pull request's facts, an agent's panel, the tree, pairing on the phone and on the computer, and the hub out of reach. `?show=phone` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -443,6 +444,55 @@ Drawn last and built last. On a closed agent's panel, "Start Kei", then a sheet:
 
 It doesn't answer a permission prompt: it shows that a session is stopped, and she answers in the session. It doesn't merge what the rules above leave out. It doesn't keep or show what she sent.
 
+## The hub on a phone
+
+For issue #64, the fourth part of what the owner decided on 2026-12-03. Drawn at 390 wide in `look/renders/phone-night.png` and `phone-daylight.png`.
+
+**All of this is the designer's proposal** until the owner answers the issue's questions, and the decisions log marks it so. Nothing here says how the phone connects to the hub: that is the issue's first question, and the planner's and the engineers' to make safe. Until it is decided and built, the hub listens on the computer only.
+
+### What it opens on, and why
+
+On a phone she comes to do one thing: see what waits and clear it. A tree of twelve nodes doesn't fit a phone. So the phone opens on "For you", the same list in the same order as on the computer, and the tree is behind a key, "Tree".
+
+- **The bar is two rows.** First the name, "Needs you 10", which opens the list, and "Tree". Then the day's figure and how long ago the phone heard from the hub.
+- **A row is one thing to press.** It opens its facts as the whole screen. The small mark that opens GitHub from a row on the computer isn't on the phone: "Open on GitHub" is a key in the facts.
+- **A panel is the whole screen, with one way back** to where she came from: "‹ For you" or "‹ Tree". It is the same panel in the same order, as one column that scrolls. Nothing is left out for the phone, and nothing is added.
+- **An act, if the phone may act,** is the computer's: the same key, the same sheet with "Not now" first, the same words after. The sheet stands at the foot of the screen, over the page.
+
+### Touch
+
+- Every key is at least 44 by 44, and a row is at least 44 tall.
+- Nothing depends on hovering. What the computer says in a hint when the mouse rests on something, the phone says in words on the screen or doesn't need.
+- A long title wraps and is never cut.
+- Words in a field are 16 pixels: under that, a phone's browser zooms the page when the field takes the keyboard.
+
+### The tree
+
+It opens at full size on the first agent that needs her, in compact nodes, whatever the view options on the computer say. One finger moves it, two zoom, and a press on a node opens its panel as the whole screen. "Fit" shows all of it, too small to read, to choose where to go. The readout says how many of the nodes are on the screen.
+
+### Pairing
+
+A phone proves it is hers with a code that the computer shows.
+
+- **On the computer,** under "View", then "Phones": "Show a code" shows six figures, on that screen only, once, for 5 minutes. Five wrong tries end the code.
+- **On the phone,** before pairing, the page shows nothing of the hub: no name of an agent, no count, no figure. It has one field, "Code", and "Pair".
+- **A wrong code:** "That isn't the code on the computer. 4 tries left before this code stops working."
+- **A code that ran out:** "That code ran out. The computer shows a new one, under "View", then "Phones"."
+- **Paired:** "Paired for 30 days, until 2 January. The computer lists this phone and can forget it."
+- **The computer lists the phones it knows,** each by what its browser says it is, the day it was paired, when it was last here and until when it is remembered, with "Forget". Forgetting is told first, like any act: "Forget "A phone, in Safari"? It has to be paired again with a new code."
+
+### What a paired phone may do
+
+It reads everything the computer's page shows, a conversation between agents included, since it is the same owner. It acts as the computer's page does, each act told first; until the page on the computer acts, the phone only reads. It never answers a permission prompt and never shows the text of a prompt.
+
+### When the hub can't be reached
+
+"Can't reach the hub. The computer may be off or asleep. Last heard at 10:42." and a key, "Try again". The list is taken away, not left as it was, and so is the count in the bar: a number the phone can't check isn't shown as if it were live. The page tries again by itself while it is open, and the bar says so.
+
+A phone the computer forgot is told: "This phone is no longer paired. Pair it again with a code from the computer."
+
+The phone keeps that it is paired, and until when. No list, no title and no conversation stays on it after the page closes.
+
 ## The panel
 
 Clicking a node opens a panel at the right. The canvas stays behind it and still moves.
@@ -662,6 +712,7 @@ Started with no folder listed, the hub does not start: it says in the terminal w
 | #61 what waits for her | "What waits for her, in the order to do it": `look/renders/run-night.png`, `run-daylight.png`, and the part `Run` |
 | #62 stopped on her, and limits | "A session stopped on her, and the plan's limits": `look/renders/stopped-night.png`, `stopped-daylight.png`, and the parts `Stopped` and `Meter` |
 | #63 the hub acts | "The hub acts": `look/renders/acts-night.png`, `acts-daylight.png`, and the parts `Acts`, `ActKey` and `Sheet` |
+| #64 the hub on a phone | "The hub on a phone": `look/renders/phone-night.png`, `phone-daylight.png`, and the part `Phone` |
 
 ## Open
 

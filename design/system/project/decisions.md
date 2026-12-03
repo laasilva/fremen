@@ -66,5 +66,12 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L60 | 2026-12-03 | The merge key is there only when a pull request is out of draft, passed its checks at its last commit, has no conflict, was read at that commit and needs nothing open; its word is the repository's method; no key merges several. | Proposed |
 | L61 | 2026-12-03 | A reply travels as a message between sessions and says so; after sending, the hub keeps and shows no copy. The hub never answers a permission prompt. | Proposed |
 | L62 | 2026-12-03 | Starting an agent is last: only a closed agent of the roster, in its own folder, in the background, with a first message. | Proposed |
+| L63 | 2026-12-03 | A phone opens on "For you", not on the tree, which is behind a key. Its bar is two rows. | Proposed |
+| L64 | 2026-12-03 | On a phone a panel is the whole screen with one way back, and is the same panel in the same order: nothing left out, nothing added. A row is one thing to press. | Proposed |
+| L65 | 2026-12-03 | Touch: every key at least 44 by 44, nothing depends on hovering, a long title wraps, and words in a field are 16 pixels. | Proposed |
+| L66 | 2026-12-03 | The tree on a phone opens at full size on the first agent that needs her, in compact nodes; "Fit" shows all of it. | Proposed |
+| L67 | 2026-12-03 | A phone is paired by a code of six figures that the computer shows once, for 5 minutes, ended by five wrong tries. It is remembered 30 days. The computer lists the phones it knows, each with "Forget". Before pairing the phone's page shows nothing of the hub. | Proposed |
+| L68 | 2026-12-03 | When the phone can't reach the hub it says so in one sentence with when it last heard, and takes the list and the count away. It keeps only that it is paired. | Proposed |
+| L69 | 2026-12-03 | A paired phone reads what the computer's page shows and acts as it does, each act told first. It never answers a permission prompt. | Proposed |
 
-The next number is L63.
+The next number is L70.
