@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Fremen","components":[{"name":"Screen"},{"name":"Panels"},{"name":"AgentPanel"},{"name":"Run"},{"name":"Node"},{"name":"Lamp"},{"name":"DayStrip"},{"name":"Trace"},{"name":"ForYou"},{"name":"StatusWords"},{"name":"Key"},{"name":"PanelRow"},{"name":"SubList"},{"name":"Facts"},{"name":"SectionHeading"},{"name":"Readout"}]} */
 /* The parts of the Esper look, as functions that return markup for the classes in bundle.css.
    They draw the design; the hub's own page is React and writes the same markup itself.
    Every agent, repository and pull request in here is invented. */
@@ -78,10 +78,16 @@
     return '<div class="fr-section">' + esc(title) + (count ? '<b>' + esc(count) + '</b>' : '') + '</div>';
   }
 
-  /** kind: you | bad | '' */
+  /**
+   * kind: you | bad | ''. For a list whose order matters: ord, the row's place; depth, 1 or 2, a row that
+   * comes after the one above it; state, one sentence on whether it can be done now. chip: false leaves
+   * the "for you" block out, in a list where every row is the owner's.
+   */
   function PanelRow(r) {
-    return '<div class="fr-row ' + (r.kind || '') + '"><div><span class="fr-row-title">' + (r.kind === 'you' ? ForYou('for you') + ' ' : '') + esc(r.title) + '</span>' +
-      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.note ? '<span class="fr-row-note">' + esc(r.note) + '</span>' : '') + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
+    return '<div class="fr-row ' + (r.kind || '') + (r.depth ? ' after-' + r.depth : '') + '">' + (r.ord ? '<span class="fr-ord">' + esc(r.ord) + '</span>' : '') +
+      '<div><span class="fr-row-title">' + (r.kind === 'you' && r.chip !== false ? ForYou('for you') + ' ' : '') + esc(r.title) + '</span>' +
+      '<span class="fr-row-facts">' + esc(r.facts) + '</span>' + (r.state ? '<span class="fr-row-state' + (r.wait ? ' wait' : '') + '">' + esc(r.state) + '</span>' : '') +
+      (r.note ? '<span class="fr-row-note">' + esc(r.note) + '</span>' : '') + (r.trouble ? '<span class="fr-row-trouble">' + Icon('bad') + ' ' + esc(r.trouble) + '</span>' : '') +
       '</div>' + (r.out === false ? '' : '<span class="fr-row-out" title="Open on GitHub">' + Icon('out') + '</span>') + '</div>';
   }
 
@@ -191,7 +197,7 @@
         PanelRow({ title: 'A print view for a recipe', facts: 'orchard-app#57 · Tomas · 12 days ago' }) +
         PanelRow({ title: 'Units convert between metric and cups', facts: 'orchard-app#58 · Tomas · 12 days ago' }) +
         PanelRow({ title: 'Search finds an ingredient', facts: 'orchard-app#59 · Ines · 10 days ago' }) +
-        PanelRow({ title: 'Recipes keep their photo when edited', facts: 'orchard-app#66 · Assigned, agent not named · 3 days ago' }) + '</div>';
+        PanelRow({ title: 'Recipes keep their photo when edited', facts: 'orchard-app#66 · No agent named · 3 days ago' }) + '</div>';
     var project = '<aside class="fr-panel static" aria-label="Orchard">' +
       head('Orchard', '<span>2 agents</span><span class="fr-dim">· 1 repository</span>') + prs + issuesTop +
       SubList('Not started', 54, { closed: true }) +
@@ -216,24 +222,180 @@
       '<h3 class="fr-item-title">Share links expire</h3>' +
       '<div class="fr-mono fr-dim">orchard-app#61 · an issue</div>' +
       Facts([
-        ['State', 'In progress, and blocked', 'Assigned on GitHub. One open issue blocks it.'],
-        ['Held by', 'Tomas', 'From a comment of 2 days ago: "Agent: Tomas", then "Claimed."'],
-        ['Blocked by', 'orchard-app#60, open', 'How long is a shared recipe link valid? A decision for you.'],
+        ['State', 'In progress, and blocked', 'It names an agent. One open issue blocks it.'],
+        ['Held by', 'Tomas', 'Its description starts with "Agent: Tomas".'],
+        ['Assigned', 'Yes', 'On GitHub.'],
+        ['Blocked by', 'orchard-app#60, open', 'How long is a shared recipe link valid? · Waits for you'],
         ['Holds up', 'Nothing'],
         ['Milestone', 'First release'],
         ['Labels', 'links'],
         ['Opened', '9 days ago']
       ]) +
       '<div>' + Key('Open on GitHub') + '</div>' +
-      '<div style="color:var(--ink-2)">It is not for you. What blocks it is: orchard-app#60 waits for your decision.</div>' +
-      SectionHeading('The same, held another way') +
+      '<div style="color:var(--ink-2)">It is not for you. What blocks it is: orchard-app#60 waits for you.</div>' +
+      SectionHeading('An issue that names no agent') +
       Facts([
-        ['Held by', 'Tomas', 'From pull request orchard-app#44, which closes it.'],
-        ['Held by', 'Agent not named', 'Assigned on GitHub. No pull request closes it and no comment claims it.'],
-        ['Held by', 'Nobody', 'Not assigned on GitHub.']
-      ]) + '</aside>';
+        ['Held by', 'No agent named', 'Its description doesn\'t start with an "Agent:" line. It shows under its project.'],
+        ['Assigned', 'Yes', 'On GitHub. That says somebody took it, not who.']
+      ]) +
+      SectionHeading('An issue that waits for the owner') +
+      Facts([['State', 'Waits for you: a decision', 'It has your label.'], ['Held by', 'No agent named', 'Its description doesn\'t start with an "Agent:" line.'], ['Assigned', 'No', 'On GitHub.'], ['It says', 'Recommendation: 30 days.']]) + '</aside>';
 
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:1608px;box-sizing:border-box">' + agent + project + opened + facts + '</div>';
+  }
+
+  /** kind: '' | 'bad'. Why a message is under "Worth knowing". */
+  function Tag(text, kind) { return '<span class="fr-tag' + (kind ? ' ' + kind : '') + '">' + esc(text) + '</span>'; }
+  /** The agent's own words, one line, under a label that says what they are. */
+  function Own(label, words) { return '<div class="fr-own"><span class="fr-label">' + esc(label) + '</span><q>' + esc(words) + '</q></div>'; }
+  /** One tool call: its name, when, and, when it is allowed, the agent's own description of it. */
+  function Call(name, when, described) {
+    return '<div class="fr-call"><span class="fr-mono">' + esc(name) + '</span><span class="fr-mono fr-dim">' + esc(when) + '</span>' + (described ? '<q>' + esc(described) + '</q>' : '') + '</div>';
+  }
+  /** One conversation that a rule picked: its tags, who and when, the newest picked message's first line, and how many more. */
+  function known(tags, who, words, more) {
+    return '<div class="fr-row"><div><span class="fr-row-title" style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center">' +
+      tags.map(function (t) { return Tag(t, t === 'Could not be delivered' ? 'bad' : ''); }).join('') + '<span>' + esc(who.split(' · ')[0]) + '</span><span class="fr-mono fr-dim">· ' + esc(who.split(' · ').slice(1).join(' · ')) + '</span></span>' +
+      '<span style="display:block;color:var(--ink-2)">' + esc(words) + '</span>' +
+      (more ? '<span class="fr-row-facts">' + esc(more) + '</span>' : '') + '</div></div>';
+  }
+  var RULE = 'Conversations from the last two days where a message could not be delivered, got nothing back in four hours, or says in its first sentence that a decision or something else waits for you. Picked by these rules, not by reading them.';
+
+  /**
+   * More about an agent (issue #45): who and where, what it is doing now, what was said that is worth knowing.
+   * Two panels: a working agent and an idle one. The owner allowed the agent's own words, one line each.
+   */
+  function AgentPanel() {
+    function tomas(words) {
+      return '<aside class="fr-panel static" aria-label="Tomas">' +
+        head('Tomas', '<span>Working · 22 min</span><span class="fr-dim">· Coder · Orchard</span>', 'work') +
+        Facts([['Working in', 'orchard-app, on branch 61-share-links', 'Share links expire · orchard-app#61'], ['Model', 'claude-opus-5-5, effort high'], ['Sessions', '2 open, the first since 09:10']]) +
+        SectionHeading('Now') +
+        (words ? Own('Its last reply, first line', 'The expiry is stored with the link. Next: the page that says a link has run out.') : '') +
+        '<div>Running <span class="fr-mono">Bash</span> for 2 min.' + (words ? ' <q style="color:var(--ink-2)">Run the tests for share links</q>' : '') + '</div>' +
+        '<div class="fr-mono fr-dim">This turn · since 19:02 · 31 tool calls · mostly Bash and Edit</div>' +
+        SectionHeading('Worth knowing', '2') + still(RULE) +
+        '<div class="fr-rows">' +
+          known(['Says it waits for you'], 'With Ines · 20 min ago', 'The print view waits for the owner\'s yes. Both can leave draft.', 'and 3 more in this conversation') +
+          known(['Nothing back for 5 h'], 'With Mara · 14:10', 'Scaling is up for a read.') + '</div>' +
+        SectionHeading('Pull requests', '3 open') + still('Pull requests, Issues and Merged today follow, as in the panels by kind.') +
+        SectionHeading('Activity', '42 tool calls in the last hour') +
+        '<div>' + DayStrip({ on: AGENTS.tomas.on, now: 35, hours: true }) + '</div>' +
+        '<div class="fr-dim" style="font-size:12px;line-height:17px">Active today from 09:10 until now, with 2 breaks of 15 minutes or more</div>' +
+        SubList('This turn', 31) + '<div class="fr-rows" style="padding-left:12px">' +
+          Call('Bash', 'running 2 min', words && 'Run the tests for share links') +
+          Call('Edit', '4 min ago') + Call('Read', '6 min ago') +
+          Call('Bash', '7 min ago', words && 'Format the changed files') + '</div>' +
+        SubList('Earlier in this turn', 27, { closed: true }) +
+        SubList('The turn before', 58, { closed: true }) +
+        '<div class="fr-mono fr-dim" style="padding-left:12px">Ended 18:02 · ran 41 min</div>' +
+        SectionHeading('Messages', '2 agents') + still('Every message, as today. Then Spending.') +
+        SectionHeading('Sessions', '2') +
+        '<div class="fr-rows">' +
+          PanelRow({ title: 'Working · since 19:02', facts: 'Started 09:10 · claude-opus-5-5 · effort high', note: 'orchard-app · 61-share-links', out: false }) +
+          PanelRow({ title: 'Idle · 1 h 30 min', facts: 'Started 11:40 · claude-opus-5-5 · effort medium', note: 'orchard-app · main', out: false }) + '</div></aside>';
+    }
+    var odile = '<aside class="fr-panel static" aria-label="Odile">' +
+      head('Odile', '<span>Idle · 8 min</span><span class="fr-dim">· Designer</span>', 'idle') +
+      Facts([['Working in', 'orchard-design, on branch main'], ['Model', 'claude-opus-5-5, effort high'], ['Sessions', '1 open, since 13:05']]) +
+      SectionHeading('Now') +
+      Own('Its last reply, first line', 'Both drawings are up. I wait for Mara\'s word on the print view.') +
+      '<div>Last wrote to Mara at 19:38. Nothing back since.</div>' +
+      '<div class="fr-mono fr-dim">The last turn · ended 19:38 · ran 12 min · 14 tool calls</div>' +
+      SectionHeading('Worth knowing', '3') + still(RULE) +
+      '<div class="fr-rows">' +
+        known(['Could not be delivered'], 'With Kei · 18:20', 'Can you look at the colours on a phone?') +
+        known(['Says a decision waits'], 'With Tomas · 17:50', 'The label colours wait on a decision, orchard-app#63.', 'and 2 more in this conversation') +
+        known(['Says it waits for you', 'Nothing back for 5 h'], 'With Mara · 14:02', 'Ask the owner which print view comes first.') + '</div>' +
+      SectionHeading('Activity', '6 tool calls in the last hour') + still('The strip of the day and the turns, as in the first panel. Then Messages, Spending and Sessions.') +
+      '</aside>';
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:832px;box-sizing:border-box">' + tomas(true) + odile + '</div>';
+  }
+
+  /**
+   * What waits for the owner, in the order to do it (issue #61). Four panels: the list "Needs you" opens,
+   * one pull request of the run, a project with something merged and not released, and the notice.
+   */
+  function Run() {
+    var list = '<aside class="fr-panel static" aria-label="For you">' +
+      head('For you', '<span>10 things</span><span class="fr-dim">· GitHub read 40 s ago</span>') +
+      SectionHeading('To merge', '5 · 2 can go now') +
+      SubList('orchard-app', 3) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '1', title: 'Recipes scale to a number of servings', facts: 'Tomas · #41 · +212 −38 in 9 files · out of draft 3 days', state: 'Can be merged · cuts a minor release' }) +
+        PanelRow({ kind: 'you', chip: false, ord: '2', depth: 1, title: 'Print a recipe', facts: 'Tomas · #42 · +96 −12 in 4 files · out of draft 2 days', state: 'After #41 · cuts a patch release', wait: true }) +
+        PanelRow({ kind: 'you', chip: false, ord: '3', depth: 2, title: 'A print view keeps its photo', facts: 'Ines · #46 · +31 −4 in 2 files · out of draft 5 h', state: 'After #42 · cuts a patch release', wait: true }) + '</div>' +
+      SubList('lantern-site', 2) + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, ord: '4', title: 'A list that sorts by date', facts: 'Bram · #18 · +40 −6 in 2 files · out of draft 6 days', state: 'Can be merged' }) +
+        PanelRow({ kind: 'you', chip: false, ord: '5', title: 'An archive page', facts: 'Bram · #21 · +388 −120 in 14 files · out of draft 1 day', state: 'Not yet: waits for #20, a draft', wait: true }) + '</div>' +
+      SectionHeading('To decide', '3') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, title: 'How long is a shared recipe link valid?', facts: 'orchard-app#60 · waiting 6 days', state: 'Holds up 3 issues', note: 'Recommendation: 30 days.' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Which unit names does a recipe show?', facts: 'orchard-app#65 · waiting 2 days', state: 'Holds up 1 issue', note: 'Recommendation: the short ones, "g" and "ml".' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Which colours for the labels?', facts: 'orchard-app#63 · waiting 6 days', state: 'Holds up nothing', wait: true }) + '</div>' +
+      SectionHeading('Only you can do', '2') + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, title: 'Open Kei\'s session', facts: 'Reads Bram\'s work · closed 2 days', state: '2 drafts wait for a read: lantern-site#20, #22' }) +
+        PanelRow({ kind: 'you', chip: false, title: 'Type the key for the mail provider', facts: 'orchard-app#62 · waiting 6 days', state: 'Holds up 1 issue' }) + '</div>' +
+      still('A row opens its facts. "Previous" and "Next" there go through this list in this order.') + '</aside>';
+
+    var one = '<aside class="fr-panel static" aria-label="Print a recipe">' +
+      '<div class="fr-between">' + Key('‹ For you') + '<span style="display:flex;gap:6px;align-items:center"><span class="fr-mono fr-dim">2 of 10</span>' + Key('‹', { square: true }) + Key('›', { square: true }) + '</span></div>' +
+      '<h3 class="fr-item-title">Print a recipe</h3>' +
+      '<div class="fr-mono fr-dim">orchard-app#42 · a pull request · Tomas</div>' +
+      Facts([
+        ['Can merge', 'After #41', 'Its base is #41\'s branch, and #41 is open.'],
+        ['Size', '+96 −12 in 4 files'],
+        ['Out of draft', '2 days ago'],
+        ['Checks', 'Passed 2 days ago', 'At its last commit.'],
+        ['Read', 'By Ines at 3f2a91c', 'Its last commit.'],
+        ['Release', 'A patch release', 'Its title starts with "fix".']
+      ]) +
+      '<div>' + Key('Open on GitHub') + '</div>' +
+      SectionHeading('How a row says where it stands') +
+      Facts([
+        ['Can be merged', 'Out of draft, checks passed, no conflict, and nothing it needs is open.'],
+        ['After #41', 'It needs #41, which is yours and comes first in the list.'],
+        ['Not yet', 'It needs one that is not yours to merge: a draft, or in trouble. It says which.'],
+        ['Needs first', 'From its base branch, or a line "Needs first: #41." in its description.']
+      ]) +
+      SectionHeading('The order') +
+      still('Repositories by their oldest pull request for you. Inside one, a stack from the bottom up, then the oldest out of draft first. Decisions by how many open issues each holds up, then the oldest.') + '</aside>';
+
+    var orchard = { group: true, name: 'Orchard', state: '2 agents', words: [['you', '3 decisions for you'], ['you', '1 thing only you can do'], ['plain', '5 merged, not released']], spent: 'est. $5.16 · 6.4M tokens' };
+    var kei = { name: 'Kei', role: 'Coder', status: 'pend', closed: true, lamp: 'closed', state: 'Closed · 2 days', words: [['you', '2 drafts wait for a read here']] };
+    var project = '<div style="display:flex;flex-direction:column;gap:20px;width:var(--panel-width)">' +
+      '<div style="display:flex;flex-direction:column;gap:14px;width:244px">' + Node(orchard) + Node(kei) + '</div>' +
+      '<aside class="fr-panel static" aria-label="Orchard">' +
+      head('Orchard', '<span>2 agents</span><span class="fr-dim">· 1 repository</span>') +
+      still('Pull requests, Issues and Merged today stand above, as they are.') +
+      SectionHeading('Not released', '5 merged') +
+      SubList('orchard-app · since v1.4.2', 5, { closed: false }) + '<div class="fr-rows">' +
+        PanelRow({ title: 'Pictures load as you scroll', facts: 'Tomas · #40 · merged 1 h ago' }) +
+        PanelRow({ title: 'Search finds an ingredient', facts: 'Ines · #39 · merged yesterday' }) +
+        PanelRow({ title: 'A recipe keeps its place when edited', facts: 'Ines · #37 · merged 3 days ago' }) + '</div>' +
+      still('(Two more rows, not drawn.) v1.4.2 was released 4 days ago. Nothing here waits: it says what a release would carry.') +
+      SectionHeading('A repository where a merge is the release') +
+      still('It has no "Not released", and its project\'s node doesn\'t say so.') + '</aside></div>';
+
+    var notice = '<aside class="fr-panel static" aria-label="The notice">' +
+      head('The notice', '<span class="fr-dim">What the browser shows, in its own frame. Words only.</span>', null, 'Drawing') +
+      SectionHeading('One new thing') +
+      Facts([
+        ['Title', 'Fremen: 1 new for you'],
+        ['To merge', 'Print a recipe · orchard-app#42'],
+        ['To decide', 'Which unit names does a recipe show? · orchard-app#65'],
+        ['Only you', 'Open Kei\'s session: 2 drafts wait for a read']
+      ]) +
+      SectionHeading('Several in one reading') +
+      Facts([['Title', 'Fremen: 3 new for you'], ['Says', '2 to merge · 1 to decide']]) +
+      SectionHeading('It never fires') +
+      still('When the count goes down. For "Worth knowing". For what was already there when the page opened. Twice for one thing. A press on it brings the page forward and opens "For you".') +
+      SectionHeading('Under "View"') +
+      '<div class="fr-between"><span>Notices</span><span class="fr-switch">' + Key('Off', { pressed: true }) + Key('On', { pressed: false }) + '</span></div>' +
+      still('Off until turned on. The browser asks its question then, once, and not when the page opens. Refused: "Your browser doesn\'t let this page show notices. Its settings for this page change that."') +
+      SectionHeading('The tab') +
+      '<div class="fr-mono">(10) Fremen</div>' +
+      still('The count of "Needs you", whether notices are on or off. "Fremen" alone at none.') + '</aside>';
+
+    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:1608px;box-sizing:border-box">' + list + one + project + notice + '</div>';
   }
 
   function Panel() {
@@ -317,6 +479,6 @@
       '</div>' + (panel ? Panel() : '') + '</div>';
   }
 
-  window.Fremen = { Screen: Screen, Panels: Panels, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
+  window.Fremen = { Screen: Screen, Panels: Panels, Run: Run, AgentPanel: AgentPanel, SubList: SubList, Facts: Facts, Node: Node, Lamp: Lamp, DayStrip: DayStrip, Trace: Trace, ForYou: ForYou, StatusWords: StatusWords, Key: Key,
     PanelRow: PanelRow, SectionHeading: SectionHeading, Readout: Readout, Fold: Fold, Icon: Icon, demo: { agents: AGENTS, groups: GROUPS } };
 })();
