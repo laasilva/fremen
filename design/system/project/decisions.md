@@ -59,5 +59,12 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L53 | 2026-12-03 | "Stopped on you" has two cases: a permission, known through a hook, and a question, known from the session's record without one. Finished and idle is not "stopped" and is never amber. | Design |
 | L54 | 2026-12-03 | "Stopped on you" is first in "For you" and on the node's words, raises its notice at once, and clears when the session's record moves. The hub keeps the kind, the session and the time from the hook, and never its sentence or the command. | Design |
 | L55 | 2026-12-03 | The plan's limits are plain figures in the bar, each with ten cells and when it starts again; the trouble colour only at a limit; their age shown past ten minutes; and with no status line, "not read" and no figure, since the hub can't know the plan's size. | Design |
+| L56 | 2026-12-03 | A plan waiting to be approved is "stopped on you", as a question is, from the same record. | Design |
+| L57 | 2026-12-03 | Pause and go on, by a message: "the message way". The hub asks the agent to finish its step and wait; it doesn't hold it. | Owner |
+| L58 | 2026-12-03 | So the page never says "Paused": it says when it asked and what the session did after. The fixed words the hub sends are shown, since they are the hub's. "Pause all" in the bar says how many it asks. | Design |
+| L59 | 2026-12-03 | Every act is told first in a sheet whose way out comes first and has the keyboard; one press does one thing; the page says what happened in words that stay. A key that acts has a double frame and a mark, and no colour of its own. | Proposed |
+| L60 | 2026-12-03 | The merge key is there only when a pull request is out of draft, passed its checks at its last commit, has no conflict, was read at that commit and needs nothing open; its word is the repository's method; no key merges several. | Proposed |
+| L61 | 2026-12-03 | A reply travels as a message between sessions and says so; after sending, the hub keeps and shows no copy. The hub never answers a permission prompt. | Proposed |
+| L62 | 2026-12-03 | Starting an agent is last: only a closed agent of the roster, in its own folder, in the background, with a first message. | Proposed |
 
-The next number is L56.
+The next number is L63.

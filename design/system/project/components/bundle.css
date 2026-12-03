@@ -162,3 +162,15 @@ button.fr-sub:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px
 .fr-meter b { font-weight: 500; color: var(--ink); }
 .fr-cells { display: inline-flex; gap: 1px; } .fr-cells i { width: 3px; height: 9px; background: var(--line); } .fr-cells i.on { background: var(--ink-2); }
 .fr-meter.bad, .fr-meter.bad b { color: var(--bad-text); } .fr-meter.bad .fr-cells i.on { background: var(--bad); }
+/* A key that changes something outside the page: a double frame and a mark. Never told apart by colour. */
+.fr-key.act { border-color: var(--ink); color: var(--ink); font-weight: 600; outline: 1px solid var(--ink); outline-offset: 2px; margin: 3px; }
+.fr-key.act i { width: 6px; height: 6px; background: var(--ink); transform: rotate(45deg); }
+.fr-key.focus { outline: 2px solid var(--ink); outline-offset: 3px; margin: 3px; }
+/* What an act will do, said before it is done. */
+.fr-sheet { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--ink); background: var(--raised); }
+.fr-field { display: flex; flex-direction: column; gap: 5px; }
+.fr-input { display: block; min-height: 30px; padding: 5px 8px; border: 1px solid var(--edge); background: var(--glass); color: var(--ink); }
+.fr-input.empty { color: var(--ink-3); }
+/* What the page says after an act. It stays until the next thing she does. */
+.fr-said { padding: 6px 10px; border-left: 2px solid var(--edge); color: var(--ink-2); }
+.fr-said.ok { border-left-color: var(--ok); color: var(--ink); } .fr-said.bad { border-left-color: var(--bad); color: var(--bad-text); }

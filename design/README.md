@@ -42,7 +42,7 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent`, `run` or `stopped`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent`, `run`, `stopped` or `acts`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
@@ -53,6 +53,7 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/agent-night.png`, `agent-daylight.png` | More about an agent: a working agent and an idle one. `?show=agent` |
 | `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
 | `look/renders/stopped-night.png`, `stopped-daylight.png` | A session stopped on the owner, and the plan's limits: the bar at four levels, two stopped nodes, the list, an agent's panel, and the limits opened. `?show=stopped` |
+| `look/renders/acts-night.png`, `acts-daylight.png` | The hub acts: the merge key and its sheet, the run with its keys, a reply, pause and go on, starting an agent, and how a key that acts looks. `?show=acts` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -380,6 +381,7 @@ A session is stopped on the owner in two cases, and the hub says which:
 - **In the agent's panel,** under "Now": the block, the tool's name, when it was asked, and, for a command, the agent's own one-line description of it under "Tomas says of the command", as the owner allowed for the panel. Then where to answer.
 - **A notice at once,** not at the next reading of GitHub: "Fremen: Tomas is stopped on you", "A permission, to run Bash". Once for each stop.
 - **It clears when the session's record moves again:** an answer, yes or no, or a new message. A session that closes stops counting.
+- **A plan waiting to be approved is the same case as a question,** from the same record: "Tomas has a plan to approve", and in the notice "A plan to approve". The plan's text never leaves the server. Any other tool whose only job is to wait for the owner is added by name, one at a time.
 
 **What the hub keeps from the hook:** that it is a permission, which session, and when. **Never:** the notice's sentence, the command, a question's words, or what a tool was given. A notice from a session outside the hub's folders is dropped.
 
@@ -393,6 +395,53 @@ Every agent draws on one account, so a limit reached stops all of them at once. 
 - **Plain until a limit is reached.** Near a limit the figure says so and nothing is wrong yet. At a limit: the triangle and the trouble colour, "The 5-hour limit is reached. Every agent is stopped until 14:10.", and one notice.
 - **How old.** The status line runs while a session works, so with every agent idle the figures age. Past ten minutes the bar says "read 25 min ago" after them.
 - **Without the status line** the bar says "Plan limits not read" and shows no figure. The hub can't know the size of the plan, so it guesses none.
+
+## The hub acts
+
+For issue #63, the third part of what the owner decided on 2026-12-03: a merge key, a reply to an agent, pause and go on, and starting an agent. It replaces "read-only". Drawn in `look/renders/acts-night.png` and `acts-daylight.png`.
+
+**Pause by a message is the owner's decision** (2026-12-03: "the message way"). Everything else here is the designer's proposal until she answers the issue's questions, and the decisions log marks which is which. None of it is built before the hub has a sign-in of its own.
+
+### What every act has in common
+
+1. **It is told first.** A press opens a sheet over the panel with one sentence that says what will happen, and nothing has happened yet.
+2. **The way out comes first.** The sheet has "Not now" and then the act, and it opens with the keyboard on "Not now". A sheet with a field to fill in opens in the field instead. Escape and a press outside leave it.
+3. **One press does one thing.** Nothing acts by itself, on a timer, or for several things at once, with one exception that says its number: "Pause all".
+4. **The page says what happened,** in words that stay until the next thing she does: done, or refused and why.
+5. **A key that acts looks different from a key that shows:** a double frame and a small mark before its word. No colour tells them apart, in either light.
+
+### The merge key
+
+- **Where:** in a pull request's facts, and in the merge run on each row that can be merged now. A row that comes after another gets its key when the one under it has merged.
+- **When it is there:** only when the pull request is out of draft, its checks passed at its last commit, it has no conflict, a reader's line names that same commit, and nothing it needs is open. Otherwise there is no key and one sentence says what is missing: "Can't be merged from here: it changed since Ines read it." The hub has no way around this. GitHub's own page still has.
+- **Its word is the method,** set for each repository in the hub's configuration: "Squash and merge" or "Merge".
+- **The sheet:** "Squash and merge #41 into main. Its title cuts a minor release." and under it "It is public and can't be taken back." The first sentence follows the method, "Squash and merge #41 into main." or "Merge #41 into main." The second follows the title: "Its title cuts a patch release.", "a minor release", "a major release", or "Its title cuts no release." In a repository where a title cuts nothing, the second sentence is left out.
+- **After:** "Merging #41…", then "Merged #41 into main at 10:44. It is under "Merged today"." If GitHub refuses, the row stays where it was and the page says "GitHub refused:" and GitHub's own reason.
+- **No key merges several.** One press, one merge.
+
+### A reply
+
+At the foot of an open agent's panel: "Send to Tomas", one field, and "Send". Under the field: "Arrives as a message from the hub, not as you typing in the session." It is the messaging between sessions on one machine, so the session sees it as a message from another program, and it can't answer a permission prompt.
+
+- **After sending:** "Sent to Tomas at 10:42. The words are in Tomas's session; the hub keeps no copy." The hub never shows the text of a prompt, and this is one.
+- **If it isn't taken:** "Could not be delivered: Tomas's session didn't take it. Nothing was sent." What she typed stays in the field.
+- **A closed agent** has no field: "Kei is closed. Nothing can be sent, and there is nothing to pause."
+
+### Pause, and go on
+
+The hub asks; it doesn't hold. "Pause" sends the agent fixed words, "The owner paused you: finish the step you are on, start nothing new, and wait.", and "Go on" sends "The owner says: go on." Because those words are the hub's and not hers, the panel shows them.
+
+- **The page never says "Paused".** It says what it knows: "Asked to pause at 10:42.", and then what the session did, "Idle since 10:43." or still working. The node carries "Asked to pause at 10:42" in plain words, with no colour, and its state stays what Claude Code reports.
+- **"Pause all" in the bar** asks every open agent, after a sheet that says how many: "Ask 6 agents to pause? Each finishes the step it is on." Then the bar says "Asked 6 to pause 10:42 · 4 idle · 2 still working" and has "Go on, all". An agent paused by itself keeps its own "Go on".
+- A pause is not kept across a restart of the hub as anything more than those words: nothing is enforced.
+
+### Starting an agent
+
+Drawn last and built last. On a closed agent's panel, "Start Kei", then a sheet: "Start Kei in lantern-site, in the background, with this first message.", with one field for that message. The sheet opens with the keyboard in the field, and "Start" stays off until the field has words. Only an agent of the roster that is closed, in its own folder.
+
+### What the hub does not do
+
+It doesn't answer a permission prompt: it shows that a session is stopped, and she answers in the session. It doesn't merge what the rules above leave out. It doesn't keep or show what she sent.
 
 ## The panel
 
@@ -612,6 +661,7 @@ Started with no folder listed, the hub does not start: it says in the terminal w
 | #6 cost | The spending line on nodes, `project-panel.png`, and "Spending without a bill" |
 | #61 what waits for her | "What waits for her, in the order to do it": `look/renders/run-night.png`, `run-daylight.png`, and the part `Run` |
 | #62 stopped on her, and limits | "A session stopped on her, and the plan's limits": `look/renders/stopped-night.png`, `stopped-daylight.png`, and the parts `Stopped` and `Meter` |
+| #63 the hub acts | "The hub acts": `look/renders/acts-night.png`, `acts-daylight.png`, and the parts `Acts`, `ActKey` and `Sheet` |
 
 ## Open
 
