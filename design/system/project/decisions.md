@@ -40,5 +40,11 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L34 | 2026-12-02 | "Worth knowing" lists conversations, not messages: one row for each other agent, the newest picked message, every tag that applies, and how many more. The newest seven are open, the rest behind "Earlier". | Design |
 | L35 | 2026-12-02 | Its rules, after the coder measured them: could not be delivered; nothing back in four hours; and, in a message's first sentence only, that a decision is waiting or that something waits for the owner. The wider rule of L28, any message that names the owner, is dropped: it picked most messages. | The planning session, from the coder's measurement |
 | L36 | 2026-12-02 | The tag for the last rule is "Says it waits for you". "Says" marks what a message claims and the hub doesn't check, as in "Says a decision waits"; "Waits for you" alone is kept for what is the owner's by its label. | Design |
+| L37 | 2026-12-03 | An issue that waits for the owner and names an agent is that agent's on the canvas too: the node's amber "for you" counts it, the colour stays the pull requests', it is counted once (not on its project's node), "Needs you" opens the agent's panel, and a closed agent with one keeps its node. From the code reader's question on the "Only what needs you" key; the planning session held the same view. | Design |
+| L38 | 2026-12-03 | "Only what needs you" is not kept across a reload, since it hides agents; while on, its key is filled and a note says "Showing 3 of 7 agents.", the planner counted. | Design |
+| L39 | 2026-12-03 | "Needs you" at zero is a plain key and opens to "Nothing needs you now." | Design |
+| L40 | 2026-12-03 | In a narrow window the bar takes more rows and nothing in it is cut; a list that would be cut starts at the bar's left edge. The hub's state is a key that opens the sources. | Design, after the coder's measurements |
+| L41 | 2026-12-03 | A session the roster doesn't know shows its folder from the workspace folder down, "apps/tools", and no full path reaches the page. | The coder, kept by Design |
+| L42 | 2026-12-03 | The first-run page as first drawn cannot appear: the hub doesn't start without a workspace folder. The nearest state is a hub with nothing open. | Design |
 
-The next number is L37.
+The next number is L43.

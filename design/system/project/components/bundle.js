@@ -249,7 +249,7 @@
   /** One conversation that a rule picked: its tags, who and when, the newest picked message's first line, and how many more. */
   function known(tags, who, words, more) {
     return '<div class="fr-row"><div><span class="fr-row-title" style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center">' +
-      tags.map(function (t) { return Tag(t, t === 'Could not be delivered' ? 'bad' : ''); }).join('') + '<span class="fr-mono fr-dim">' + esc(who) + '</span></span>' +
+      tags.map(function (t) { return Tag(t, t === 'Could not be delivered' ? 'bad' : ''); }).join('') + '<span>' + esc(who.split(' · ')[0]) + '</span><span class="fr-mono fr-dim">· ' + esc(who.split(' · ').slice(1).join(' · ')) + '</span></span>' +
       '<span style="display:block;color:var(--ink-2)">' + esc(words) + '</span>' +
       (more ? '<span class="fr-row-facts">' + esc(more) + '</span>' : '') + '</div></div>';
   }
