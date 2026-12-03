@@ -162,6 +162,10 @@ does. Nothing is inferred: without that line it is its project's, also when GitH
 the agents can share one account. An agent writes the line when it takes an issue, and takes it out when it
 hands the issue back.
 
+One that also waits for you is in that agent's solid amber count, beside its pull requests for you, and
+"Needs you" opens that agent's panel. Its project lists it too, with the agent's name, and doesn't count it
+on its node. It changes no colour.
+
 Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
 points of the hourly limit for a repository.
 

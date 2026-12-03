@@ -51,7 +51,7 @@ describe('an issue that loses the owner\'s label', () => {
   const forOwner = { decides: true, recommendations: [] }
   const labelled = issue(7, { forOwner, labels: ['needs: owner', 'bug'], assignees: ['x'] })
   const owners = (...numbers: number[]): OwnerIssue[] =>
-    numbers.map((number) => ({ repository: APP.toUpperCase(), number, title: '', url: '', openedAt: at, decides: true, recommendations: [], holdsUp: [] }))
+    numbers.map((number) => ({ repository: APP.toUpperCase(), number, title: '', url: '', openedAt: at, agent: null, decides: true, recommendations: [], holdsUp: [] }))
   const look = (issues: OwnerIssue[], problem: string | null = null) => async () => ({ open: [], merged: [], issues, problem })
 
   it('stays in its project without the label at the next look, and no longer waits for them', async () => {
@@ -95,6 +95,17 @@ describe('an issue that loses the owner\'s label', () => {
 })
 
 describe('what is pending on a node', () => {
+  it('is an owner\'s issue on the agent it names and on its project, before the list of all issues has it', async () => {
+    const hub = new Hub(config)
+    const own = { repository: APP, number: 7, title: '', url: '', openedAt: at, agent: 'Edsger', decides: true, recommendations: [], holdsUp: [] }
+    await hub.refreshPulls(async () => ({ open: [], merged: [], issues: [own], problem: null }))
+    const { nodes } = hub.pending()
+    for (const id of ['agent:Edsger', 'project:Orchard', 'across']) expect(nodes[id]?.issues, id).toEqual([`issue:${APP}#7`])
+    const project = hub.tree().children.find((n) => n.id === 'project:Orchard')!
+    expect(project.holds.issues).toEqual([])
+    expect(pendingOn(project, hub.tree(), hub.pending(), []).issues.map((i) => issueState(i))).toEqual(['For you'])
+  })
+
   const read = async (pulls: OpenPull[], issues: ReadIssue[]) => {
     const hub = new Hub(config)
     await hub.refreshPulls(async () => ({ open: pulls, merged: [], issues: [], problem: null }))

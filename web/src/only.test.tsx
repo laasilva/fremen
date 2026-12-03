@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Need, OpenPull, Summary, TreeNode } from '../../server/events.ts'
+import type { Need, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
 import { Left, OnlyKey } from './App.tsx'
-import { agentsLeft } from './holding.ts'
+import { agentsLeft, holderOf } from './holding.ts'
 import { layout } from './layout.ts'
 
 const none = { sessions: [], pulls: [], merged: [], issues: [] }
@@ -33,6 +33,14 @@ describe('"Only what needs you"', () => {
     expect(edges.every((e) => there.has(e.source) && there.has(e.target))).toBe(true)
     // The group's words still count all of its agents.
     expect(nodes.find((n) => n.id === 'Example')!.data.node.children).toHaveLength(2)
+  })
+
+  it('keeps an agent whose one thing for the owner is an issue, and opens it there', () => {
+    const asks = { repository: 'example-org/example-app', number: 4, agent: 'Edsger' } as OwnerIssue
+    const other = node('Ada', { children: [node('Other', { type: 'project', children: [node('Edsger', { holds: { ...none, issues: [asks] } })] })] })
+    const needs = [{ item: 'issue:example-org/example-app#4' } as Need]
+    expect(layout(other, needs, new Map(), 'down', true).nodes.map((n) => [n.id, n.data.needs])).toEqual([['Ada', 0], ['Other', 0], ['Edsger', 1]])
+    expect(holderOf(other, needs[0]!.item)!.id).toBe('Edsger')
   })
 
   it('says how many agents are shown of how many, the planner among them', () => {

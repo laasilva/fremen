@@ -158,6 +158,7 @@ const ownerIssue = (
   url: i.url,
   openedAt: i.createdAt,
   ...asked(i.body),
+  agent: agentOf(i.body),
   holdsUp: i.blocking.nodes
     .filter((b) => b.state === 'OPEN')
     .map(refOf)

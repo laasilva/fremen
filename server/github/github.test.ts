@@ -227,6 +227,11 @@ describe('an issue for the owner', () => {
     expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
   })
 
+  it('is of the agent its first line names, and of nobody without one', () => {
+    expect(issue('Agent: Grace\n\n## Decide first').agent).toBe('Grace')
+    expect(issue('## Decide first\n\nAgent: Grace').agent).toBeNull()
+  })
+
   it('holds up only open issues that are assigned or that an open pull request closes', () => {
     const closes = raw({ closingIssuesReferences: { nodes: [ref(2)] } })
     const blocking = [ref(1), ref(2), ref(3), ref(4, 'CLOSED')]

@@ -54,9 +54,11 @@ export function pendingOf(
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
   const issues = whole(owners ? withoutLabel(read, owners) : read)
-  const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
+  // The owner's are read more often, so a new one is here before it is in the other list.
+  const asking = every(tree).flatMap((n) => n.holds.issues)
+  const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue | OwnerIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
-    issues: issues.filter(issue).map(issueId),
+    issues: [...new Set([...issues, ...asking].filter(issue).map(issueId))],
     merged: done.filter(pull).map(pullId),
   })
   const on = (node: TreeNode): Pending['nodes'][string] => {

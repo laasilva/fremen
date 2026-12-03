@@ -10,7 +10,7 @@ const open = (number: number, change: Partial<OpenIssue> = {}): OpenIssue => ({
   assignees: [], forOwner: null, agent: null, blockedBy: [], holdsUp: [], ...change,
 })
 const owner = (number: number): OwnerIssue => ({
-  repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), decides: true, recommendations: [], holdsUp: [],
+  repository: APP, number, title: `Issue ${number}`, url: '', openedAt: at(number), decides: true, agent: null, recommendations: [], holdsUp: [],
 })
 const any = (number: number, change: Partial<OpenIssue> = {}, its: OwnerIssue | null = null): AnyIssue => ({
   id: `issue:${APP}#${number}`, owner: its, issue: open(number, change),

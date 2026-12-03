@@ -52,6 +52,7 @@ const merged = (number: number, agent: string | null = 'Grace'): MergedPull => (
 const issue = (number: number): OwnerIssue => ({
   repository: 'example-org/example-app',
   number,
+  agent: null,
   title: `Issue ${number}`,
   url: '',
   openedAt: '2030-01-01T10:00:00Z',
@@ -161,6 +162,16 @@ describe('the tree', () => {
     const grace = tree.children[0]!.children[0]!
     expect(grace.status).toBe('busy')
     expect(grace.holds.sessions.map((s) => s.id)).toEqual(['2', '1'])
+  })
+
+  it('gives an issue for the owner to the agent its first line names, once, and else to its project', () => {
+    const issues = [{ ...issue(1), agent: 'Grace' }, { ...issue(2), agent: 'Nobody' }, issue(3)]
+    const tree = buildTree(config.roster, [], github([], [], issues), [{ name: 'example-org/example-app', project: 'Example' }])
+    const on = (name: string) => every(tree).find((n) => n.name === name)!
+    expect(on('Grace').holds.issues.map((i) => i.number)).toEqual([1])
+    // It changes no colour: that is the pull requests'.
+    expect(on('Grace').summary!.state).toBe('none')
+    expect(every(tree).flatMap((n) => n.holds.issues.map((i) => i.number)).toSorted()).toEqual([1, 2, 3])
   })
 
   it('holds a session outside the roster by its folder, never by its recorded name', () => {
