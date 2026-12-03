@@ -4,14 +4,17 @@ import type {
   HubState,
   MergedPull,
   Need,
+  Pending,
   ServerEvents,
   Source,
   Spendings,
   TreeNode,
 } from './events.ts'
+import type { Issues, ReadIssue } from './github/issues.ts'
 import type { Pulls } from './github/pulls.ts'
 import type { OpenSession } from './sessions/read.ts'
 import { rankNeeds } from './needs.ts'
+import { pendingOf } from './pending.ts'
 import { buildTree } from './tree.ts'
 
 type Listener = <K extends keyof ServerEvents>(event: K, data: ServerEvents[K]) => void
@@ -28,6 +31,8 @@ export class Hub {
   readonly #config: Config
   #tree: TreeNode
   #needs: Need[] = []
+  #issues: ReadIssue[] = []
+  #pending: Pending = { issues: [], nodes: {} }
   #activity: Activities = {}
   #spending: Spendings = { agents: {}, pricesFrom: null, unpriced: [] }
   #sessions: OpenSession[] | null = null
@@ -63,6 +68,13 @@ export class Hub {
         problem: null,
       },
       {
+        id: 'issues',
+        name: 'Issues',
+        covers: count(config.repositories.length, 'repository', 'repositories'),
+        lastReadAt: null,
+        problem: null,
+      },
+      {
         id: 'activity',
         name: 'Activity',
         covers: count(config.workspaceFolders.length, 'workspace folder', 'workspace folders'),
@@ -93,14 +105,19 @@ export class Hub {
     return this.#needs
   }
 
+  /** Everything pending on each node, with every open issue. */
+  pending(): Pending {
+    return this.#pending
+  }
+
   /** The open sessions as last read. Only their transcripts are followed. */
   sessions(): OpenSession[] {
     return this.#sessions ?? []
   }
 
-  /** When that list was read. A list that can't be read leaves the one before it, and its time. */
-  sessionsReadAt(): Date | null {
-    const at = this.#sources.find((s) => s.id === 'sessions')!.lastReadAt
+  /** When a source was last read. One that can't be read leaves what was there, and its time. */
+  readAt(id: Source['id']): Date | null {
+    const at = this.#sources.find((s) => s.id === id)!.lastReadAt
     return at === null ? null : new Date(at)
   }
 
@@ -156,6 +173,14 @@ export class Hub {
     })
   }
 
+  async refreshIssues(read: () => Promise<Issues>): Promise<void> {
+    await this.#refresh('issues', async () => {
+      const { issues, problem } = await read()
+      this.#issues = issues
+      return problem
+    })
+  }
+
   /** A failure keeps what was last read, and the source says what went wrong. */
   async #refresh(id: Source['id'], read: () => Promise<string | null>): Promise<void> {
     const source = this.#sources.find((s) => s.id === id)!
@@ -166,13 +191,18 @@ export class Hub {
       const tree = buildTree(
         this.#config.roster,
         this.#sessions,
-        this.#pulls,
+        { ...this.#pulls, others: this.#issues },
         this.#config.repositories,
         this.#lastOpen,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree
         this.#send('tree', tree)
+      }
+      const pending = pendingOf(tree, this.#pulls.open, this.#issues, this.#config.repositories)
+      if (JSON.stringify(pending) !== JSON.stringify(this.#pending)) {
+        this.#pending = pending
+        this.#send('pending', pending)
       }
     } catch (error) {
       source.problem =

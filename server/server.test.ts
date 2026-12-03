@@ -136,6 +136,7 @@ describe('the stream', () => {
       ['configuration', '1 agent in the roster', true],
       ['sessions', '1 workspace folder', false],
       ['github', '0 repositories', false],
+      ['issues', '0 repositories', false],
       ['activity', '1 workspace folder', false],
     ])
   })
@@ -143,11 +144,11 @@ describe('the stream', () => {
   it('keeps the time of the last list of sessions that could be read', async () => {
     let now = new Date('2030-01-01T10:00:00Z')
     const hub = new Hub(config, false, () => now)
-    expect(hub.sessionsReadAt()).toBeNull()
+    expect(hub.readAt('sessions')).toBeNull()
     await hub.refreshSessions(async () => [])
     now = new Date('2030-01-01T11:00:00Z')
     await hub.refreshSessions(() => Promise.reject(new Error('It is gone.')))
-    expect(hub.sessionsReadAt()).toEqual(new Date('2030-01-01T10:00:00Z'))
+    expect(hub.readAt('sessions')).toEqual(new Date('2030-01-01T10:00:00Z'))
   })
 
   it('never carries the name of a session the roster does not know', async () => {

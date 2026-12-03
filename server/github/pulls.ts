@@ -9,7 +9,7 @@ export type Pulls = {
   problem: string | null
 }
 
-const lines = (text: string) =>
+export const lines = (text: string) =>
   text
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -126,8 +126,8 @@ export function needsFirst(text: string, repository: string): string[] {
 }
 
 type RawPull = Written & { number: number; title: string; url: string }
-type IssueRef = { number: number; repository: { nameWithOwner: string } }
-const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
+export type IssueRef = { number: number; repository: { nameWithOwner: string } }
+export const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
 
 type RawRepository = {
   nameWithOwner: string
@@ -153,6 +153,12 @@ type RawRepository = {
   assigned: { nodes: { number: number }[] }
 }
 
+/** What an issue for the owner asks: a decision, with its own `Recommendation:` lines. */
+export const asked = (issue: Written) => ({
+  decides: fixedLines(issue).some((l) => /^#+\s*decide first\b/i.test(l)),
+  recommendations: fixedLines(issue).filter((l) => l.startsWith('Recommendation:')),
+})
+
 /** `inProgress` holds the issues that are assigned, or that an open pull request closes. */
 const ownerIssue = (
   repository: string,
@@ -164,8 +170,7 @@ const ownerIssue = (
   title: i.title,
   url: i.url,
   openedAt: i.createdAt,
-  decides: fixedLines(i).some((l) => /^#+\s*decide first\b/i.test(l)),
-  recommendations: fixedLines(i).filter((l) => l.startsWith('Recommendation:')),
+  ...asked(i),
   holdsUp: i.blocking.nodes
     .filter((b) => b.state === 'OPEN')
     .map(refOf)

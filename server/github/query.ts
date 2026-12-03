@@ -8,14 +8,10 @@ export const OWNER_LABEL = 'needs: owner'
  * points, but it can leave a repository out without saying so. GitHub charges for every list inside
  * a list, so what is in progress comes from two flat lists, not from each blocked issue.
  */
-export function buildQuery(repositories: string[]): string {
-  const asked = repositories.map((r, i) => {
-    const [owner, name] = r.split('/')
-    return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ...pulls }`
-  })
-  return `query { ${asked.join(' ')} }
-fragment pulls on Repository {
-  nameWithOwner
+export const buildQuery = (repositories: string[]): string =>
+  askEach(
+    repositories,
+    `nameWithOwner
   open: pullRequests(states: OPEN, first: 50, orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
     nodes {
@@ -41,19 +37,27 @@ fragment pulls on Repository {
       blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
     }
   }
-  assigned: issues(states: OPEN, first: 100, filterBy: {assignee: "*"}) { nodes { number } }
-}`
+  assigned: issues(states: OPEN, first: 100, filterBy: {assignee: "*"}) { nodes { number } }`,
+  )
+
+/** One question that names every repository, and asks the same of each. */
+export function askEach(repositories: string[], fields: string): string {
+  const asked = repositories.map((r, i) => {
+    const [owner, name] = r.split('/')
+    return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ...asked }`
+  })
+  return `query { ${asked.join(' ')} }\nfragment asked on Repository {\n  ${fields}\n}`
 }
 
 /** Midnight where the hub runs, which is when "today" starts for the person reading the page. */
 export const startOfDay = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate())
 
 /** Asks GitHub through the `gh` sign-in already on the machine. Reads only. */
-export function askGitHub(repositories: string[]): Promise<string> {
+export function askGitHub(query: string): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(
       'gh',
-      ['api', 'graphql', '-f', `query=${buildQuery(repositories)}`],
+      ['api', 'graphql', '-f', `query=${query}`],
       { timeout: 30_000, maxBuffer: 50_000_000 },
       (error, stdout) => {
         // A repository this account can't see makes gh fail, but the others' answers are there.

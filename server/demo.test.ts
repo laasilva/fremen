@@ -122,6 +122,16 @@ it('has every state the drawings show', async () => {
   expect(pulls.some((p) => p.conflicts === null)).toBe(true)
   expect(pulls.some((p) => p.checks.state === 'pending')).toBe(true)
   expect(pulls.some((p) => p.agent === null)).toBe(true)
+  // An agent and a project with both kinds pending, and each way an issue can stand.
+  const { nodes: pending, issues } = events.pending!
+  for (const id of ['agent:Tomas', 'project:Orchard']) {
+    expect(pending[id]!.pulls.length, id).toBeGreaterThan(0)
+    expect(pending[id]!.issues.length, id).toBeGreaterThan(0)
+  }
+  expect(issues.some((i) => i.assignees.length > 0 && !i.agent)).toBe(true)
+  expect(issues.some((i) => i.blockedBy.some((b) => b.open && b.forOwner) && i.agent)).toBe(true)
+  expect(issues.filter((i) => !i.forOwner && !i.agent && i.assignees.length === 0 && i.blockedBy.length === 0).length).toBeGreaterThan(7)
+  expect(new Set(issues.flatMap((i) => i.milestone?.title ?? [])).size).toBeGreaterThan(1)
   const exchanges = Object.values(events.activity!).flatMap((a) => a.exchanges)
   expect(exchanges.some((e) => e.failed)).toBe(true)
   // No model holds more than this.

@@ -124,6 +124,16 @@ agents.
 - Your plan's limits aren't shown. Claude Code gives them only to `/usage` and to a status line
   command, which is a setting the hub doesn't change.
 
+### Which agent has an issue
+
+An issue is an agent's only when its description starts with a line `Agent: <name>`, as a pull request's
+does. Nothing is inferred: without that line it is its project's, also when GitHub has it assigned, because
+the agents can share one account. An agent writes the line when it takes an issue, and takes it out when it
+hands the issue back.
+
+Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
+points of the hourly limit for a repository.
+
 ### What needs you
 
 "Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent

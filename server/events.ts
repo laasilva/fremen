@@ -1,7 +1,7 @@
 /** What the server sends to the page. Types only, so the page can import them too. */
 
 export type Source = {
-  id: 'configuration' | 'sessions' | 'github' | 'activity'
+  id: 'configuration' | 'sessions' | 'github' | 'issues' | 'activity'
   name: string
   /** What the configuration asks this source to cover, in words. */
   covers: string
@@ -58,6 +58,37 @@ export type OpenPull = {
   changedSinceRead: boolean
   /** What its description says must merge first: `needs #N first`. */
   needsFirst: string[]
+}
+
+/** An open issue: its facts, as GitHub lists them and as the fixed lines say. The page puts it in a list. */
+export type OpenIssue = {
+  repository: string
+  number: number
+  title: string
+  url: string
+  openedAt: string
+  labels: string[]
+  milestone: { title: string; number: number; dueOn: string | null } | null
+  /** GitHub accounts. Several agents can share one, so they don't say which agent has it. */
+  assignees: string[]
+  /** It has the owner's label. `decides` and `recommendations` are as in `OwnerIssue`. */
+  forOwner: { decides: boolean; recommendations: string[] } | null
+  /** The name on the description's `Agent:` line, or null without one. Nothing else gives it an agent. */
+  agent: string | null
+  /** What it is blocked by. `forOwner` is known only of an open issue in a watched repository. */
+  blockedBy: { name: string; title: string; open: boolean; forOwner: boolean }[]
+  /** The open issues of the watched repositories that it blocks, as `owner/name#N`. */
+  holdsUp: string[]
+}
+
+/**
+ * Everything pending, by node. A pull request is named `pull:owner/name#N` and an issue
+ * `issue:owner/name#N`. The pull requests themselves are in the tree, each on one node.
+ */
+export type Pending = {
+  issues: OpenIssue[]
+  /** By the node's id. A node with nothing pending isn't here. */
+  nodes: Record<string, { pulls: string[]; issues: string[] }>
 }
 
 /** An open issue labelled for the owner. */
@@ -206,4 +237,4 @@ export type Spendings = {
 /** One message of a conversation the page opened. */
 export type Said = { from: string; at: string; text: string; failed: boolean }
 
-export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[]; activity: Activities; spending: Spendings }
+export type ServerEvents = { hub: HubState; tree: TreeNode; merged: MergedPull[]; needs: Need[]; pending: Pending; activity: Activities; spending: Spendings }

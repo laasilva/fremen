@@ -2,9 +2,10 @@ import { fileURLToPath } from 'node:url'
 import { ConfigError } from './config.ts'
 import { demo, DEMO_PORT } from './demo.ts'
 import { readPage } from './files.ts'
+import { parseIssues } from './github/issues.ts'
 import { parsePulls } from './github/pulls.ts'
 import { Hub } from './hub.ts'
-import { poll } from './poll.ts'
+import { poll, slowerOnceRead } from './poll.ts'
 import { start } from './server.ts'
 import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
@@ -14,6 +15,8 @@ import type { Digest } from './transcripts/digest.ts'
 import { Transcripts } from './transcripts/follow.ts'
 
 const SESSIONS_EVERY_MS = 3000
+/** How many readings of the pull requests go by for one of the issues, which costs more. */
+const ISSUES_EVERY = 5
 
 const demoPort = process.argv.find((a) => a.startsWith('--demo'))?.split('=')
 
@@ -22,7 +25,7 @@ try {
   sources = demoPort
     ? await demo(Number(demoPort[1] ?? DEMO_PORT))
     : machine(process.cwd())
-  const { config, sessions: readers, github, githubEveryMs, end } = sources
+  const { config, sessions: readers, github, issues, githubEveryMs, end } = sources
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
   const hub = new Hub(config, sources.demo)
   const names = new Set(config.roster.map((a) => a.name))
@@ -50,7 +53,7 @@ try {
             since: s.statusSince,
           }))
           const now = new Date()
-          digests = await transcripts.read(owned, now, hub.sessionsReadAt() ?? now)
+          digests = await transcripts.read(owned, now, hub.readAt('sessions') ?? now)
           const contexts = new Map<string, number>()
           for (const { id, owner } of owned)
             if (owner)
@@ -73,6 +76,10 @@ try {
             parsePulls(await github(repositories), repositories),
           ),
         githubEveryMs,
+      ),
+      poll(
+        () => hub.refreshIssues(async () => parseIssues(await issues(repositories), repositories)),
+        slowerOnceRead(() => hub.readAt('issues'), githubEveryMs, ISSUES_EVERY),
       ),
     )
 

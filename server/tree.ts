@@ -3,7 +3,13 @@ import type { Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, Tree
 import type { OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
-export type FromGitHub = { open: OpenPull[]; merged: MergedPull[]; issues: OwnerIssue[] }
+export type FromGitHub = {
+  open: OpenPull[]
+  merged: MergedPull[]
+  issues: OwnerIssue[]
+  /** What else is open in a repository. It gives the repository's project a node, and nothing more. */
+  others?: { repository: string }[]
+}
 const NOTHING: FromGitHub = { open: [], merged: [], issues: [] }
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString())
@@ -114,9 +120,10 @@ export function buildTree(
     issues: github.issues.filter((i) => projectFor(i) === project),
   })
 
+  const plain = github.others ?? []
   const names = new Set([
     ...others.flatMap((a) => a.project ?? []),
-    ...[...loose, ...looseMerged, ...github.issues].flatMap((p) => projectFor(p) ?? []),
+    ...[...loose, ...looseMerged, ...github.issues, ...plain].flatMap((p) => projectFor(p) ?? []),
   ])
   const projects = [...names].map((project) =>
     branch(
@@ -133,7 +140,12 @@ export function buildTree(
   const beside = [
     branch('group', 'noproject', 'No project', [], heldBy(null)),
     branch('group', 'strangers', 'Not in the roster', strangers.map(strangerNode)),
-  ].filter((n) => n.children.length > 0 || holdsAnything(n))
+  ].filter(
+    (n) =>
+      n.children.length > 0 ||
+      holdsAnything(n) ||
+      (n.id === 'noproject' && plain.some((o) => projectFor(o) === null)),
+  )
 
   return {
     ...agentNode(planner),
