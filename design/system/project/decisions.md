@@ -73,5 +73,11 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L67 | 2026-12-03 | A phone is paired by a code of six figures that the computer shows once, for 5 minutes, ended by five wrong tries. It is remembered 30 days. The computer lists the phones it knows, each with "Forget". Before pairing the phone's page shows nothing of the hub. | Proposed |
 | L68 | 2026-12-03 | When the phone can't reach the hub it says so in one sentence with when it last heard, and takes the list and the count away. It keeps only that it is paired. | Proposed |
 | L69 | 2026-12-03 | A paired phone reads what the computer's page shows and acts as it does, each act told first. It never answers a permission prompt. | Proposed |
+| L70 | 2026-12-03 | In a list a row is one thing to press: the title is its key and the whole row its area, with the keyboard's frame round the row. Back from the facts lands on the row just left. Asked for on the read of #75. | Design |
+| L71 | 2026-12-03 | A wait on a row is in the page's clock words without minutes past an hour: "4 h", "24 h", then "2 days". The drawing said "1 day"; the page was right. | Design |
+| L72 | 2026-12-03 | "›" on the last item goes to the first. An item no longer hers stays open and says so. A first word that cuts nothing says "cuts no release". The coder's choices on #75, agreed. | Design |
+| L73 | 2026-12-03 | A closed reader's frame is plain unless its own pull requests colour it; the amber block carries the wait. Corrects the drawing of L49, following the owner's rule for a node's colour. | Design |
+| L74 | 2026-12-03 | "Reset view" leaves "Notices" as it is, and the menu's order says so: the four options, "Reset view", a line, "Notices". | Design |
+| L75 | 2026-12-03 | A browser question closed without an answer has its own sentence, not the refusal's. No second notice for a thing that leaves and comes back while the page is open. | Design |
 
-The next number is L70.
+The next number is L76.

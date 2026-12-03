@@ -326,7 +326,7 @@
         PanelRow({ kind: 'you', chip: false, ord: '3', depth: 2, title: 'A print view keeps its photo', facts: 'Ines · #46 · +31 −4 in 2 files · out of draft 5 h', state: 'After #42 · cuts a patch release', wait: true }) + '</div>' +
       SubList('lantern-site', 2) + '<div class="fr-rows">' +
         PanelRow({ kind: 'you', chip: false, ord: '4', title: 'A list that sorts by date', facts: 'Bram · #18 · +40 −6 in 2 files · out of draft 6 days', state: 'Can be merged' }) +
-        PanelRow({ kind: 'you', chip: false, ord: '5', title: 'An archive page', facts: 'Bram · #21 · +388 −120 in 14 files · out of draft 1 day', state: 'Not yet: waits for #20, a draft', wait: true }) + '</div>' +
+        PanelRow({ kind: 'you', chip: false, ord: '5', title: 'An archive page', facts: 'Bram · #21 · +388 −120 in 14 files · out of draft 24 h', state: 'Not yet: waits for #20, a draft', wait: true }) + '</div>' +
       SectionHeading('To decide', '3') + '<div class="fr-rows">' +
         PanelRow({ kind: 'you', chip: false, title: 'How long is a shared recipe link valid?', facts: 'orchard-app#60 · waiting 6 days', state: 'Holds up 3 issues', note: 'Recommendation: 30 days.' }) +
         PanelRow({ kind: 'you', chip: false, title: 'Which unit names does a recipe show?', facts: 'orchard-app#65 · waiting 2 days', state: 'Holds up 1 issue', note: 'Recommendation: the short ones, "g" and "ml".' }) +
@@ -334,7 +334,7 @@
       SectionHeading('Only you can do', '2') + '<div class="fr-rows">' +
         PanelRow({ kind: 'you', chip: false, out: false, title: 'Open Kei\'s session', facts: 'Reads Bram\'s work · closed 2 days', state: '2 drafts wait for a read: lantern-site#20, #22' }) +
         PanelRow({ kind: 'you', chip: false, title: 'Type the key for the mail provider', facts: 'orchard-app#62 · waiting 6 days', state: 'Holds up 1 issue' }) + '</div>' +
-      still('A row opens its facts. "Previous" and "Next" there go through this list in this order.') + '</aside>';
+      still('A press anywhere on a row opens its facts. "‹" and "›" there go through this list in this order, and "‹ For you" comes back to the row just left.') + '</aside>';
 
     var one = '<aside class="fr-panel static" aria-label="Print a recipe">' +
       '<div class="fr-between">' + Key('‹ For you') + '<span style="display:flex;gap:6px;align-items:center"><span class="fr-mono fr-dim">2 of 10</span>' + Key('‹', { square: true }) + Key('›', { square: true }) + '</span></div>' +
@@ -360,7 +360,8 @@
       still('Repositories by their oldest pull request for you. Inside one, a stack from the bottom up, then the oldest out of draft first. Decisions by how many open issues each holds up, then the oldest.') + '</aside>';
 
     var orchard = { group: true, name: 'Orchard', state: '2 agents', words: [['you', '3 decisions for you'], ['you', '1 thing only you can do'], ['plain', '5 merged, not released']], spent: 'est. $5.16 · 6.4M tokens' };
-    var kei = { name: 'Kei', role: 'Coder', status: 'pend', closed: true, lamp: 'closed', state: 'Closed · 2 days', words: [['you', '2 drafts wait for a read here']] };
+    // No status: a node's colour comes only from the agent's own pull requests, and Kei has none here.
+    var kei = { name: 'Kei', role: 'Coder', closed: true, lamp: 'closed', state: 'Closed · 2 days', words: [['you', '2 drafts wait for a read here']] };
     var project = '<div style="display:flex;flex-direction:column;gap:20px;width:var(--panel-width)">' +
       '<div style="display:flex;flex-direction:column;gap:14px;width:244px">' + Node(orchard) + Node(kei) + '</div>' +
       '<aside class="fr-panel static" aria-label="Orchard">' +
@@ -389,8 +390,15 @@
       SectionHeading('It never fires') +
       still('When the count goes down. For "Worth knowing". For what was already there when the page opened. Twice for one thing. A press on it brings the page forward and opens "For you".') +
       SectionHeading('Under "View"') +
+      still('The four options of the view, then:') +
+      '<div>' + Key('Reset view') + '</div>' +
+      '<div style="border-top:1px solid var(--edge)"></div>' +
       '<div class="fr-between"><span>Notices</span><span class="fr-switch">' + Key('Off', { pressed: true }) + Key('On', { pressed: false }) + '</span></div>' +
-      still('Off until turned on. The browser asks its question then, once, and not when the page opens. Refused: "Your browser doesn\'t let this page show notices. Its settings for this page change that."') +
+      still('Off until turned on. The browser asks its question then, once, and not when the page opens. "Reset view" leaves it as it is.') +
+      Facts([
+        ['Refused', 'Your browser doesn\'t let this page show notices. Its settings for this page change that.'],
+        ['No answer', 'The browser\'s question was closed without an answer. "On" asks again.']
+      ]) +
       SectionHeading('The tab') +
       '<div class="fr-mono">(10) Fremen</div>' +
       still('The count of "Needs you", whether notices are on or off. "Fremen" alone at none.') + '</aside>';

@@ -303,6 +303,8 @@ Until now the key walked her items one at a time. It now opens **"For you"** in 
 
 In this list no row carries the "for you" block: every row is hers, and the amber edge says it.
 
+**A row is one thing to press.** The title is its one key, and the key's area is the whole row: a press on any of its lines opens it. With the keyboard the frame goes round the row. The arrow that opens GitHub stays its own key, above the row. Going back with "‹ For you" puts her on the row she just left, brought into view, not on the row she opened first. "›" on the last item goes to the first, and "‹" on the first to the last. An item that stops being hers while its facts are open stays open and says "No longer for you".
+
 **Opening a row still shows where it belongs.** When a row's facts open, the canvas moves so that the item's agent, or its project, is in view, and that node is ringed. "‹" and "›" do the same when the node changes. The link back at the top is "‹ For you". At none, "Needs you" stays a plain key that opens to "Nothing needs you now."
 
 ### The merge run
@@ -312,9 +314,9 @@ She merges in sittings. A sitting needs the pull requests in the order they can 
 - **By repository,** the one with the oldest pull request for her first.
 - **Inside one, a stack from the bottom up.** A pull request that needs another first sits under it, set in, and says "After #41". Then the oldest out of draft first.
 - **Each row is numbered** in the order of the whole run.
-- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days".
+- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days". A wait on a row is in the page's clock words, without minutes once it passes an hour: "40 min", "4 h", "24 h", then "2 days". The facts keep the full words.
 - **Each row says where it stands,** in one of three ways: "Can be merged"; "After #41", when what it needs is hers and comes first in the list; "Not yet: waits for #20, a draft", when what it needs is not hers to merge. The first is in full ink, the other two in the second ink. No new colour.
-- **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release". The hub's configuration says which repositories those are and which first word cuts what.
+- **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release", or "cuts no release" when its first word cuts nothing. The hub's configuration says which repositories those are and which first word cuts what.
 - The heading counts both: "5 · 2 can go now".
 
 **How the hub knows what a pull request needs:** its base is another open pull request's branch, or its description has the fixed line `Needs first: #41.` under its `Agent:` line (the planner's proposal of 2026-12-03). It also still reads "needs #N first" anywhere in a description. Nothing else is inferred.
@@ -329,7 +331,8 @@ A decision's row says how long it has waited and how many open issues are blocke
 
 A draft with no reader's line at its last commit can't move while none of its readers has a session open, and only the owner opens a session. So that is hers: **one item for each closed reader, never one for each draft.** "Open Kei's session", then "Reads Bram's work · closed 2 days", then "2 drafts wait for a read: lantern-site#20, #22". It has no arrow to GitHub: there is nothing to open there.
 
-- The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does.
+- The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does. **Its frame doesn't change for this:** a node's colour comes only from the agent's own pull requests, so a closed reader with none has a plain dashed frame, and the block says what waits. (The first drawing had it amber; that was wrong.)
+- Its facts are "State", "Reads" and the drafts that wait, each a row with its own arrow and how long it has had no read at its last commit.
 - It stops when the reader's session opens, or when the drafts get their line from another reader.
 - Among the things only she can do it sorts by how long its oldest waiting draft has been without a read. The row still says how long the session has been closed.
 - The hub learns who reads whose work from its roster: each agent has `readers`, the names who read its pull requests. An agent with none listed never raises this.
@@ -338,11 +341,12 @@ A draft with no reader's line at its last commit can't move while none of its re
 
 So that the page need not be watched, the browser shows a notice when something new is hers.
 
-- **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide".
-- **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing.
+- **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide", with "1 only you can do" for the third kind.
+- **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing. "Twice" holds for as long as the page is open: a thing that leaves and comes back raises no second notice. The count and the tab's title still show it.
 - A press on it brings the page forward and opens "For you".
 - **Not while the page is in front and can be seen.** The count on the page and in the tab changes, and that is enough.
-- **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that."
+- **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that." If she closes the browser's question without an answer, nothing was refused, so the page says that instead: "The browser's question was closed without an answer. "On" asks again." The switch says "On" only when the browser lets the page.
+- **"Reset view" leaves "Notices" as it is,** or notices would stop without a word when she only wanted the look back. The order of the menu says so: the four options of the view, "Reset view", a line, then "Notices" with its sentence.
 - **The tab's title carries the count,** "(10) Fremen", whether notices are on or off, and "Fremen" alone at none.
 - A notice shows a pull request's or an issue's title, which is on GitHub. It never shows anything the page itself doesn't show.
 
