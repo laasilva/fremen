@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { OpenSession } from '../sessions/read.ts'
+import { shownFolder, type OpenSession } from '../sessions/read.ts'
 import { activities, conversation } from './activity.ts'
-import { agentDetail, firstSentence, saysDecisionWaits, shownFolder, waitsForOwner } from './detail.ts'
+import { agentDetail, firstSentence, saysDecisionWaits, waitsForOwner } from './detail.ts'
 import { Transcripts } from './follow.ts'
 
 // Every line, path and name here is invented. No line of a real transcript belongs in this repository.

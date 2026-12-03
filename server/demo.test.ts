@@ -97,6 +97,8 @@ it('reads nothing of this machine and asks GitHub nothing', async () => {
   expect(existsSync(join(root, 'gh-was-called'))).toBe(false)
   expect(raw).not.toContain('SECRET')
   expect(raw).not.toContain('somebody typed')
+  expect(raw).toContain('"folder":"apps/tools"')
+  expect(raw).not.toContain('/demo/work')
   expect(left).toEqual([])
 }, 30_000)
 

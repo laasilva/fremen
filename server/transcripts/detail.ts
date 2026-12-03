@@ -1,6 +1,5 @@
-import { basename, relative } from 'node:path'
 import type { AgentDetail, Known, Reason, Status, Turn } from '../events.ts'
-import { isInside, type OpenSession } from '../sessions/read.ts'
+import { shownFolder, type OpenSession } from '../sessions/read.ts'
 import { between, cameBack, firstLineOf, recorded, type TextOf } from './activity.ts'
 import { unanswered, type Digest, type LineAt, type TurnAt } from './digest.ts'
 import { oneLine } from './line.ts'
@@ -22,13 +21,6 @@ const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOStrin
 const RANK: Status[] = ['busy', 'open', 'idle']
 const statusOf = (s: OpenSession): Status =>
   s.status === 'busy' || s.status === 'idle' ? s.status : 'open'
-
-/** From the workspace folder down, so that no full path reaches the page. Outside of them it is nothing. */
-export function shownFolder(path: string, folders: string[]): string | null {
-  const inside = folders.filter((f) => isInside(f, path)).toSorted((a, b) => b.length - a.length)[0]
-  if (inside === undefined) return null
-  return relative(inside, path) || basename(inside)
-}
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The rules read a message's first sentence only: what it opens with is what it is about. */

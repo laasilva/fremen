@@ -4,6 +4,7 @@ import type {
   HubState,
   MergedPull,
   Need,
+  OwnerIssue,
   Pending,
   ServerEvents,
   Source,
@@ -12,7 +13,7 @@ import type {
 } from './events.ts'
 import type { Issues, ReadIssue } from './github/issues.ts'
 import type { Pulls } from './github/pulls.ts'
-import type { OpenSession } from './sessions/read.ts'
+import { bothNames, type OpenSession } from './sessions/read.ts'
 import { rankNeeds } from './needs.ts'
 import { pendingOf } from './pending.ts'
 import { buildTree } from './tree.ts'
@@ -29,6 +30,7 @@ export class Hub {
   readonly #now: () => Date
   readonly #demo: boolean
   readonly #config: Config
+  readonly #folders: string[]
   #tree: TreeNode
   #needs: Need[] = []
   #issues: ReadIssue[] = []
@@ -43,6 +45,7 @@ export class Hub {
     this.#demo = demo
     this.#now = now
     this.#config = config
+    this.#folders = config.workspaceFolders.flatMap(bothNames)
     this.#tree = buildTree(config.roster, null)
     this.#startedAt = now().toISOString()
     this.#sources = [
@@ -173,6 +176,12 @@ export class Hub {
     })
   }
 
+  /** The issues for the owner, when they can say that another has lost the label: read whole, and last. */
+  #ownersNow(): OwnerIssue[] | null {
+    const [pulls, issues] = [this.readAt('github'), this.readAt('issues')]
+    return pulls && issues && pulls >= issues && this.#pulls.problem === null ? this.#pulls.issues : null
+  }
+
   async refreshIssues(read: () => Promise<Issues>): Promise<void> {
     await this.#refresh('issues', async () => {
       const { issues, problem } = await read()
@@ -194,6 +203,7 @@ export class Hub {
         { ...this.#pulls, others: this.#issues },
         this.#config.repositories,
         this.#lastOpen,
+        this.#folders,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree
@@ -205,6 +215,7 @@ export class Hub {
         this.#issues,
         this.#config.repositories,
         this.#pulls.merged,
+        this.#ownersNow(),
       )
       if (JSON.stringify(pending) !== JSON.stringify(this.#pending)) {
         this.#pending = pending

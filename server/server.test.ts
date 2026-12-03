@@ -185,8 +185,8 @@ describe('the stream', () => {
       }).on('error', reject)
     })
     await own.close()
-    expect(sent).toContain('/work/example/app')
-    for (const word of [typed, 'sign-up', 'Friday']) expect(sent).not.toContain(word)
+    expect(sent).toContain('"folder":"app"')
+    for (const word of [typed, 'sign-up', 'Friday', '/work']) expect(sent).not.toContain(word)
   })
 
   it('is closed when the hub stops', async () => {

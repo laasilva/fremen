@@ -1,10 +1,25 @@
 import type { Repository } from './config.ts'
-import type { MergedPull, OpenIssue, OpenPull, Pending, TreeNode } from './events.ts'
+import type { MergedPull, OpenIssue, OpenPull, OwnerIssue, Pending, TreeNode } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
+import { OWNER_LABEL } from './github/query.ts'
 import { issueId, pullId } from './needs.ts'
 
 const nameOf = (r: { repository: string; number: number }) => `${r.repository}#${r.number}`
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/**
+ * The issues for the owner are asked for at every look, and all of them less often. One that isn't among the
+ * owner's now has lost the label, or was closed: either way it is no longer theirs, and the next reading of
+ * all of them takes a closed one out.
+ */
+function withoutLabel(read: ReadIssue[], owners: OwnerIssue[]): ReadIssue[] {
+  const still = new Set(owners.map((i) => nameOf(i).toLowerCase()))
+  return read.map((i) =>
+    i.forOwner === null || still.has(nameOf(i).toLowerCase())
+      ? i
+      : { ...i, forOwner: null, labels: i.labels.filter((l) => l !== OWNER_LABEL) },
+  )
+}
 
 /** What the issues say of each other comes from the one list: GitHub would charge for asking it. */
 function whole(read: ReadIssue[]): OpenIssue[] {
@@ -33,10 +48,12 @@ export function pendingOf(
   read: ReadIssue[],
   repositories: Repository[],
   done: MergedPull[] = [],
+  /** The ones for the owner at the last look, or null when that isn't known whole. */
+  owners: OwnerIssue[] | null = null,
 ): Pending {
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (r: { repository: string }) => projectOf.get(r.repository.toLowerCase()) ?? null
-  const issues = whole(read)
+  const issues = whole(owners ? withoutLabel(read, owners) : read)
   const among = (pull: (p: OpenPull | MergedPull) => boolean, issue: (i: OpenIssue) => boolean) => ({
     pulls: pulls.filter(pull).map(pullId),
     issues: issues.filter(issue).map(issueId),
