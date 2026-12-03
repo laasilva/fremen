@@ -1,4 +1,4 @@
-import type { OpenPull } from '../../server/events.ts'
+import type { NeedsFirst, OpenPull } from '../../server/events.ts'
 import { ago, duration } from './ago.ts'
 
 /** Where a pull request stands, in GitHub's terms and the reader's line. Never "ready". */
@@ -24,3 +24,38 @@ export function checks({ checks: { state, at, dated } }: OpenPull, now: number):
 
 export const shortName = (p: { repository: string; number: number }) =>
   `${p.repository.split('/')[1]}#${p.number}`
+
+/** As its own repository writes it, "#41", and one of another with its name, "orchard-api#70". */
+const nameIn = ({ repository }: OpenPull, name: string) =>
+  name.toLowerCase().startsWith(`${repository.toLowerCase()}#`) ? `#${name.split('#')[1]}` : name.split('/').at(-1)!
+
+/** Whether it can be merged now, in one sentence of the owner's list. */
+export function canBeMerged(pull: OpenPull): string {
+  const { stands } = pull
+  if (stands.can === 'now') return 'Can be merged'
+  if (stands.can === 'after') return `After ${stands.after.map((n) => nameIn(pull, n.name)).join(' and ')}`
+  if (stands.can === 'not hers') return `Not yet: ${stands.why}`
+  return `Not yet: waits for ${stands.waits.map((w) => `${nameIn(pull, w.name)}, ${w.why}`).join(', and ')}`
+}
+
+const SAYS: Record<NeedsFirst['from'], (name: string) => string> = {
+  base: (name) => `Its base is ${name}'s branch`,
+  line: (name) => `Its description has the line "Needs first:" with ${name}`,
+  words: (name) => `Its description says it needs ${name} first`,
+}
+
+/** What that comes from. */
+export function whyMerged(pull: OpenPull): string {
+  const { stands, needsFirst } = pull
+  const all = (needs: NeedsFirst[]) =>
+    needs.map((n) => `${SAYS[n.from](nameIn(pull, n.name))}, and ${nameIn(pull, n.name)} is open.`).join(' ')
+  if (stands.can === 'after') return all(stands.after)
+  if (stands.can === 'not yet') return all(stands.waits)
+  if (stands.can === 'not hers')
+    return 'It is yours when it is out of draft and read, with no conflict and no check failed or pending.'
+  const named = needsFirst.map((n) => nameIn(pull, n.name)).join(', ')
+  return `Out of draft, read, ${pull.checks.state === 'none' ? 'no checks' : 'checks passed'}, no conflict, and nothing it needs is open${named && ` where the hub looks: ${named}`}.`
+}
+
+export const sizeOf = ({ size }: OpenPull) =>
+  `+${size.added} \u2212${size.removed} in ${size.files} ${size.files === 1 ? 'file' : 'files'}`

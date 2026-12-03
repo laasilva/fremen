@@ -5,7 +5,7 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 export const itemOf = (kind: 'pull' | 'issue', p: { repository: string; number: number }) =>
   `${kind}:${p.repository}#${p.number}`
 
-const itemsOf = ({ holds }: TreeNode): string[] => [
+export const itemsOf = ({ holds }: TreeNode): string[] => [
   ...holds.pulls.map((p) => itemOf('pull', p)),
   ...holds.issues.map((i) => itemOf('issue', i)),
 ]

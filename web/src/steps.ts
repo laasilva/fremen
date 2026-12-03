@@ -3,29 +3,30 @@ import type { Source } from '../../server/events.ts'
 
 /** What the page shows beside the canvas. */
 export type View = {
-  /** The node whose panel is open, or null for the canvas alone. */
+  /** The node whose panel is open, or null for the canvas alone and for "For you". */
   node: string | null
-  /** The item to point at, when "Needs you" opened the panel. */
-  item: string | null
-  /** What the panel shows in place of its lists: a pull request's facts, or a conversation. */
+  /** "For you" is open, the list of what waits for the owner. */
+  forYou: boolean
+  /** What the panel shows in place of its lists: the facts of one thing, or a conversation. */
   inside: { what: 'facts' | 'talk'; id: string } | null
 }
 
-export const CANVAS: View = { node: null, item: null, inside: null }
+export const CANVAS: View = { node: null, forYou: false, inside: null }
 
 /** The canvas, then a panel on it, then something inside the panel. */
-const depth = (v: View) => (v.node === null ? 0 : v.inside === null ? 1 : 2)
+const depth = (v: View) => (v.node === null && !v.forYou ? 0 : v.inside === null ? 1 : 2)
 
 const text = (v: unknown) => (typeof v === 'string' ? v : null)
 
 /** The browser keeps the state of an entry over a reload, so it can be another version's. */
 export function viewOf(state: unknown): View {
   const kept = (state as { view?: Partial<View> } | null)?.view
-  const node = text(kept?.node)
-  if (node === null) return CANVAS
+  const forYou = kept?.forYou === true
+  const node = forYou ? null : text(kept?.node)
+  if (node === null && !forYou) return CANVAS
   const { what, id } = kept?.inside ?? {}
   const inside = (what === 'facts' || what === 'talk') && text(id) !== null ? { what, id: id! } : null
-  return { node, item: text(kept?.item), inside }
+  return { node, forYou, inside }
 }
 
 /**

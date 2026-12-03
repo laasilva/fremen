@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { Activity, AgentDetail, Need, OpenIssue, OpenPull, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation } from './Activity.tsx'
 import { About, NowSection, SessionRows, Turns, WorthKnowing, type Talk } from './AgentDetail.tsx'
@@ -9,10 +9,12 @@ import { IssueFacts } from './IssueFacts.tsx'
 import { faceOf, openedOn, toggled, type pendingOn } from './kinds.ts'
 import { Mark, Out } from './Mark.tsx'
 import { IssuesSection, PullsSection, type Rows } from './PendingKinds.tsx'
+import { PullFacts } from './PullFacts.tsx'
 import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
 import { State } from './State.tsx'
 import type { View } from './steps.ts'
+import { usePanel } from './usePanel.ts'
 
 /** Its facts in lines: where it stands, its checks and age, and its trouble on a line of its own. */
 export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: number; whose?: string | null }) {
@@ -34,37 +36,12 @@ export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: num
   )
 }
 
-const Trouble = ({ children }: { children: string }) => (
+export const Trouble = ({ children }: { children: string }) => (
   <span className="fr-row-trouble">
     <Mark of="trouble" />
     {children}
   </span>
 )
-
-/** One pull request's facts, each from GitHub or from a fixed line. */
-export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
-  return (
-    <>
-      <h3 className="fr-item-title">{pull.title}</h3>
-      <div>
-        <PullText pull={pull} now={now} />
-        {pull.read && (
-          <span className="fr-row-facts">
-            Read by {pull.read.by} {ago(pull.read.at, now)}
-            {pull.read.commit && `, at ${pull.read.commit}`}
-          </span>
-        )}
-        <span className="fr-row-facts">{pull.agent ? `Agent: ${pull.agent}` : 'Author not named'}</span>
-        {pull.needsFirst.length > 0 && (
-          <span className="fr-row-facts">Needs {pull.needsFirst.join(', ')} first</span>
-        )}
-      </div>
-      <a className="fr-key" href={pull.url} target="_blank" rel="noreferrer">
-        Open on GitHub
-      </a>
-    </>
-  )
-}
 
 const SessionText = ({ session, now }: { session: SessionInfo; now: number }) => (
   <>
@@ -100,68 +77,26 @@ type Props = {
   /** Every open issue the hub knows, for the one a branch names. */
   issues: OpenIssue[]
   spending: Spendings | null
-  /** The item to show, when "Needs you" opened the panel. */
-  item: string | null
   now: number
   /** What it shows in place of its lists. */
   inside: View['inside']
   open: (inside: View['inside']) => void
   /** One step out, as Escape and the browser's back button do. */
   back: () => void
-  next: (() => void) | null
 }
 
 /** What an agent, a project or a group holds. It shows and links, and changes nothing. */
 export function Panel(props: Props) {
-  const { node, held, needs, roster, issuesReadAt, activity, detail, spending, item, now, inside, open, back, next } = props
+  const { node, held, needs, roster, issuesReadAt, activity, detail, spending, now, inside, open, back } = props
   const { sessions } = node.holds
   const { pulls, merged, issues } = held
   /** The states opened in place, by node, so that each panel keeps its own. */
   const [opened, setOpened] = useState<Set<string>>(new Set())
   const facts = inside?.what === 'facts' ? inside.id : null
   const talk = inside?.what === 'talk' ? inside.id : null
-  const heading = useRef<HTMLHeadingElement>(null)
-  const shown = useRef<HTMLLIElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  /** Where the panel was, and which button opened what it shows now. */
-  const left = useRef<{ node: string; scroll: number; opens: string } | null>(null)
-  const leave = (opens: string) => {
-    left.current = { node: node.id, scroll: panel.current?.scrollTop ?? 0, opens }
-  }
-  // Back from a conversation or a pull request's facts, to the same place and the same button. After a
-  // reload, or when that button has gone, to the top of the panel.
-  useLayoutEffect(() => {
-    if (!panel.current) return
-    if (facts || talk) {
-      panel.current.scrollTop = 0
-      panel.current.querySelector('button')?.focus()
-      return
-    }
-    const place = left.current?.node === node.id ? left.current : null
-    left.current = null
-    const buttons = panel.current.querySelectorAll<HTMLElement>('[data-opens]')
-    const button = place && [...buttons].find((b) => b.dataset.opens === place.opens)
-    if (button) panel.current.scrollTop = place.scroll
-    const target = button ?? heading.current
-    target?.focus({ preventScroll: true })
-  }, [facts, talk])
-  useEffect(() => {
-    left.current = null
-    heading.current?.focus()
-  }, [node.id, item])
+  const { panel, heading, leave } = usePanel(node.id, facts ?? talk, back)
   const pull = pulls.find((p) => itemOf('pull', p) === facts)
   const issue = issues.find((i) => i.id === facts)
-  // Braces, because Chrome returns a promise here and React would call it as a clean-up.
-  useEffect(() => {
-    shown.current?.scrollIntoView({ block: 'center' })
-  }, [item])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') back()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [back])
   if (pull)
     return (
       <aside ref={panel} className="fr-panel" aria-label={pull.title}>
@@ -200,8 +135,6 @@ export function Panel(props: Props) {
   const rows: Rows = {
     now,
     whose: node.type !== 'agent',
-    item,
-    shown,
     open: (id) => {
       leave(id)
       open({ what: 'facts', id })
@@ -238,11 +171,6 @@ export function Panel(props: Props) {
         <p className="fr-dim">No pull requests open or merged today</p>
       )}
       {node.type !== 'agent' && node.children.length > 0 && <p>{headOf(node)}</p>}
-      {next && (
-        <button type="button" className="fr-key" onClick={next}>
-          Next thing for you
-        </button>
-      )}
       <PullsSection pulls={pulls} needs={needs} roster={roster} rows={rows} />
       <IssuesSection issues={issues} roster={roster} rows={rows} readAt={issuesReadAt} />
       {merged.length > 0 && (

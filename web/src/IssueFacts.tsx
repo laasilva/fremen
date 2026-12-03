@@ -38,7 +38,7 @@ export function whyForYou({ owner, issue }: AnyIssue): string {
   return `It is not for you. What blocks it is: ${names} ${hers.length === 1 ? 'waits' : 'wait'} for you.`
 }
 
-const Fact = ({ name, children, from }: { name: string; children: ReactNode; from?: string | undefined }) => (
+export const Fact = ({ name, children, from }: { name: string; children: ReactNode; from?: string | undefined }) => (
   <>
     <dt>{name}</dt>
     <dd>
