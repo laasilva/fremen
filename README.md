@@ -233,6 +233,21 @@ bar, from a pull request or a conversation to its row, and from the panel to its
 "Needs you" in the bar opens "For you", the list of what waits for you, in the order to do it. A row opens its
 facts, the canvas moves to the agent or the project that holds it, and "‹" and "›" go through the list.
 
+**Stopped on you** comes first: an agent that asked you something in its session and has no answer does
+nothing until you answer. Its session's record ends with a call to `AskUserQuestion`, or to `ExitPlanMode` for a
+plan to approve, and nothing after it. The row says "Ines asked a question", where and for how long, and
+"Answer in Ines's session". It has no arrow: there is nothing on GitHub. The longest wait comes first.
+
+- The agent's node says "Stopped on you · 12 min" first in its words, and "Asked with AskUserQuestion" on its
+  line. Its panel says it under "Now".
+- It goes when the record moves again: an answer, or a new message. A session that closes stops counting.
+- An agent that finished and is idle is never stopped on you.
+- What was asked, its choices and a plan's text stay in the session's record. Only the tool's name and the time
+  leave the server.
+- A notice, when notices are on, comes with the next look at the sessions, every few seconds: "Fremen: Ines is
+  stopped on you", "A question". Each stop is new once.
+- Without a hook, a session waiting for your yes to a tool is not known, and looks like a tool that runs.
+
 **To merge** has the pull requests that are out of draft, with a reader's `Read: can leave draft.` on the last
 commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no
 conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
@@ -246,6 +261,8 @@ conflict. Any reader whose latest line asks for changes holds it back. A reposit
   `name#70` for the repository of that name beside it; in a sentence only `owner/name#70` names another.
 - A line `Needs first:`, or a "needs … first" with a `#` in the same sentence, that isn't only such names
   can't be read. Its row says "Can't tell what it needs first", and never "Can be merged".
+- Two cases are read as nothing, and the row can say "Can be merged": "needs … first" after the first 16,384
+  characters of a description, and "needs" and "first" more than about 200 characters apart.
 - Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
 - In a repository with `releases` in the configuration, it also says what its title would cut.
 

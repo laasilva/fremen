@@ -383,17 +383,41 @@ try {
   check('"‹ For you" goes back to the row of the thing that was open, not the one first opened', on?.name !== last || on.hidden ? `it went to ${on?.name}, from ${last}` : on.name === rows[0].name && 'that was the first')
   check('a press anywhere on a row opens it, and its arrow stays a link', await (async () => {
     const wrong = []
+    const row = `.fr-panel [aria-label^="To merge"] .fr-row`
+    const title = await page(`document.querySelector('${row} [data-opens]').textContent`)
     for (const line of ['.fr-row-facts', '.fr-row-state']) {
-      await page(`document.querySelector('.fr-panel .fr-row ${line}').scrollIntoView({ block: 'center' })`)
-      const at = await middle(`.fr-panel .fr-row ${line}`)
+      await page(`document.querySelector('${row} ${line}').scrollIntoView({ block: 'center' })`)
+      const at = await middle(`${row} ${line}`)
       await click(at.x, at.y)
-      if ((await panel()) !== rows[0].name) wrong.push(`${line} opened ${await panel()}`)
+      if ((await panel()) !== title) wrong.push(`${line} opened ${await panel()}`)
       await press('Escape')
       await wait(250)
     }
-    if (!(await page(`(() => { const a = document.querySelector('.fr-panel .fr-row-out'), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`))) wrong.push('the arrow is under the row')
+    if (!(await page(`(() => { const a = document.querySelector('${row} .fr-row-out'), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`))) wrong.push('the arrow is under the row')
     return wrong
   })())
+  check('"Stopped on you" is the first part, with Ines, and nothing in it goes to GitHub', await page(`(() => {
+    const first = document.querySelector('.fr-panel ol.fr-rows')
+    if (first?.getAttribute('aria-label') !== 'Stopped on you') return 'the first part is ' + first?.getAttribute('aria-label')
+    if (!/^Ines asked a question/.test(first.textContent)) return first.textContent.slice(0, 60)
+    return first.querySelector('a') && 'it has a link'
+  })()`))
+  check('a press on its row opens its facts, and no words of the question are on the page', await (async () => {
+    const at = await middle(`.fr-panel [aria-label="Stopped on you"] .fr-row-facts`)
+    await click(at.x, at.y)
+    await wait(300)
+    const text = await page(`document.body.textContent`)
+    const wrong = []
+    if (!text.includes('What it asked stays in its session')) wrong.push(`it opened ${await panel()}`)
+    if (/Invented (question|choice)/.test(text)) wrong.push('the question is on the page')
+    await press('Escape')
+    await wait(250)
+    return wrong
+  })())
+  check('Ines\'s node says "Stopped on you"', await page(`(() => {
+    const n = [...document.querySelectorAll('[data-node]')].find((e) => e.textContent.startsWith('Ines'))
+    return !n ? 'no node for Ines' : !n.textContent.includes('Stopped on you') && n.textContent.slice(0, 80)
+  })()`))
   await accessible('The list of "For you"')
   await press('Escape')
   await wait(300)

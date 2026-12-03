@@ -7,7 +7,7 @@ import { keyOf } from './kinds.ts'
 import { Part, type Rows } from './PendingKinds.tsx'
 import { shortName } from './standing.ts'
 import { stateWords } from './State.tsx'
-import { answerIn, StopBlock } from './StoppedFacts.tsx'
+import { StopBlock } from './StoppedFacts.tsx'
 
 /**
  * What the panel asks for when it opens, and again when the agent did something or a minute has passed.
@@ -113,7 +113,7 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
             Asked with <span className="fr-mono">{stopped.tool}</span> at {clock(stopped.since, now)}. What it asked
             stays in its session.
           </p>
-          <p>{answerIn(stopped.on === 'plan' ? 'its' : 'its').replace("its's", 'its')}.</p>
+          <p>Answer in its session.</p>
         </>
       )}
       {detail?.reply && (

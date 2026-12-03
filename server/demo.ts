@@ -361,12 +361,13 @@ function transcripts(start: number): Record<string, string> {
     call(`m${id}`, 'SendMessage', minutes, { to, message }) +
     end(`m${id}`, minutes, [{ type: 'text', text: JSON.stringify({ success, msg_id: uuid(id) }) }])
   // A week of thirty answers a day, each small enough to fit a model's context.
-  const used = (who: string, scale: number) =>
+  /** Today's are `lag` before now: a record that moved after a question would have answered it. */
+  const used = (who: string, scale: number, lag = 0) =>
     Array.from({ length: 7 * 30 }, (_, i) => ({ d: 6 - Math.floor(i / 30), i }))
       .map(({ d, i }) =>
         line({
           type: 'assistant',
-          timestamp: new Date(start - d * DAY).toISOString(),
+          timestamp: new Date(start - d * DAY - (d === 0 ? lag : 0)).toISOString(),
           message: {
             id: `msg_${who}_${i}`,
             model: 'claude-opus-5-5',
@@ -405,7 +406,11 @@ function transcripts(start: number): Record<string, string> {
       says(4, 'Tomas', 20, "The print view waits for the owner's yes. Both can leave draft.") +
       says(5, 'Kei', 18, 'Is the share menu yours?', false) +
       call('i1', 'Edit', 15) +
-      end('i1', 14),
+      end('i1', 14) +
+      // A question for the owner with no answer yet. Its words and choices never leave the server.
+      call('i2', 'AskUserQuestion', 12, {
+        questions: [{ question: 'Invented question: which search box?', options: [{ label: 'Invented choice: the top one' }] }],
+      }),
     // One message from another day, which Tomas answers today, and one with nothing back.
     'demo-odile':
       says(6, 'Tomas', 26 * 60, 'The recipe page is drawn.\nThe print view is the last picture.') +
@@ -419,7 +424,7 @@ function transcripts(start: number): Record<string, string> {
   }
   // Their time is now, and a transcript is in order, so they come last.
   const scales = { mara: 1, tomas: 4, ines: 2, odile: 1, bram: 2 }
-  for (const [who, scale] of Object.entries(scales)) work[`demo-${who}`] += used(who, scale)
+  for (const [who, scale] of Object.entries(scales)) work[`demo-${who}`] += used(who, scale, who === 'ines' ? 13 * MINUTE : 0)
   return work
 }
 

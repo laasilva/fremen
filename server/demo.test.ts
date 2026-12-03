@@ -114,7 +114,12 @@ it('has every state the drawings show', async () => {
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
   const needs = events.needs as Need[]
-  expect(new Set(needs.map((n) => n.kind))).toEqual(new Set(['merge', 'decide', 'do', 'open']))
+  expect(new Set(needs.map((n) => n.kind))).toEqual(new Set(['stopped', 'merge', 'decide', 'do', 'open']))
+  // An agent that asked the owner a question is first, and what it asked is in nothing that is sent.
+  expect(needs[0]).toMatchObject({ kind: 'stopped', agent: 'Ines', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion' } })
+  expect(nodes.find((n) => n.name === 'Ines')!.holds.stopped).toEqual((needs[0] as Extract<Need, { kind: 'stopped' }>).stopped)
+  expect(raw).not.toMatch(/Invented question|Invented choice/)
+  expect(JSON.stringify(details)).not.toMatch(/Invented question|Invented choice/)
   // A stack of three, one that waits for a draft, a release where titles choose it, and none elsewhere.
   const merges = needs.flatMap((n) => (n.kind === 'merge' ? n : []))
   expect(merges.some((n, i) => [0, 1, 2].every((d) => merges[i + d]?.depth === d && merges[i + d]?.pull.stands.can === (d === 0 ? 'now' : 'after')))).toBe(true)

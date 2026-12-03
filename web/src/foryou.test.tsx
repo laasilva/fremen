@@ -59,6 +59,34 @@ const show = (item: string | null = null, all = needs, readAt: string | null = a
   )
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replace(/\s+/g, ' ').trim()
 
+describe('an agent stopped on the owner', () => {
+  const stopped: Need = {
+    kind: 'stopped',
+    item: `stopped:Odile@${at(10)}`,
+    agent: 'Odile',
+    project: 'Orchard',
+    stopped: { on: 'question', tool: 'AskUserQuestion', since: new Date(now - 12 * 60_000).toISOString() },
+  }
+  it('is first, in a kind of its own, with where, what and how long, and nothing to open on GitHub', () => {
+    const html = show(null, [stopped, ...needs])
+    const text = plain(html)
+    expect(text).toMatch(/For you Close 8 things .* Stopped on you 1 Odile asked a question Orchard · a question · 12 min Answer in Odile's session To merge/)
+    expect(html.split('aria-label="Stopped on you"')[1]!.split('</ol>')[0]).not.toContain('<a ')
+  })
+  it('opens to what the record says, and never what was asked', () => {
+    const text = plain(show(stopped.item, [stopped, ...needs]))
+    expect(text).toContain('Odile asked a question')
+    expect(text).toContain('Stopped on you for 12 min')
+    expect(text).toContain('With AskUserQuestion at')
+    expect(text).toContain("What it asked stays in its session. Fremen doesn't show it.")
+    expect(text).toContain('1 of 8')
+  })
+  it('has a plan to approve', () => {
+    const plan = { ...stopped, stopped: { ...(stopped as Extract<Need, { kind: 'stopped' }>).stopped, on: 'plan' as const, tool: 'ExitPlanMode' } }
+    expect(plain(show(null, [plan]))).toContain('Odile has a plan to approve Orchard · a plan to approve · 12 min')
+  })
+})
+
 describe('a row whose needs can\'t be read', () => {
   it('says so, waits, and says where that comes from', () => {
     for (const from of ['line', 'words'] as const) {
