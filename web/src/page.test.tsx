@@ -833,6 +833,10 @@ describe('time on a row', () => {
       detail={detail} activity={activity} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
   )
   const bar = renderToStaticMarkup(<TopBar hub={null} merged={[merged]} connected={false} now={now} />)
+  // The call a stop is on says "no answer for" in place of "running".
+  const asked = renderToStaticMarkup(
+    <Panel {...holding({})} detail={detail} activity={{ ...activity, stopped: { on: 'question', tool: 'Bash', since: at } }} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
+  )
   const reader = renderToStaticMarkup(
     <ReaderFacts reader={{ name: 'Alan', since: at, of: ['Grace'], drafts: [{ name: 'example-org/example-app#7', title: 'Scale a recipe', url: 'u7', since: at }] }} now={now} />,
   )
@@ -845,11 +849,11 @@ describe('time on a row', () => {
   )
 
   it('has no hours and minutes together on any row, in every kind of row', () => {
-    const all = [panel, bar, early, unreleased, reader].flatMap(rows)
-    expect(all.length).toBe(12)
+    const all = [panel, bar, early, unreleased, reader, asked].flatMap(rows)
+    expect(all.length).toBe(12 + rows(asked).length)
     expect(all.filter((r) => /\d+ h \d+ min/.test(r))).toEqual([])
     for (const words of [
-      'opened 1 h ago', 'Checks passed 1 h ago', 'Checks pending for 1 h', 'merged 1 h ago', 'Nothing back for 1 h', 'running 1 h', 'running for 1 h', 'Grace · #5 · merged 1 h ago', 'example-app#5 · Grace · 1 h ago', 'To Ada 1 h ago', 'Working · 1 h', 'no Read line at its last commit for 1 h',
+      'opened 1 h ago', 'Checks passed 1 h ago', 'Checks pending for 1 h', 'merged 1 h ago', 'Nothing back for 1 h', 'running 1 h', 'running for 1 h', 'Grace · #5 · merged 1 h ago', 'example-app#5 · Grace · 1 h ago', 'To Ada 1 h ago', 'Working · 1 h', 'no Read line at its last commit for 1 h', 'Bash no answer for 1 h',
     ]) expect(all.join(' | ')).toContain(words)
   })
 
