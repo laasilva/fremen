@@ -244,12 +244,17 @@ function Coordinates({ nodes }: { nodes: TreeFlowNode[] }) {
 
 /**
  * A node the keyboard comes to is moved into view, when the panel or the edge of the screen cut it. The
- * browser can't: the canvas doesn't scroll.
+ * browser tries to by scrolling the canvas's own boxes, and the library puts them back a moment later. So
+ * they are put back first, or the node would be measured where it doesn't stay.
  */
 function useIntoView() {
   const { getViewport, setViewport } = useReactFlow()
   return (e: FocusEvent<HTMLElement>) => {
     if (!e.currentTarget.matches(':focus-visible')) return
+    for (let box = e.currentTarget.parentElement; box && !box.matches('.under'); box = box.parentElement) {
+      box.scrollTop = 0
+      box.scrollLeft = 0
+    }
     const [node, canvas] = [e.currentTarget, e.currentTarget.closest('.react-flow')!].map((x) => x.getBoundingClientRect())
     const by = (low: number, high: number, from: number, to: number) =>
       low < from + EDGE ? from + EDGE - low : high > to - EDGE ? Math.max(to - EDGE - high, from + EDGE - low) : 0

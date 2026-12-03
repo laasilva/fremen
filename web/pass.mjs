@@ -221,16 +221,35 @@ try {
   const cut = `[...document.querySelectorAll('[data-node]')].filter((n) => { const r = n.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect(); return r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom }).length`
   const outside = await page(cut)
   check('a panel cuts some nodes off, so that this looks at the right thing', outside === 0)
-  const notInView = []
-  await page(`document.querySelector('.fr-bar .drop.end > summary').focus()`)
-  for (let i = 0; i < all.length; i++) {
-    await press('Tab')
-    const at = await page(`(() => { const e = document.activeElement, r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect(); return { node: e.dataset.node ?? null, whole: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom } })()`)
-    if (!at.node || !at.whole) notInView.push(at.node ?? 'no node')
+  /** Through every node with Tab, and then back with Shift and Tab. Which of them, if they fit, are not whole in view. */
+  const notInView = async () => {
+    const wrong = []
+    await page(`document.querySelector('.fr-bar .drop.end > summary').focus()`)
+    for (let i = 0; i < 2 * all.length - 1; i++) {
+      await press('Tab', i >= all.length)
+      // The library puts its box back a moment after the browser has scrolled it.
+      await wait(80)
+      const at = await page(`(() => {
+        const e = document.activeElement, r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect()
+        const past = [c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom].map(Math.round)
+        return { node: e.dataset.node ?? null, fits: r.width <= c.width - 32 && r.height <= c.height - 32, past, whole: past.every((p) => p <= 0) }
+      })()`)
+      if (!at.node || (at.fits && !at.whole)) wrong.push(`${at.node ?? 'no node'}: past the left, right, top and bottom by ${at.past}`)
+    }
+    return wrong
   }
-  check('Tab moves a node that is out of view into it', notInView)
+  check('Tab moves a node that is out of view into it', await notInView())
   await press('Escape')
   await wait(300)
+  for (const times of [2, 3]) {
+    await fit()
+    for (let i = 0; i < times; i++) {
+      const { x, y } = await page(`(() => { const r = document.querySelector('[aria-label="Zoom in"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+      await click(x, y)
+    }
+    check(`and at ${await page(`document.querySelector('.fr-coord .fr-label').textContent.split(' · ')[0]`)}, whichever edge cut it`, await notInView())
+  }
+  await fit()
 
   const lost = { open: [], back: [], keys: [], shut: [], inside: [], hidden: [] }
   for (const n of all) {
