@@ -201,10 +201,36 @@ try {
     await press('Escape')
     const shut = await focused()
     check(`"${name}" opens with Enter and closes with Escape, and the keyboard stays on it`, !(open.expanded === 'true' && shut.expanded === 'false' && shut.tag === 'SUMMARY'))
-    await press('Enter')
-    for (let k = 0; k < 40 && (await page(`(${key}).parentElement.open`)); k++) await press('Tab')
-    check(`"${name}" closes when the keyboard leaves it`, await page(`(${key}).parentElement.open`))
+    await page(`(${key}).parentElement.open = true, (${key}).focus()`)
+    const isOpen = await page(`(${key}).parentElement.open`)
+    // Tab, until it is on something that isn't in this list.
+    for (let k = 0; k < 80; k++) {
+      await press('Tab')
+      if (!(await page(`(${key}).parentElement.contains(document.activeElement)`))) break
+    }
+    const left = await page(`!(${key}).parentElement.contains(document.activeElement)`)
+    check(`"${name}" closes when the keyboard leaves it`, !(isOpen && left) ? 'it was never opened and left' : (await page(`(${key}).parentElement.open`)) && 'it stays open')
+    await page(`(${key}).parentElement.open = false`)
   }
+
+  // With a panel open the canvas is narrower, and "Fit" was for the whole of it.
+  await fit()
+  await focusNode(all[0].id)
+  await press('Enter')
+  await wait(500)
+  const cut = `[...document.querySelectorAll('[data-node]')].filter((n) => { const r = n.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect(); return r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom }).length`
+  const outside = await page(cut)
+  check('a panel cuts some nodes off, so that this looks at the right thing', outside === 0)
+  const notInView = []
+  await page(`document.querySelector('.fr-bar .drop.end > summary').focus()`)
+  for (let i = 0; i < all.length; i++) {
+    await press('Tab')
+    const at = await page(`(() => { const e = document.activeElement, r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect(); return { node: e.dataset.node ?? null, whole: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom } })()`)
+    if (!at.node || !at.whole) notInView.push(at.node ?? 'no node')
+  }
+  check('Tab moves a node that is out of view into it', notInView)
+  await press('Escape')
+  await wait(300)
 
   const lost = { open: [], back: [], keys: [], shut: [], inside: [], hidden: [] }
   for (const n of all) {

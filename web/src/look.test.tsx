@@ -92,6 +92,13 @@ describe('the values', () => {
   })
 })
 
+it('names every list, for who hears the page', () => {
+  const files = readdirSync(here).filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
+  const lists = files.flatMap((f) => [...read(join(here, f)).matchAll(/<(?:ul|ol)\b(?:[^>{]|\{[^}]*\})*>/g)].map((m) => `${f}: ${m[0]}`))
+  expect(lists.length).toBeGreaterThan(12)
+  expect(lists.filter((l) => !l.includes('aria-label='))).toEqual([])
+})
+
 /** WCAG 2.2. */
 function contrast(a: string, b: string): number {
   const light = (hex: string) => {
