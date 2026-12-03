@@ -76,7 +76,8 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 /** An agent's: today, a bar for each of the last seven days, and the week in one sentence. */
 function AgentSpending({ node, spending, now }: Props) {
   const own = spending.agents[node.name]
-  if (!own) return null
+  // A week of zeros says nothing.
+  if (!own || sum(total(own.week)) === 0) return null
   const last = own.week.at(-1)!
   const most = Math.max(...own.week.map(sum), 1)
   return (
@@ -113,8 +114,8 @@ function AgentSpending({ node, spending, now }: Props) {
 function GroupSpending({ node, spending }: Props) {
   const agents = agentsIn(node)
   const last = today(node, spending)
-  if (!last) return null
   const week = total(agents.flatMap((a) => spending.agents[a.name]?.week ?? []))
+  if (!last || sum(week) === 0) return null
   return (
     <section>
       <Heading>Spending today</Heading>

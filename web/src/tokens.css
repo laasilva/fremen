@@ -76,6 +76,8 @@
   --track-body: normal;
   --type-strong: 600 13px/19px var(--font-text);
   --track-strong: normal;
+  --type-item-title: 600 15px/21px var(--font-text);
+  --track-item-title: normal;
   --type-small: 400 12px/17px var(--font-text);
   --track-small: normal;
   --type-figure: 400 12px/17px var(--font-mono);

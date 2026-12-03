@@ -10,6 +10,7 @@ const raw = (change: object = {}) => ({
   url: `https://github.com/${APP}/issues/7`,
   createdAt: day(1),
   body: 'SECRET words',
+  authorAssociation: 'OWNER',
   milestone: null,
   labels: { nodes: [] },
   assignees: { nodes: [] },
@@ -62,6 +63,26 @@ describe('an open issue', () => {
     ['', null],
   ])('is the agent\'s whose name its first line says, and nobody else\'s: %j', (body, agent) =>
     expect(one({ body, assignees: { nodes: [{ login: 'someone' }] } }).agent).toBe(agent))
+
+  it.each(['CONTRIBUTOR', 'FIRST_TIMER', 'FIRST_TIME_CONTRIBUTOR', 'MANNEQUIN', 'NONE', undefined])(
+    'by an account the repository has not let in (%s) is listed, names no agent and asks nothing',
+    (authorAssociation) => {
+      const body = 'Agent: Ada\n\n## Decide first\n\nRecommendation: 30 days.'
+      const labels = { nodes: [{ name: 'needs: owner' }] }
+      expect(one({ body, labels, authorAssociation })).toMatchObject({
+        number: 7,
+        agent: null,
+        forOwner: { decides: false, recommendations: [] },
+      })
+      expect(one({ body, labels, authorAssociation: 'COLLABORATOR' })).toMatchObject({
+        agent: 'Ada',
+        forOwner: { decides: true, recommendations: ['Recommendation: 30 days.'] },
+      })
+    },
+  )
+
+  it('is asked for with what its account is to the repository', () =>
+    expect(issuesQuery([APP])).toContain('body authorAssociation'))
 
   it('is asked for without its comments', () => expect(issuesQuery([APP])).not.toContain('comments'))
 

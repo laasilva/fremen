@@ -105,7 +105,8 @@ section {
   flex-direction: column;
   gap: var(--space-2);
 }
-:focus-visible {
+:focus-visible,
+.fr-fold:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
@@ -188,6 +189,10 @@ section {
 .react-flow {
   z-index: auto !important;
   background: var(--glass);
+}
+/* The library lets the mouse through a node that can't be dragged or selected. These open a panel. */
+.react-flow__node > button {
+  pointer-events: auto;
 }
 .react-flow__background {
   --xy-background-pattern-color: var(--edge);
@@ -281,8 +286,8 @@ section {
   gap: var(--space-2);
   align-items: center;
 }
-.pull-title {
-  font: var(--type-strong);
+.fr-item-title {
+  font: var(--type-item-title);
 }
 button.fr-row-title {
   padding: 0;

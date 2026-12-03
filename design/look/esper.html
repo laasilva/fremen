@@ -8,10 +8,14 @@
   The look the owner chose on 2026-12-02, drawn with invented data.
   One file, several pictures. Add to the address:
     ?light=night | day            the two lights
-    &direction=down | right       the tree's direction (a view option, proposed)
-    &density=full | compact       how much a node shows (a view option, proposed)
+    &direction=down | right       the tree's direction (a view option)
+    &density=full | compact       how much a node shows (a view option)
     &texture=on | off             the scan lines
-    &show=screen | parts          the whole screen, or each kind of node by itself
+    &show=screen | parts | panels the whole screen, each kind of node by itself, or the panels of issue #40:
+                                  everything pending on an agent and on a project, by kind
+    &show=agent                   more about an agent (issue #45): a working agent and an idle one
+    &show=run                     what waits for the owner, in the order to do it (issue #61): the list "Needs you"
+                                  opens, one pull request of the run, what isn't released, and the notice
   The tokens come from ../system/project/tokens.json through tokens.css (run ../system/build.py),
   the parts from ../system/project/components/bundle.css and bundle.js.
 -->
@@ -33,7 +37,13 @@
   document.documentElement.dataset.theme = q.get('light') === 'day' ? 'day' : 'night';
   if (q.get('texture') === 'off') document.documentElement.dataset.texture = 'off';
   var root = document.getElementById('root'), F = window.Fremen, A = F.demo.agents;
-  if (q.get('show') === 'parts') {
+  if (q.get('show') === 'run') {
+    root.innerHTML = F.Run();
+  } else if (q.get('show') === 'agent') {
+    root.innerHTML = F.AgentPanel();
+  } else if (q.get('show') === 'panels') {
+    root.innerHTML = F.Panels();
+  } else if (q.get('show') === 'parts') {
     var compact = q.get('density') === 'compact';
     var kinds = [
       [A.tomas, 'In trouble. Red frame, a hazard band, a triangle. Solid amber marks what is the owner\'s.'],

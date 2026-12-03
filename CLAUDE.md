@@ -43,10 +43,43 @@ small local server and one page in the browser. Named Fremen by the owner on 202
   agent holds, or that the project has, divided by category (pull requests, issues and so on).
   She shouldn't have to rely on "Needs you" to find them. Until then a project's panel listed only
   the pull requests that named no agent, and no panel listed an issue unless it waited for her.
-- **Proposed, not decided: view options for the tree.** The owner said the tree should be more
-  customisable, "like direction for the tree and stuff like that". Alia is designing a small set
-  (direction, how much a node shows, texture, light); it is Alia's proposal until the owner
-  confirms it.
+- **An agent's panel says more about the agent** (the owner, 2026-12-02): more detail on the
+  agent, its last or current activity, and any conversation topics she should know about.
+- **The panel may show the agent's own words, one line each** (the owner, 2026-12-02, asked on
+  #45): the agent's one-line description of a command, and the first line of its last reply in
+  its session. Cut to a fixed length, in the panel only, marked as the agent's words. Still never
+  shown: the text of a prompt, a command itself, a file's contents, or what a tool returned.
+  "Worth knowing" is picked by plain rules said on the page, never by a model.
+- **Issues show at the project; at an agent, only what names the agent** (the owner, 2026-12-02,
+  asked on #40): a project's panel shows its issues. An agent's panel shows its pull requests,
+  and an issue only when the issue says so explicitly, with `Agent: <name>` at its beginning.
+  Nothing is inferred: an assigned issue without that line is the project's, not an agent's.
+- **View options for the tree** (the owner, 2026-12-02, confirming all four of Alia's proposal on
+  #29): direction, down or to the right; how much a node shows, full or compact; scan lines on or
+  off; and the light, night, daylight or as the computer. Under one "View" key, kept in the
+  browser, with "Reset view". What a colour means, the words and what the page never shows are
+  never an option.
+
+- **The hub is to do more than show** (the owner, 2026-12-03, in the designer's session, after
+  asking for features that would help her day: "let's put those changes to work, including the
+  ones you listed that are not present currently like the reply, merge button and phone access").
+  Ten things, drawn first, in four tracks:
+  - *Reads only:* her pull requests as a merge run, in merge order, stacks bottom first, with
+    size, age and the release the title cuts; decisions ranked by what they unblock; drafts stuck
+    on a reader whose session is closed; a desktop notice when something new needs her; what is
+    merged and not released, by repository.
+  - *Needs a setting on the machine:* a session stopped on a prompt (hooks, #9), and how near the
+    account is to its plan's limits.
+  - *Acts:* a reply to an agent and starting one, from the hub; and a merge button. These reverse
+    "Read-only at first".
+  - *Phone:* the hub reached from her phone. This reverses "It listens on 127.0.0.1 only".
+
+  **Not decided, and hers:** how the phone reaches the hub, whether the phone may act, the merge
+  method, and which hooks go in which settings file. Each is a "Decide first" on its issue, and
+  no settings file changes before she has seen the exact change. **Until a track's own issue is
+  decided and built, the rules under "How it must behave" stand as written:** the hub that is on
+  `main` only reads and listens on 127.0.0.1 only. A hub that merges or is reachable off the
+  machine needs a sign-in first, since today any local program can read the page.
 
 Not decided: hooks. A session stopped on a permission prompt can't be seen without them, and adding
 them changes a settings file that applies to every session on the machine. The first version is
@@ -117,21 +150,32 @@ page. No database at first: memory, and a small local file of how far each trans
 ## How the work flows
 
 - **Work comes from an issue here.** The milestone `v0.1: this PC, read-only` was the first
-  version, and all of it is on `main` since 2026-12-02. `v0.2: the Esper look` is next, in issue
-  order: the look is built; what remains is the smaller issues around it and, once the owner has
-  confirmed them on #29, the view options. `Later` holds hooks and other machines.
+  version, and all of it is on `main` since 2026-12-02. `v0.2: the Esper look` is built and waits
+  for its merges. `v0.3: the hub helps her day` is next: the ten things the owner asked for on
+  2026-12-03, drawn first, the reading ones before the ones that act. `Later` holds other
+  machines.
 - **Claim an issue before starting:** assign it and comment that you've started, naming yourself.
 - **Branches are `ixw-NNNN_short_title`,** from the issue's number in four digits. Never `wave-`.
   Work in a worktree under `.worktrees/<agent>/`.
 - **A pull request is a draft until it has been read.** Hayt reads code, Alia reads a screen; each
   comments on the pull request, and it leaves draft only on the reader's word there. The owner
   merges; nobody merges their own or pushes to `main`.
+- **An issue an agent holds starts with a line `Agent: <name>`,** as a pull request's description
+  does: the agent writes it at the top of the issue's description when it takes the issue, and
+  takes it out when it hands the issue back. The hub shows an issue under an agent only by that
+  line.
 - **Every pull request description starts with a line `Agent: <name>`.** A reader's comment starts
   with `Agent: <name>` and then, on its own line, `Read: can leave draft.` or
   `Read: changes asked.` The reader names the commit read when possible,
   `Read: can leave draft at 398e8e4.`, so the hub can tell exactly whether the pull request changed
   since; without a commit it compares dates. The hub reads these lines, here and in the
-  repositories it watches.
+  repositories it watches. It counts a fixed line only when its account is an owner, a member or a
+  collaborator of that repository, because anyone can write on a public one. A text by any other
+  account stays listed, with no agent and no read.
+- **A pull request that must merge after another says so on a line of its own,** under the
+  `Agent:` line: `Needs first: #44, #46.`, or `Needs first: owner/name#70.` for one in another
+  repository. No line when it needs nothing. The hub's merge run orders stacks by it. (Proposed
+  by Paul, 2026-12-03; the hub also still reads "needs #N first" anywhere in a description.)
 - **Commit with GitHub's no-reply address,** never a personal one: this repository is public, and a
   commit publishes its author's and committer's addresses for good. Pass it for the commit
   (`git -c user.email=<the no-reply address> commit ...`); don't change anyone's git settings.
