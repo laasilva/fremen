@@ -44,6 +44,8 @@ export type Stands =
   | { can: 'after'; after: NeedsFirst[] }
   /** What it needs is open and isn't the owner's to merge. `why` ends "waits for #20, …". */
   | { can: 'not yet'; waits: (NeedsFirst & { why: string })[] }
+  /** Its description says it needs something first that can't be read as a pull request. */
+  | { can: 'not known'; from: 'line' | 'words' }
   /** It isn't the owner's itself. `why` ends "Not yet: …". */
   | { can: 'not hers'; why: string }
 
@@ -79,6 +81,8 @@ export type OpenPull = {
   /** When it last left draft, or when it was opened if it never was one. Null for a draft. */
   outOfDraftAt: string | null
   needsFirst: NeedsFirst[]
+  /** Where its description says it needs something first that the hub can't read as a pull request, or null. */
+  unreadable: 'line' | 'words' | null
   /** Since when no reader's line is about its last commit, or null when one is. */
   unreadSince: string | null
   stands: Stands

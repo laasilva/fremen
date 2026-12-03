@@ -4,6 +4,7 @@ import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands, TreeNode } from '.
 import { ForYou, NeedsKey } from './ForYou.tsx'
 import { PullFacts } from './PullFacts.tsx'
 import { waits } from './ReaderFacts.tsx'
+import { canBeMerged, whyMerged } from './standing.ts'
 
 // Every agent, repository and pull request here is invented.
 const APP = 'example-org/orchard-app'
@@ -24,7 +25,7 @@ const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   conflicts: false,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: at(7),
-  needsFirst: [],
+  needsFirst: [], unreadable: null,
   unreadSince: null,
   stands: { can: 'now' },
   release: null,
@@ -57,6 +58,20 @@ const show = (item: string | null = null, all = needs, readAt: string | null = a
     <ForYou needs={all} tree={tree} issues={[]} readAt={readAt} now={now + 40_000} item={item} open={() => {}} back={() => {}} />,
   )
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replace(/\s+/g, ' ').trim()
+
+describe('a row whose needs can\'t be read', () => {
+  it('says so, waits, and says where that comes from', () => {
+    for (const from of ['line', 'words'] as const) {
+      const p = pull(43, { stands: { can: 'not known', from }, unreadable: from })
+      expect(canBeMerged(p)).toBe("Needs first: can't read what")
+      expect(whyMerged(p)).toMatch(from === 'line' ? /has a line "Needs first:" that the hub can't read/ : /says it needs something first that the hub can't read/)
+      const html = show(null, [merge(p)])
+      expect(plain(html)).toContain("Needs first: can't read what")
+      expect(plain(html)).toContain('0 can go now')
+      expect(html).toContain('fr-row-state wait')
+    }
+  })
+})
 
 describe('"For you"', () => {
   it('has three kinds with their counts, and how many can be merged now', () => {

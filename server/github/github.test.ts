@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
-import { canMerge } from '../needs.ts'
+import { canMerge, withStanding } from '../needs.ts'
 import { agentOf, needsFirst, needsLine, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
@@ -288,11 +288,49 @@ describe('what a description says must merge first', () => {
     ['Needs #38 and #40 first.', [`${APP}#38`, `${APP}#40`]],
     ['Needs #62, other-org/api#63 and #64 first', [`${APP}#62`, 'other-org/api#63', `${APP}#64`]],
     ['needs #1, #2, and\n#3 first', [`${APP}#1`, `${APP}#2`, `${APP}#3`]],
-    ['Needs example-api#3 first', ['example-org/example-api#3']],
-    ['Needs #10 and a review first', []],
+    ['needs PR#41 first', [`${APP}#41`]],
+    ['Needs PR #41 and pull request #42 first.', [`${APP}#41`, `${APP}#42`]],
+    ['needs pr#41 first', [`${APP}#41`]],
     ['Needs #10.', []],
     ['Part of #10', []],
-  ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))
+    ['It needs a review first.', []],
+    // A "#" in another sentence is no part of it.
+    ['It needs care. See #4 for what goes first.', []],
+  ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual({ names, unreadable: false }))
+
+  it.each([
+    'Needs #10 and a review first',
+    // Only `owner/name#N` names a repository in a sentence.
+    'Needs example-api#3 first',
+    'needs the API change in #12 first',
+  ])('%o: says something that can\'t be read, and reads none of it', (text) =>
+    expect(needsFirst(text, APP)).toEqual({ names: [], unreadable: true }),
+  )
+  it('keeps what can be read beside what can\'t', () => {
+    expect(needsFirst('Needs #4 first. It also needs the docs in #9 first.', APP)).toEqual({ names: [`${APP}#4`], unreadable: true })
+  })
+})
+
+describe('a row whose description says what it needs in words', () => {
+  /** Out of draft, read, with no check and no conflict: the owner's to merge, but for what it needs. */
+  const ready = (number: number, body: string) =>
+    raw({
+      number,
+      isDraft: false,
+      body: `Agent: Grace\n\n${body}`,
+      comments: { nodes: [comment('Agent: Ada\nRead: can leave draft.', 2)] },
+      commits: { nodes: [{ commit: { oid: 'a'.repeat(40), committedDate: day(1), statusCheckRollup: null } }] },
+    })
+  const stands = (body: string) =>
+    withStanding(parse(answer([ready(41, 'Invented.'), ready(42, body)])).open).find((p) => p.number === 42)!.stands
+
+  it('waits behind #41 when it says "needs PR#41 first"', () => {
+    expect(stands('This needs PR#41 first.')).toEqual({ can: 'after', after: [{ name: `${APP}#41`, from: 'words' }] })
+  })
+  it.each([['words', 'This needs the change in #12 first.'], ['line', 'Needs first: the API.']] as const)(
+    'is never "Can be merged" when what it needs can\'t be read: %s',
+    (from, body) => expect(stands(body)).toEqual({ can: 'not known', from }),
+  )
 })
 
 describe('the fixed line `Needs first:`', () => {
@@ -301,12 +339,16 @@ describe('the fixed line `Needs first:`', () => {
     ['Agent: Grace\r\n\r\nNeeds first: other-org/api#70.', ['other-org/api#70']],
     ['Agent: Grace\n\nCloses #3\n\nNeeds first: #44 and #46', [`${APP}#44`, `${APP}#46`]],
     ['Agent: Grace\nNeeds first: example-api#70, #71.', ['example-org/example-api#70', `${APP}#71`]],
+    ['Agent: Grace\nNeeds first: PR #44.', [`${APP}#44`]],
     ['Agent: Grace\nIt says "Needs first: #44."', []],
-    ['Agent: Grace\nNeeds first: nothing.', []],
-  ])('%o: %j', (body, names) => expect(needsLine(comment(body), APP)).toEqual(names))
+  ])('%o: %j', (body, names) => expect(needsLine(comment(body), APP)).toEqual({ names, unreadable: false }))
+
+  it.each(['Agent: Grace\nNeeds first: nothing.', 'Agent: Grace\nNeeds first: #44 and the docs.'])('%o can\'t be read', (body) =>
+    expect(needsLine(comment(body), APP)).toEqual({ names: [], unreadable: true }),
+  )
 
   it('counts only from an account the repository let in', () => {
-    expect(needsLine(comment('Agent: Grace\nNeeds first: #44.', 1, 'CONTRIBUTOR'), APP)).toEqual([])
+    expect(needsLine(comment('Agent: Grace\nNeeds first: #44.', 1, 'CONTRIBUTOR'), APP)).toEqual({ names: [], unreadable: false })
   })
 })
 

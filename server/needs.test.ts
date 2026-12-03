@@ -22,7 +22,7 @@ const pull = (number: number, change: Partial<ReadPull> = {}): ReadPull => ({
   conflicts: false,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: day(number),
-  needsFirst: [],
+  needsFirst: [], unreadable: null,
   unreadSince: null,
   ...change,
 })

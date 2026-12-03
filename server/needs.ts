@@ -60,6 +60,8 @@ function nearest(stack: Stack, needs: NeedsFirst[]): NeedsFirst[] {
 function standsOf(stack: Stack, pull: ReadPull): Stands {
   const why = whyNot(pull)
   if (why) return { can: 'not hers', why }
+  // What it can't read might be anything, so nothing here may say it can go now.
+  if (pull.unreadable) return { can: 'not known', from: pull.unreadable }
   const { needs } = stack.get(keyOf(pull))!
   if (needs.length === 0) return { can: 'now' }
   const notHers = (n: NeedsFirst) => whyNot(stack.get(n.name.toLowerCase())!.pull)

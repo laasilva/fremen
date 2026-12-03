@@ -18,7 +18,7 @@ const any = (number: number, change: Partial<OpenIssue> = {}, its: OwnerIssue | 
 const before = { name: `${APP}#1`, title: '', open: true, forOwner: false }
 const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   repository: APP, number, title: `Pull ${number}`, url: '', agent: 'Grace', draft: true, openedAt: at(1), read: null,
-  changedSinceRead: false, checks: { state: 'passed', at: null, dated: 'check' }, conflicts: false, needsFirst: [], unreadSince: null,
+  changedSinceRead: false, checks: { state: 'passed', at: null, dated: 'check' }, conflicts: false, needsFirst: [], unreadable: null, unreadSince: null,
   size: { added: 1, removed: 0, files: 1 }, outOfDraftAt: null, stands: { can: 'now' }, release: null, ...change,
 })
 const need = (number: number) => ({ item: `pull:${APP}#${number}` }) as Need
