@@ -86,3 +86,14 @@ describe('the configuration', () => {
     }
   })
 })
+
+describe('the names that a message calls the owner by', () => {
+  const owner = (change: object) =>
+    parseConfig(JSON.stringify({ port: 4747, workspaceFolders: ['/work'], repositories: [], roster: [{ name: 'Ada', role: 'Planner', plans: true }], ...change })).owner
+
+  it('are "the owner" when the configuration has none, or its own list', () => {
+    expect(owner({})).toEqual(['the owner'])
+    expect(owner({ owner: ['the owner', 'Edsger'] })).toEqual(['the owner', 'Edsger'])
+    expect(() => owner({ owner: [3] })).toThrow('every entry of "owner"')
+  })
+})

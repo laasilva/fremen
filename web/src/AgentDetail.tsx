@@ -1,0 +1,259 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Activity, AgentDetail, Known, OpenIssue, Reason, Status, Turn } from '../../server/events.ts'
+import { doing, wrote } from './Activity.tsx'
+import { ago, clock, duration } from './ago.ts'
+import { Heading } from './Heading.tsx'
+import { keyOf } from './kinds.ts'
+import { Part, type Rows } from './PendingKinds.tsx'
+import { shortName } from './standing.ts'
+import { stateWords } from './State.tsx'
+
+/**
+ * What the panel asks for when it opens, and again when the agent did something or a minute has passed.
+ * The agent's own words come only here, and not in what the canvas is sent.
+ */
+export function useDetail(name: string | null, status: Status | null, activity: Activity | undefined, now: number) {
+  const [got, setGot] = useState<{ name: string; detail: AgentDetail } | null>(null)
+  const did = JSON.stringify([status, activity?.calls, activity?.exchanges, Math.floor(now / 60_000)])
+  useEffect(() => {
+    if (name === null) return
+    let wanted = true
+    fetch(`/agent?${new URLSearchParams({ name })}`)
+      .then((r) => (r.ok ? (r.json() as Promise<AgentDetail>) : null))
+      .then((detail) => {
+        if (wanted && detail) setGot({ name, detail })
+      })
+      // The panel keeps what it had. The bar says when the hub doesn't answer.
+      .catch(() => {})
+    return () => {
+      wanted = false
+    }
+  }, [name, did])
+  return got?.name === name ? got!.detail : null
+}
+
+/**
+ * The issue a branch names by its number, in the repository whose name is in the folder. With several
+ * that fit it is none of them.
+ */
+export function issueOfBranch(branch: string | null, folder: string | null, issues: OpenIssue[]): OpenIssue | null {
+  const number = /(?:^|[/_-])0*(\d+)(?=$|[/_-])/.exec(branch ?? '')?.[1]
+  if (!number || !folder) return null
+  const names = folder.toLowerCase().split('/')
+  const fits = issues.filter((i) => {
+    const repository = i.repository.split('/')[1]!.toLowerCase()
+    return i.number === Number(number) && names.some((n) => n === repository || n.startsWith(`${repository}-`))
+  })
+  return fits.length === 1 ? fits[0]! : null
+}
+
+const place = (folder: string | null, branch: string | null, join: string) =>
+  [folder ?? 'Outside the workspace folders', branch].filter(Boolean).join(join)
+const model = (s: AgentDetail['sessions'][number], join: string) =>
+  s.model ? [s.model, s.effort && `effort ${s.effort}`].filter(Boolean).join(join) : 'Model not recorded yet'
+
+/** Where it works, on what, and since when. */
+export function About({ detail: { sessions }, issues, now }: { detail: AgentDetail; issues: OpenIssue[]; now: number }) {
+  const [first] = sessions
+  if (!first) return null
+  const issue = issueOfBranch(first.branch, first.folder, issues)
+  const started = sessions.flatMap((s) => s.startedAt ?? []).toSorted()[0]
+  const since = started && `${sessions.length > 1 ? 'the first since' : 'since'} ${clock(started, now)}`
+  return (
+    <dl className="fr-facts">
+      <dt>Working in</dt>
+      <dd>
+        {place(first.folder, first.branch, ', on branch ')}
+        {issue && (
+          <small>
+            {issue.title} · {shortName(issue)}
+          </small>
+        )}
+      </dd>
+      <dt>Model</dt>
+      <dd>{model(first, ', ')}</dd>
+      <dt>Sessions</dt>
+      <dd>{[`${sessions.length} open`, since].filter(Boolean).join(', ')}</dd>
+    </dl>
+  )
+}
+
+const calls = (n: number) => `${n} ${n === 1 ? 'tool call' : 'tool calls'}`
+const ran = (t: Turn) => `ran ${duration(t.startedAt, Date.parse(t.endedAt!))}`
+
+/** A turn in one line: the one that runs, or the last one. */
+export function turnLine(t: Turn, now: number): string {
+  const parts = t.endedAt
+    ? ['The last turn', `ended ${clock(t.endedAt, now)}`, ran(t), calls(t.count)]
+    : ['This turn', `since ${clock(t.startedAt, now)}`, calls(t.count), t.mostly.length > 0 && `mostly ${t.mostly.join(' and ')}`]
+  return parts.filter(Boolean).join(' · ')
+}
+
+type NowProps = { status: Status; detail: AgentDetail | null; activity: Activity | undefined; now: number }
+
+/** What it is doing this minute. A closed agent has none. */
+export function NowSection({ status, detail, activity, now }: NowProps) {
+  if (status === 'closed' || status === 'unknown') return null
+  const turn = detail?.turns[0]
+  // What runs is from all of its sessions, and the words from the busiest. They go together only for one call.
+  const runs = activity?.calls.find((c) => c.end === null)
+  const running = turn?.calls.find((c) => c.end === null && c.at === runs?.at && c.name === runs.name)
+  const idle = wrote(status, activity, now)
+  const does = idle ? null : doing(activity, now)
+  if (!detail?.reply && !idle && !does && !turn) return null
+  return (
+    <section>
+      <Heading>Now</Heading>
+      {detail?.reply && (
+        <div className="fr-own">
+          <span className="fr-label">Its last reply, first line</span>
+          <q>{detail.reply}</q>
+        </div>
+      )}
+      {idle && <p>{idle}</p>}
+      {does && (
+        <p>
+          {does[0]}
+          <span className="fr-mono">{does[1]}</span>
+          {does[2]}.{running?.words && <q className="own-words">{running.words}</q>}
+        </p>
+      )}
+      {turn && <p className="fr-mono fr-dim">{turnLine(turn, now)}</p>}
+    </section>
+  )
+}
+
+/** Two are facts, and the two that start with "Says" are the message's own claim, which nothing checks. */
+const TAG: Record<Exclude<Reason, 'nothing back'>, string> = {
+  'not delivered': 'Could not be delivered',
+  'a decision waits': 'Says a decision waits',
+  'waits for the owner': 'Says it waits for you',
+}
+const SEVEN = 7
+
+/** Conversations the rules pick a message of. Never amber: nothing here is the owner's turn. */
+export function WorthKnowing({ known, rows, talk }: { known: Known[]; rows: Rows; talk: Talk }) {
+  if (known.length === 0) return null
+  const { now } = rows
+  const draw = (k: Known) => {
+    const opens = `known:${k.with}`
+    const recent = now - Date.parse(k.at) < 3_600_000
+    return (
+      <li key={opens} className="fr-row">
+        <div>
+          {k.reasons.map((r) => (
+            <span key={r} className={`fr-tag${r === 'not delivered' ? ' bad' : ''}`}>
+              {r === 'nothing back' ? `Nothing back for ${duration(k.silentSince ?? k.at, now).replace(/ \d+ min$/, '')}` : TAG[r]}
+            </span>
+          ))}{' '}
+          <span className="together">
+            <button type="button" className="fr-row-title" data-opens={opens} onClick={() => talk(k.with, opens)}>
+              With {k.with}
+            </button>
+            <span className="fr-mono fr-dim"> · {recent ? ago(k.at, now) : clock(k.at, now)}</span>
+          </span>
+          <div className="fr-words">{k.firstLine}</div>
+          {k.more > 0 && <span className="fr-row-facts">and {k.more} more in this conversation</span>}
+        </div>
+      </li>
+    )
+  }
+  const earlier = known.slice(SEVEN)
+  return (
+    <section>
+      <Heading count={known.length}>Worth knowing</Heading>
+      <p className="quiet">
+        Conversations from the last two days where a message could not be delivered, got nothing back in
+        four hours, or says in its first sentence that a decision or something else waits for you. Picked by
+        these rules, not by reading them.
+      </p>
+      <ul className="fr-rows">{known.slice(0, SEVEN).map(draw)}</ul>
+      {earlier.length > 0 && (
+        <Part rows={rows} name="Earlier" count={earlier.length} at={keyOf('known', 'Earlier')} closed>
+          <ul className="fr-rows">{earlier.map(draw)}</ul>
+        </Part>
+      )}
+    </section>
+  )
+}
+
+/** Opens the conversation with another agent, from the button named `opens`. */
+export type Talk = (other: string, opens?: string) => void
+
+const OPEN_CALLS = 4
+
+/** The tool calls by turn: the last four of the latest, and the rest closed. */
+export function Turns({ turns: [latest, before], rows }: { turns: Turn[]; rows: Rows }) {
+  if (!latest) return null
+  const { now } = rows
+  const list = (some: Turn['calls']) => (
+    <ul className="fr-rows calls">
+      {some.map((c) => (
+        <li key={c.id} className="fr-call">
+          <span className="fr-mono whole">{c.name}</span>
+          <span className="fr-mono fr-dim">{c.end ? ago(c.at, now) : `running ${duration(c.at, now)}`}</span>
+          {c.words && <q>{c.words}</q>}
+        </li>
+      ))}
+    </ul>
+  )
+  const cut = (t: Turn): ReactNode =>
+    t.count > t.calls.length && <p className="quiet">The last {t.calls.length} are listed.</p>
+  const runs = latest.endedAt === null
+  const earlier = latest.count - OPEN_CALLS
+  return (
+    <>
+      <Part rows={rows} name={runs ? 'This turn' : 'The last turn'} count={latest.count} at="" closed={false}>
+        {list(latest.calls.slice(0, OPEN_CALLS))}
+      </Part>
+      {earlier > 0 && (
+        <Part
+          rows={rows}
+          name={`Earlier in ${runs ? 'this' : 'that'} turn`}
+          count={earlier}
+          at={keyOf('turn', 'earlier')}
+          closed
+        >
+          {list(latest.calls.slice(OPEN_CALLS))}
+          {cut(latest)}
+        </Part>
+      )}
+      {before && (
+        <>
+          <Part rows={rows} name="The turn before" count={before.count} at={keyOf('turn', 'before')} closed>
+            {list(before.calls)}
+            {cut(before)}
+          </Part>
+          {before.endedAt && (
+            <p className="fr-mono fr-dim calls">
+              Ended {clock(before.endedAt, now)} · {ran(before)}
+            </p>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+/** One row for each open session. */
+export function SessionRows({ detail: { sessions }, now }: { detail: AgentDetail; now: number }) {
+  if (sessions.length === 0) return null
+  return (
+    <section>
+      <Heading count={sessions.length}>Sessions</Heading>
+      <ul className="fr-rows">
+        {sessions.map((s) => (
+          <li key={s.id} className="fr-row">
+            <div>
+              <span className="fr-row-title">{stateWords({ status: s.status, since: s.since, now })}</span>
+              <span className="fr-row-facts">
+                {[s.startedAt && `Started ${clock(s.startedAt, now)}`, model(s, ' · ')].filter(Boolean).join(' · ')}
+              </span>
+              <span className="fr-row-note">{place(s.folder, s.branch, ' · ')}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

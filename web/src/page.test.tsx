@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Activity, HubState, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Summary, TreeNode } from '../../server/events.ts'
-import { DemoStrip, olderIssues, TopBar } from './App.tsx'
+import type { Activity, AgentDetail, HubState, Known, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Summary, TreeNode, Turn } from '../../server/events.ts'
+import { issueOfBranch, turnLine } from './AgentDetail.tsx'
+import { DemoStrip, olderIssues, projectOf, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
 import { ActivitySection, dayWords, doing, quietSince, Messages, Strip, wrote } from './Activity.tsx'
 import { ago, clock } from './ago.ts'
@@ -161,6 +162,9 @@ const holding = (change: Partial<Held>) => ({
   held: { pulls: [], issues: [], merged: [], ...change },
   roster: new Set(['Ada', 'Grace', 'Alan']),
   issuesReadAt: null,
+  detail: null,
+  issues: [],
+  project: null,
 })
 
 describe('the side panel', () => {
@@ -362,6 +366,124 @@ describe('everything pending, by kind', () => {
   })
 })
 
+describe('more about an agent', () => {
+  const clockAt = (hour: number, minute: number) => new Date(2030, 0, 2, hour, minute).toISOString()
+  const noon = new Date(2030, 0, 2, 19, 24).getTime()
+  const call = (id: string, name: string, minute: number, change: object = {}) => ({ id, name, at: clockAt(19, minute), end: clockAt(19, minute), words: null, ...change })
+  const turn = (change: Partial<Turn> = {}): Turn => ({
+    startedAt: clockAt(19, 2), endedAt: null, count: 31, mostly: ['Bash', 'Edit'],
+    calls: [call('1', 'Bash', 22, { end: null, words: 'Run the tests' }), ...[20, 18, 17, 16, 15].map((m) => call(`c${m}`, 'Edit', m))], ...change,
+  })
+  const before = turn({ startedAt: clockAt(17, 21), endedAt: clockAt(18, 2), count: 58 })
+  const session = (change: object = {}) => ({
+    id: 's', status: 'busy' as const, since: clockAt(19, 2), startedAt: clockAt(9, 10), folder: 'orchard-app/server', branch: '61-share-links', model: 'model-a', effort: 'high', ...change,
+  })
+  const detail = (change: Partial<AgentDetail> = {}): AgentDetail => ({ sessions: [session()], reply: 'The expiry is stored.', turns: [turn(), before], known: [], ...change })
+  const shareLinks = { repository: 'example-org/orchard-app', number: 61, title: 'Share links expire' } as OpenIssue
+  const activity = { calls: [{ name: 'Bash', at: clockAt(19, 22), end: null }], lastHour: 42, strip: [], exchanges: [], others: 0, lastWrote: null } as Activity
+  const html = (d: AgentDetail | null, change: Partial<ComponentProps<typeof Panel>> = {}) =>
+    renderToStaticMarkup(
+      <Panel {...holding({})} detail={d} issues={[shareLinks]} node={node('Tomas', { status: 'busy' })} activity={activity} spending={null} needs={[]} item={null} now={noon} inside={null} open={() => {}} back={() => {}} next={null} {...change} />,
+    ).replaceAll('&quot;', '"')
+  const plain = (text: string) => text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+  it('says where it works, with the issue its branch names, on what model, and since when', () => {
+    const text = plain(html(detail({ sessions: [session(), session({ id: 't', startedAt: clockAt(11, 40), status: 'idle' })] })))
+    expect(text).toContain('Working in orchard-app/server, on branch 61-share-links Share links expire · orchard-app#61')
+    expect(text).toContain('Model model-a, effort high Sessions 2 open, the first since 09:10')
+    expect(plain(html(detail({ sessions: [session({ folder: null, branch: null, model: null })] })))).toContain('Working in Outside the workspace folders Model Model not recorded yet Sessions 1 open, since 09:10')
+  })
+
+  it.each([
+    ['61-share-links', 'orchard-app', 61], ['ixw-0061_share_links', 'orchard-app/.worktrees/ada/x', 61], ['ixw-0061_x', '.worktrees/ada/orchard-app-ixw-0061', 61],
+    ['feature/61', 'orchard-app', 61], ['main', 'orchard-app', null], ['v61', 'orchard-app', null], ['61-share-links', 'lantern-site', null], ['62-x', 'orchard-app', null], [null, 'orchard-app', null], ['61-x', null, null],
+  ])('finds the issue of the branch %j in %j: %s', (branch, folder, number) => expect(issueOfBranch(branch, folder, [shareLinks])?.number ?? null).toBe(number))
+  it('finds none when two fit', () => {
+    const other = { ...shareLinks, repository: 'other-org/orchard' } as OpenIssue
+    expect(issueOfBranch('61-x', 'orchard-app', [shareLinks, other])).toBeNull()
+  })
+
+  it('has the agent\'s own words in quotation marks, under a label that says whose they are', () => {
+    const text = html(detail())
+    expect(text).toContain('<div class="fr-own"><span class="fr-label">Its last reply, first line</span><q>The expiry is stored.</q></div>')
+    expect(text).toContain('Running <span class="fr-mono">Bash</span> for 2 min.<q class="own-words">Run the tests</q>')
+    expect(text).toMatch(/<li class="fr-call">.*?<q>Run the tests<\/q><\/li>/)
+    // Never on the canvas, which is not given them.
+    expect(renderToStaticMarkup(<NodeText node={node('Tomas', { status: 'busy' })} needs={0} activity={activity} now={noon} />)).not.toMatch(/Run the tests|expiry/)
+  })
+
+  it('has the role and the project under its name', () => {
+    const tomas = node('Tomas', { status: 'busy', role: 'Coder' })
+    const text = plain(html(detail(), { node: tomas, project: 'Orchard' }))
+    expect(text).toContain('Coder · Orchard')
+    const orchard = node('Orchard', { type: 'project', children: [tomas] })
+    expect(projectOf(node('Mara', { children: [orchard] }), tomas)).toBe('Orchard')
+    expect(projectOf(node('Mara', { children: [node('Across', { type: 'group', children: [tomas] })] }), tomas)).toBeNull()
+  })
+
+  it('puts the description only beside the call it is of, and not another session\'s', () => {
+    const other = { ...activity, calls: [{ name: 'Bash', at: clockAt(19, 23), end: null }] } as Activity
+    expect(html(detail(), { activity: other })).not.toContain('own-words')
+    expect(html(detail())).toContain('own-words')
+  })
+
+  it('says this turn in one line, or the last one, and a closed agent has no "Now"', () => {
+    expect(turnLine(turn(), noon)).toBe('This turn · since 19:02 · 31 tool calls · mostly Bash and Edit')
+    expect(turnLine(before, noon)).toBe('The last turn · ended 18:02 · ran 41 min · 58 tool calls')
+    expect(turnLine(turn({ count: 1, mostly: ['Read'] }), noon)).toBe('This turn · since 19:02 · 1 tool call · mostly Read')
+    expect(html(detail({ sessions: [] }), { node: node('Tomas', { status: 'closed' }) })).not.toContain('<h3>Now</h3>')
+  })
+
+  it('has the calls by turn: the last four of this one, and the rest closed', () => {
+    const text = html(detail())
+    expect(text).toMatch(/<h4 class="fr-sub"><span>This turn<\/span> <b>31<\/b>/)
+    expect([...text.matchAll(/<li class="fr-call">/g)]).toHaveLength(4)
+    expect([...text.matchAll(/aria-expanded="false">.*?<span>([^<]+)<\/span> <b>(\d+)/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['Earlier in this turn 27', 'The turn before 58'])
+    expect(plain(text)).toContain('Ended 18:02 · ran 41 min')
+    expect(html(detail({ turns: [before] }))).toMatch(/<span>The last turn<\/span> <b>58/)
+  })
+
+  describe('worth knowing', () => {
+    const known = (n: number, change: Partial<Known> = {}): Known => ({ with: `A${n}`, at: clockAt(14, 10), firstLine: `Line ${n}.`, reasons: ['nothing back'], silentSince: clockAt(14, 10), more: 0, ...change })
+
+    it('has a plain tag for each reason, never the owner\'s amber, and the rule under its heading', () => {
+      const text = html(detail({ known: [known(1), known(2, { reasons: ['not delivered', 'waits for the owner'], more: 12 }), known(3, { at: clockAt(19, 4), reasons: ['a decision waits'] })] }))
+      const section = text.slice(text.indexOf('<h3>Worth knowing'), text.indexOf('<h3>Activity'))
+      expect(section).not.toMatch(/fr-you|◆|fr-row you/)
+      expect([...section.matchAll(/class="(fr-tag[^"]*)">([^<]+)/g)].map((m) => `${m[1]}: ${m[2]}`)).toEqual([
+        'fr-tag: Nothing back for 5 h', 'fr-tag bad: Could not be delivered', 'fr-tag: Says it waits for you', 'fr-tag: Says a decision waits',
+      ])
+      expect(plain(section)).toContain('With A1 · 14:10 Line 1.')
+      expect(plain(section)).toContain('With A3 · 20 min ago Line 3.')
+      expect(plain(section)).toContain('and 12 more in this conversation')
+      expect(plain(section)).toContain('Picked by these rules, not by reading them.')
+      expect(section).not.toContain('href=')
+    })
+
+    it('counts the silence from the message nothing came back on', () => {
+      const text = plain(html(detail({ known: [known(1, { at: clockAt(19, 4), reasons: ['not delivered', 'nothing back'] })] })))
+      expect(text).toContain('Could not be delivered Nothing back for 5 h With A1 · 20 min ago')
+    })
+
+    it('is left out with nothing picked, and has the newest seven open', () => {
+      expect(html(detail())).not.toContain('Worth knowing')
+      const text = html(detail({ known: Array.from({ length: 9 }, (_, i) => known(i)) }))
+      expect([...text.matchAll(/data-opens="known:/g)]).toHaveLength(7)
+      expect(text).toMatch(/<span>Earlier<\/span> <b>2</)
+    })
+  })
+
+  it('has a row for each session', () => {
+    expect(plain(html(detail()))).toContain('Sessions 1 Working · 22 min Started 09:10 · model-a · effort high orchard-app/server · 61-share-links')
+  })
+
+  it('shows what it knows before the hub has answered', () => {
+    const text = plain(html(null))
+    expect(text).toContain('Running Bash for 2 min.')
+    expect(text).not.toMatch(/Working in|Worth knowing|This turn/)
+  })
+})
+
 describe('a pull request', () => {
   const text = (change: Partial<OpenPull>, s = 60) =>
     renderToStaticMarkup(<PullText pull={{ ...pull, ...change }} now={later(s)} />)
@@ -453,8 +575,8 @@ describe('activity', () => {
     const html = (change: object) =>
       renderToStaticMarkup(<ActivitySection activity={{ ...ended, ...change }} now={later(60)} talk={() => {}} />)
         .replaceAll('&#x27;', "'")
-    expect(html({ lastHour: 1 })).toContain('<p>1 tool call in the last hour</p>')
-    expect(html({ lastHour: 3 })).toContain('<p>3 tool calls in the last hour</p>')
+    expect(html({ lastHour: 1 })).toContain('<b>1 tool call in the last hour</b>')
+    expect(html({ lastHour: 3 })).toContain('<b>3 tool calls in the last hour</b>')
     expect(html({ others: 1 })).toContain("<p>1 message with a session the roster doesn't name isn't shown.</p>")
     expect(html({ others: 3 })).toContain("<p>3 messages with sessions the roster doesn't name aren't shown.</p>")
   })
@@ -563,7 +685,7 @@ describe('activity', () => {
       <Panel {...holding({ pulls: agent.holds.pulls, merged: agent.holds.merged })} node={agent} activity={ended} spending={spending} needs={[]} item={null} now={later(60)} inside={null} open={() => {}} back={() => {}} next={null} />,
     )
     expect([...html.matchAll(/<h3>([^<]+)/g)].map((m) => m[1])).toEqual([
-      'Pull requests', 'Merged today', 'Activity', 'Messages with other agents', 'Spending', 'Sessions',
+      'Now', 'Pull requests', 'Merged today', 'Activity', 'Messages', 'Spending', 'Sessions',
     ])
     expect(html).toContain('Idle · 1 min')
   })

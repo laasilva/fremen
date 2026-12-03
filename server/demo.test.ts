@@ -5,7 +5,7 @@ import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { HubState, Need, Said, ServerEvents, TreeNode } from './events.ts'
+import type { AgentDetail, HubState, Need, Said, ServerEvents, TreeNode } from './events.ts'
 
 let root: string
 beforeEach(() => void (root = mkdtempSync(join(tmpdir(), 'fremen-test-'))))
@@ -34,6 +34,7 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
   events: Partial<ServerEvents>
   raw: string
   talk: Said[]
+  details: Record<string, AgentDetail>
   left: string[]
 }> {
   const port = await freePort()
@@ -56,6 +57,7 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
   const closed = new Promise((resolve) => child.on('close', resolve))
   let raw = ''
   let talk: Said[] = []
+  const details: Record<string, AgentDetail> = {}
   const events: Partial<ServerEvents> = {}
   const ready = () =>
     (events.hub?.sources.every((s) => s.lastReadAt !== null) && events.activity && Object.keys(events.activity).length > 0) ?? false
@@ -77,11 +79,13 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
       })
     }
     talk = (await (await fetch(`http://127.0.0.1:${port}/conversation?a=Odile&b=Tomas`)).json()) as Said[]
+    for (const name of ['Tomas', 'Odile', 'Kei'])
+      details[name] = (await (await fetch(`http://127.0.0.1:${port}/agent?name=${name}`)).json()) as AgentDetail
   } finally {
     for (const signal of signals) child.kill(signal)
     await closed
   }
-  return { events, raw, talk, left: readdirSync(temp) }
+  return { events, raw, talk, details, left: readdirSync(temp) }
 }
 
 const every = (n: TreeNode): TreeNode[] => [n, ...n.children.flatMap(every)]
@@ -97,7 +101,7 @@ it('reads nothing of this machine and asks GitHub nothing', async () => {
 }, 30_000)
 
 it('has every state the drawings show', async () => {
-  const { events, talk } = await run()
+  const { events, raw, talk, details } = await run()
   const nodes = every(events.tree!)
   const agents = nodes.filter((n) => n.type === 'agent')
   expect(new Set(agents.map((a) => a.summary!.state))).toEqual(
@@ -134,6 +138,22 @@ it('has every state the drawings show', async () => {
   expect(new Set(issues.flatMap((i) => i.milestone?.title ?? [])).size).toBeGreaterThan(1)
   const exchanges = Object.values(events.activity!).flatMap((a) => a.exchanges)
   expect(exchanges.some((e) => e.failed)).toBe(true)
+  // An agent at work and an idle one, with their turns, their own words and each reason to know of something.
+  const { Tomas, Odile, Kei } = details as Record<'Tomas' | 'Odile' | 'Kei', AgentDetail>
+  expect(Tomas.sessions.map((s) => [s.folder, s.branch, s.effort])).toEqual([
+    ['orchard-app', '61-share-links', 'high'],
+    ['orchard-app', 'main', 'medium'],
+  ])
+  expect(Tomas.turns.map((t) => [t.count, t.endedAt === null])).toEqual([[31, true], [55, false]])
+  expect(Odile.turns[0]!.endedAt).not.toBeNull()
+  expect(Kei.sessions).toEqual([])
+  expect(new Set([...Tomas.known, ...Odile.known].flatMap((k) => k.reasons))).toEqual(
+    new Set(['not delivered', 'nothing back', 'a decision waits', 'waits for the owner']),
+  )
+  expect(Tomas.known.some((k) => k.more > 0 && k.reasons.length > 1)).toBe(true)
+  // The agents' own words are in their panels' answer, and not in what every page is sent.
+  expect(Tomas.reply).toMatch(/^The expiry/)
+  expect(raw).not.toMatch(/The expiry is stored|Run the tests/)
   // No model holds more than this.
   const contexts = Object.values(events.spending!.agents).flatMap((a) => a.context ?? [])
   expect(Math.max(...contexts)).toBeLessThan(200_000)

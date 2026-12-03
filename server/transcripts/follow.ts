@@ -1,7 +1,7 @@
 import { mkdir, open, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { add, addUsage, dayOf, emptyDigest, lastOf, weekTo, type Digest, type MessageAt } from './digest.ts'
-import { factsOf, isTurn, messageText, parse, usageOf } from './line.ts'
+import { add, addUsage, dayOf, emptyDigest, lastOf, weekTo, type Digest, type LineAt, type MessageAt } from './digest.ts'
+import { factsOf, isTurn, messageText, ownWords, parse, usageOf } from './line.ts'
 
 const CHUNK = 4 * 1024 * 1024
 const NEWLINE = 10
@@ -190,13 +190,24 @@ export class Transcripts {
 
   /** The text of one message, read again from where it is. */
   async text(sessionId: string, m: MessageAt): Promise<string | null> {
+    const line = await this.#line(sessionId, m)
+    return line && messageText(line, m.call)
+  }
+
+  /** One line of the agent's own words, read again from where it is, and kept nowhere. */
+  async words(sessionId: string, at: LineAt, call: string | null): Promise<string | null> {
+    const line = await this.#line(sessionId, at)
+    return line && ownWords(line, call)
+  }
+
+  async #line(sessionId: string, at: LineAt): Promise<Buffer | null> {
     const path = this.#known?.sessions[sessionId]?.path
     if (!path) return null
     const file = await open(path, 'r')
     try {
-      const line = Buffer.alloc(m.length)
-      await file.read(line, 0, m.length, m.position)
-      return messageText(line, m.call)
+      const line = Buffer.alloc(at.length)
+      await file.read(line, 0, at.length, at.position)
+      return line
     } finally {
       await file.close()
     }

@@ -25,7 +25,7 @@ panel with them. See the issues for the first version.
 - First version: Linux, including Windows through WSL, started by hand. macOS and plain Linux
   follow.
 - Read-only: it shows, it doesn't steer.
-- It never shows the text of your prompts or what a tool returned.
+- It never shows the text of your prompts, a command, a file or what a tool returned.
 
 ## Run it
 
@@ -60,6 +60,7 @@ can read what the page shows.
 | `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
+| `owner` | What the agents' messages call you, such as `["the owner", "Sam"]`. `["the owner"]` when left out. "Worth knowing" looks for it, and the page never shows it |
 | `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
 
 The lines the hub reads on GitHub, such as `Agent:` and `Read:`, count only when they were written by
@@ -84,10 +85,11 @@ The node says the same in words, such as "1 in trouble · 2 for you · 3 more op
 
 ### What an agent is doing
 
-The hub follows the transcripts of the open sessions in your workspace folders, and takes only three
-things out of them: the names of the tools called, their times, and the messages agents sent each
-other. It never shows or sends what you typed, what a tool was given or returned, or the model's own
-text.
+The hub follows the transcripts of the open sessions in your workspace folders, and takes only these out
+of them: the names of the tools called and their times, the folder, branch and model a session works with,
+the messages agents sent each other, and two lines of an agent's own words. Those two are its description
+of a command and the first line of its last reply, each cut at 140 characters. It never shows or sends
+what you typed, a command, a file, what a tool returned, or more of the model's text.
 
 - A node names the tool running, or the last one, and has a strip of the day: a lamp for each half hour,
   a tall one at now, and the hours to come left open.
@@ -96,13 +98,36 @@ text.
   them known it says "Closed".
 - An idle agent's node says who it last wrote to, and "Nothing back since." when no later message from
   that agent is recorded.
-- The panel shows the last calls and the last message with each other agent. A message opens to the
-  conversation between the two. Escape and the browser's back button both leave it, then the panel.
+- The panel starts with where the agent works and on what model, and "Now": the first line of its last
+  reply, what it runs, and its turn. A turn is from something to answer to the reply that ends it.
+- Its own words are in quotation marks, under a label or beside the call they describe. They are in an
+  agent's panel only. The hub reads them when the panel asks, and keeps them nowhere.
+- The panel has the tool calls of the last two turns, at most 100 of each, and the last message with each
+  other agent. A message opens to the conversation between the two. Escape and the browser's back button
+  both leave it, then the panel.
+- The issue under "Working in" is the one whose number the branch has, in the repository the folder is
+  named after. With none or several that fit, it isn't shown.
 - "Could not be delivered" is recorded. Whether a message was read or answered isn't, so the page
   doesn't say.
 - `local/transcripts.json` holds how far each transcript was read, so a restart doesn't read it all
   again. It also holds tool names and times, each message's address or its sender's recorded name,
-  and the ids and tokens of the answers counted. It holds no message text. Only you can read the file, and git ignores it.
+  and the ids and tokens of the answers counted. It also holds each session's folder, branch and model, and the number of calls in its last two
+  turns. It holds no message text and none of an agent's words. Only you can read the file, and git ignores it.
+
+### Worth knowing
+
+An agent's panel lists its conversations of the last two days that one of these rules picks. They are rules,
+and no model reads the messages. None of it is in the bar or on a node: what is yours to do is under "Needs
+you".
+
+| Tag | The rule |
+| --- | --- |
+| Could not be delivered | The sending tool said so |
+| Says a decision waits | A message's first sentence has "decision" or "decide", and "wait", "need" or "pending" |
+| Says it waits for you | A message's first sentence has a name from `owner` after "waits for", "waits on", "needs", "asks" or "only", or as "for … to", or with "'s yes", "'s word", "'s answer" or "'s decision" |
+| Nothing back for 5 h | The agent's last message there is more than four hours old, and nothing later from the other agent is recorded |
+
+A row has the newest message a rule picked and the tags of the whole conversation. The rules read English.
 
 ### What it costs
 

@@ -2,8 +2,9 @@
  * Claude Code's transcript is undocumented, so this is the one module that knows its shape.
  *
  * A line holds prompts, tool input, tool output and the model's text. Nothing of that leaves this
- * file: `factsOf` returns names, ids and times, and `messageText` returns the text of a message one
- * agent sent another, and nothing else.
+ * file but three things: `factsOf` returns names, ids, times, and where the session worked and on what
+ * model; `messageText` the text of a message one agent sent another; and `ownWords` one line of the
+ * agent's own, which the owner allowed for the panel.
  */
 
 /** What one line adds. Every `at` is an ISO time as recorded. */
@@ -14,6 +15,14 @@ export type Fact =
   | { kind: 'sent'; id: string; to: string; at: string }
   | { kind: 'delivery'; id: string; ok: boolean; messageId: string | null }
   | { kind: 'received'; from: string; messageId: string | null; at: string }
+  /** Where the session worked. `cwd` is a full path, which stays on the server. */
+  | { kind: 'place'; cwd: string; branch: string | null; at: string }
+  | { kind: 'model'; model: string; effort: string | null; at: string }
+  /** Something to answer began a turn, and an answer with no tool call ended it. */
+  | { kind: 'turn'; at: string }
+  | { kind: 'ended'; at: string }
+  /** The line holds the text of the answer that ended a turn. */
+  | { kind: 'reply'; at: string }
 
 /** What one answer of the model used. Its line is repeated for each part of the answer, with one id. */
 export type Usage = { id: string; at: string; model: string; tokens: Tokens; aside: boolean }
@@ -28,6 +37,7 @@ type Block = {
   tool_use_id?: string
   input?: Record<string, unknown>
   content?: unknown
+  text?: unknown
   is_error?: unknown
 }
 type Origin = {
@@ -42,7 +52,19 @@ export type Line = {
   type?: string
   timestamp?: string
   isSidechain?: boolean
-  message?: { content?: unknown; id?: string; model?: string; usage?: Record<string, unknown> }
+  isMeta?: boolean
+  isCompactSummary?: boolean
+  cwd?: unknown
+  gitBranch?: unknown
+  requestedModel?: unknown
+  effort?: unknown
+  message?: {
+    content?: unknown
+    id?: string
+    model?: string
+    usage?: Record<string, unknown>
+    stop_reason?: unknown
+  }
   origin?: Origin
   attachment?: { type?: string; origin?: Origin }
 }
@@ -88,6 +110,34 @@ function deliveryOf(block: Block): { ok: boolean; messageId: string | null } {
   }
 }
 
+const firstText = (line: Line) =>
+  text(line.message?.content) ?? text(blocksOf(line).find((b) => b.type === 'text')?.text) ?? ''
+
+/** Claude Code's own lines, written as if a person had: what a command of its own printed, and an interruption. */
+const PRINTED = /^\s*<(local-command|bash)-/
+const INTERRUPTED = /^\s*\[Request interrupted by user/
+
+/** What a person, another agent or a notice gave the session to answer. A tool's result isn't that. */
+const beginsTurn = (line: Line) =>
+  line.type === 'user' &&
+  !PRINTED.test(firstText(line)) &&
+  !INTERRUPTED.test(firstText(line)) &&
+  !line.isCompactSummary &&
+  (line.origin?.kind !== undefined || !line.isMeta) &&
+  !blocksOf(line).some((b) => b.type === 'tool_result')
+
+const endsTurn = (line: Line) =>
+  line.type === 'assistant'
+    ? line.message?.stop_reason === 'end_turn' || line.message?.stop_reason === 'stop_sequence'
+    : line.type === 'user' && INTERRUPTED.test(firstText(line))
+
+/** Claude Code writes answers of its own, such as an error, under a name in angle brackets. No model made those. */
+const isNotice = (line: Line) => line.message?.model?.startsWith('<') === true
+
+/** The agent's, and only one that ended its turn. */
+const replyOf = (line: Line): string | null =>
+  line.type === 'assistant' && endsTurn(line) && !isNotice(line) ? text(blocksOf(line).find((b) => b.type === 'text')?.text) : null
+
 export function factsOf(line: Line | null): Fact[] {
   const at = line?.timestamp
   if (!line || !at || line.isSidechain) return []
@@ -97,7 +147,13 @@ export function factsOf(line: Line | null): Fact[] {
     : []
   // A message that arrives isn't work.
   if (line.type !== 'user' && line.type !== 'assistant') return received
-  const facts: Fact[] = [{ kind: 'active', at }]
+  const facts: Fact[] = []
+  if (beginsTurn(line)) facts.push({ kind: 'turn', at })
+  facts.push({ kind: 'active', at })
+  const cwd = text(line.cwd)
+  const model = text(line.requestedModel)
+  if (cwd) facts.push({ kind: 'place', cwd, branch: text(line.gitBranch) || null, at })
+  if (model) facts.push({ kind: 'model', model, effort: text(line.effort), at })
   for (const b of blocksOf(line)) {
     if (line.type === 'assistant' && b.type === 'tool_use' && b.id && b.name) {
       facts.push({ kind: 'call', id: b.id, name: b.name, at })
@@ -110,6 +166,8 @@ export function factsOf(line: Line | null): Fact[] {
       facts.push({ kind: 'delivery', id: b.tool_use_id, ...deliveryOf(b) })
     }
   }
+  if (replyOf(line) !== null) facts.push({ kind: 'reply', at })
+  if (endsTurn(line)) facts.push({ kind: 'ended', at })
   return [...facts, ...received]
 }
 
@@ -122,14 +180,34 @@ export function messageText(raw: Buffer, sentCall: string | null): string | null
   return text(block?.input?.message)
 }
 
+const OWN_WORDS = 140
+/** One line, of a fixed length at most. */
+export function oneLine(words: string, most: number): string {
+  const line = words.split('\n').find((l) => l.trim() !== '')?.trim() ?? ''
+  return line.length > most ? `${line.slice(0, most - 1)}…` : line
+}
+
+/**
+ * The agent's own words, one line of them: its description of a command, by the call's id, or with none
+ * the first line of the reply that ended a turn. Never the command, another tool's input, or more of a reply.
+ */
+export function ownWords(raw: Buffer, call: string | null): string | null {
+  const line = parse(raw)
+  if (!line || line.isSidechain) return null
+  const words =
+    call === null
+      ? replyOf(line)
+      : text(blocksOf(line).find((b) => b.id === call && b.name === 'Bash')?.input?.description)
+  return words ? oneLine(words, OWN_WORDS) || null : null
+}
+
 const count = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0)
 
 /** The tokens an answer used, as the API counted them. `aside` is a helper's, not the session's own. */
 export function usageOf(line: Line | null): Usage | null {
   const { id, model, usage } = line?.message ?? {}
   if (line?.type !== 'assistant' || !line.timestamp || !id || !usage) return null
-  // Claude Code writes answers of its own under a name in angle brackets. No model made those.
-  if (!model || model.startsWith('<')) return null
+  if (!model || isNotice(line)) return null
   const written = (usage.cache_creation ?? {}) as Record<string, unknown>
   const hour = count(written.ephemeral_1h_input_tokens)
   return {

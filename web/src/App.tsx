@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { HubState, MergedPull, Spent, TreeNode } from '../../server/events.ts'
+import { useDetail } from './AgentDetail.tsx'
 import { ago } from './ago.ts'
 import { Canvas } from './Canvas.tsx'
 import { allNodes, holderOf, itemOf } from './holding.ts'
@@ -26,6 +27,8 @@ export function App() {
     setMoveTo({ node: holder.id })
   }
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
+  const agent = node?.type === 'agent' ? node : null
+  const detail = useDetail(agent?.name ?? null, agent?.status ?? null, agent ? activity[agent.name] : undefined, now)
   const held = tree && node && pending && pendingOn(node, tree, pending, merged)
   // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
   const there = held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
@@ -59,14 +62,17 @@ export function App() {
             <LastVisit hub={hub} tree={tree} merged={merged} now={now} />
           </div>
         </div>
-        {tree && node && held && (
+        {tree && node && pending && held && (
           <Panel
             node={node}
+            project={projectOf(tree, node)}
             held={held}
             roster={rosterOf(tree)}
             issuesReadAt={olderIssues(hub)}
             needs={needs}
             activity={node.type === 'agent' ? activity[node.name] : undefined}
+            detail={detail}
+            issues={pending.issues}
             spending={spending}
             item={view.item}
             inside={view.inside}
@@ -80,6 +86,10 @@ export function App() {
     </main>
   )
 }
+
+/** The project an agent is drawn under, or null for one across all of them. */
+export const projectOf = (tree: TreeNode, node: TreeNode): string | null =>
+  allNodes(tree).find((n) => n.type === 'project' && n.children.some((c) => c.id === node.id))?.name ?? null
 
 const rosterOf = (tree: TreeNode) =>
   new Set(allNodes(tree).flatMap((n) => (n.type === 'agent' ? n.name : [])))
