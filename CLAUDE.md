@@ -60,6 +60,27 @@ small local server and one page in the browser. Named Fremen by the owner on 202
   browser, with "Reset view". What a colour means, the words and what the page never shows are
   never an option.
 
+- **The hub is to do more than show** (the owner, 2026-12-03, in the designer's session, after
+  asking for features that would help her day: "let's put those changes to work, including the
+  ones you listed that are not present currently like the reply, merge button and phone access").
+  Ten things, drawn first, in four tracks:
+  - *Reads only:* her pull requests as a merge run, in merge order, stacks bottom first, with
+    size, age and the release the title cuts; decisions ranked by what they unblock; drafts stuck
+    on a reader whose session is closed; a desktop notice when something new needs her; what is
+    merged and not released, by repository.
+  - *Needs a setting on the machine:* a session stopped on a prompt (hooks, #9), and how near the
+    account is to its plan's limits.
+  - *Acts:* a reply to an agent and starting one, from the hub; and a merge button. These reverse
+    "Read-only at first".
+  - *Phone:* the hub reached from her phone. This reverses "It listens on 127.0.0.1 only".
+
+  **Not decided, and hers:** how the phone reaches the hub, whether the phone may act, the merge
+  method, and which hooks go in which settings file. Each is a "Decide first" on its issue, and
+  no settings file changes before she has seen the exact change. **Until a track's own issue is
+  decided and built, the rules under "How it must behave" stand as written:** the hub that is on
+  `main` only reads and listens on 127.0.0.1 only. A hub that merges or is reachable off the
+  machine needs a sign-in first, since today any local program can read the page.
+
 Not decided: hooks. A session stopped on a permission prompt can't be seen without them, and adding
 them changes a settings file that applies to every session on the machine. The first version is
 built without hooks and says nothing it can't know.
@@ -129,9 +150,10 @@ page. No database at first: memory, and a small local file of how far each trans
 ## How the work flows
 
 - **Work comes from an issue here.** The milestone `v0.1: this PC, read-only` was the first
-  version, and all of it is on `main` since 2026-12-02. `v0.2: the Esper look` is next, in issue
-  order: the look is built; what remains is the smaller issues around it and, once the owner has
-  confirmed them on #29, the view options. `Later` holds hooks and other machines.
+  version, and all of it is on `main` since 2026-12-02. `v0.2: the Esper look` is built and waits
+  for its merges. `v0.3: the hub helps her day` is next: the ten things the owner asked for on
+  2026-12-03, drawn first, the reading ones before the ones that act. `Later` holds other
+  machines.
 - **Claim an issue before starting:** assign it and comment that you've started, naming yourself.
 - **Branches are `ixw-NNNN_short_title`,** from the issue's number in four digits. Never `wave-`.
   Work in a worktree under `.worktrees/<agent>/`.
