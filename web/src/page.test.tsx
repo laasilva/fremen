@@ -96,6 +96,22 @@ describe('the tree on the canvas', () => {
     expect(marked('none', 0, 0, 0, 0)).toBe('')
   })
 
+  it('has one count for the owner, of pull requests and issues, and counts an issue as no pull request', () => {
+    const words = (open: number, forYou: number, issues: number) =>
+      summaryParts({ state: 'pending', open, trouble: 0, merged: 0 }, forYou, issues).map((p) => `${p.mark ?? ''}${p.forYou ? '◆' : ''} ${p.text}`)
+    expect(words(3, 2, 1)).toEqual(['◆ 2 for you', ' 2 more open'])
+    expect(words(3, 1, 1)).toEqual(['◆ 1 for you', 'pending 3 open'])
+    expect(words(0, 1, 1)).toEqual(['◆ 1 for you'])
+    const holds = { sessions: [], pulls: [], merged: [], issues: [{ number: 7 } as OwnerIssue] }
+    for (const status of ['idle', 'closed'] as const) {
+      // Closed, it keeps its node: one line has no place for what waits.
+      const asks = node('Ada', { status, summary: { state: 'none', open: 0, trouble: 0, merged: 0 }, holds })
+      expect(text(asks, 1)).toContain('1 for you')
+      expect(text(asks, 1)).not.toContain('No pull requests')
+      expect(text(asks, 1)).toContain('fr-node-top')
+    }
+  })
+
   it('says an agent has no pull request, in words', () => {
     const summary: Summary = { state: 'none', open: 0, trouble: 0, merged: 0 }
     expect(text(node('Ada', { summary }))).toContain('No pull requests open or merged today')
@@ -262,7 +278,7 @@ describe('everything pending, by kind', () => {
   })
   const owner = (number: number, change: Partial<OwnerIssue> = {}): AnyIssue => ({
     ...open(number),
-    owner: { repository: 'example-org/example-app', number, title: `Issue ${number}`, url: `i${number}`, openedAt: at, decides: true, recommendations: [], holdsUp: [], ...change },
+    owner: { repository: 'example-org/example-app', number, title: `Issue ${number}`, url: `i${number}`, openedAt: at, decides: true, agent: null, recommendations: [], holdsUp: [], ...change },
   })
   const blockedBy = [{ name: 'example-org/example-app#60', title: 'How long?', open: true, forOwner: true }]
   const draw = (type: 'agent' | 'project', held: Partial<Held>, change: Partial<ComponentProps<typeof Panel>> = {}) =>
@@ -301,6 +317,10 @@ describe('everything pending, by kind', () => {
     expect(html).not.toContain('Decisions and things only you can do')
     expect([...html.matchAll(/data-opens="issue:[^"]+#(\d+)"/g)].map((m) => m[1])).toEqual(['5', '6', '1'])
     expect(plain(html)).toContain('example-app#5 · A decision · 24 h ago Holds up example-app#61 · Recommendation: 30 days.')
+    // It names its agent in a project's panel, and not in the agent's own.
+    const asks = { issues: [owner(5, { agent: 'Grace' })] }
+    expect(plain(draw('project', asks))).toContain('A decision · Grace · 24 h ago')
+    expect(plain(draw('agent', asks))).toContain('A decision · 24 h ago')
     expect(plain(html)).toContain('example-app#6 · Only you can do')
   })
 
@@ -775,14 +795,14 @@ describe('spending', () => {
 })
 
 it('names the lists of what needs you, and says in a sentence what makes a pull request the owner\'s', () => {
-  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'Scale a recipe', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'Scale a recipe', url: 'u', since: at, agent: null, recommendations: [], holdsUp: [] } as Need
   const html = renderToStaticMarkup(<NeedsList needs={[need]} now={later(60)} open={() => {}} />)
   expect(html).toContain('<h3>Pull requests for you</h3>')
   expect(html).toContain('<p class="quiet">Out of draft, read, checks green or none, no conflicts.</p>')
 })
 
 it('is the owner\'s amber only when something waits, and keeps its words', () => {
-  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'T', url: 'u', since: at, recommendations: [], holdsUp: [] } as Need
+  const need = { rank: 2, item: 'x', name: 'example-org/app#7', title: 'T', url: 'u', since: at, agent: null, recommendations: [], holdsUp: [] } as Need
   const bar = (needs: Need[]) => renderToStaticMarkup(<NeedsList needs={needs} now={later(60)} open={() => {}} />).match(/<summary.*?<\/summary>/)![0]
   expect(bar([need])).toMatch(/class="fr-needs".*◆.*Needs you 1/)
   expect(bar([])).toBe('<summary class="fr-key">Needs you 0</summary>')

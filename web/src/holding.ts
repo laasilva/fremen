@@ -22,6 +22,16 @@ export function needsIn(node: TreeNode, needs: Need[]): number {
   return needs.filter((n) => own.has(n.item)).length
 }
 
+/** Those of a group that "Only what needs you" leaves. */
+export const forOwner = (children: TreeNode[], needs: Need[]): TreeNode[] =>
+  children.filter((child) => needsIn(child, needs) > 0)
+
+/** How many agents that leaves on the canvas, and of how many. The planner is always there. */
+export function agentsLeft(tree: TreeNode, needs: Need[]): [left: number, all: number] {
+  const agents = (nodes: TreeNode[]) => nodes.filter((n) => n.type === 'agent').length
+  return [agents([tree, ...tree.children.flatMap((g) => forOwner(g.children, needs))]), agents(allNodes(tree))]
+}
+
 /**
  * A piece of a node's words. The diamond stands before the ones that are the owner's turn, and a mark
  * before the one that says what the node's colour means.
@@ -32,14 +42,16 @@ const some = (parts: (Part | false)[]): Part[] => parts.filter((p) => p !== fals
 
 /**
  * An agent's pull requests in words, the most pressing first, leaving out what is zero:
- * "1 in trouble · 2 for you · 3 more open · 2 merged today". "Open" counts the rest.
+ * "1 in trouble · 2 for you · 3 more open · 2 merged today". "Open" counts the rest. `issues` of the ones for
+ * the owner are issues: they are in the one count for them, and in none of the pull requests'.
  */
-export function summaryParts({ open, trouble, merged }: Summary, forYou: number): Part[] {
-  const rest = open - trouble - forYou
+export function summaryParts({ open, trouble, merged }: Summary, forYou: number, issues = 0): Part[] {
+  const pulls = Math.max(forYou - issues, 0)
+  const rest = open - trouble - pulls
   return some([
     trouble > 0 && { text: `${trouble} in trouble`, mark: 'trouble' },
     forYou > 0 && { text: `${forYou} for you`, forYou: true },
-    rest > 0 && (trouble + forYou > 0 ? { text: `${rest} more open` } : { text: `${rest} open`, mark: 'pending' }),
+    rest > 0 && (trouble + pulls > 0 ? { text: `${rest} more open` } : { text: `${rest} open`, mark: 'pending' }),
     merged > 0 && { text: `${merged} merged today`, ...(open === 0 && { mark: 'merged' }) },
   ])
 }
@@ -67,7 +79,7 @@ export function groupParts(node: TreeNode): Part[] {
 }
 
 export const partsOf = (node: TreeNode, needs: number): Part[] =>
-  node.summary ? summaryParts(node.summary, needs) : groupParts(node)
+  node.summary ? summaryParts(node.summary, needs, node.holds.issues.length) : groupParts(node)
 
 /** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
 export function shortFolder(path: string): string {

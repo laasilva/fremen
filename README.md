@@ -166,6 +166,10 @@ does. Nothing is inferred: without that line it is its project's, also when GitH
 the agents can share one account. An agent writes the line when it takes an issue, and takes it out when it
 hands the issue back.
 
+One that also waits for you is in that agent's solid amber count, beside its pull requests for you, and
+"Needs you" opens that agent's panel. Its project lists it too, with the agent's name, and doesn't count it
+on its node. It changes no colour.
+
 Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
 points of the hourly limit for a repository.
 
@@ -181,6 +185,9 @@ points of the hourly limit for a repository.
 | Light | Night, daylight, or as the computer |
 
 What a colour means, the words and what the page never shows are the same in every position.
+
+"Only what needs you" leaves the planner, the groups, and the agents with something for you. While it is on, a
+note says how many agents are shown of how many. It isn't kept: the page always opens with everyone.
 
 ### What needs you
 

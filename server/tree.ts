@@ -70,7 +70,7 @@ const holdsAnything = (n: TreeNode) => Object.values(n.holds).some((held) => hel
  * A session the roster doesn't know is a node too. Nothing else is: what an agent or a project
  * holds goes in `holds`. `sessions` is null until
  * they have been read once: until then nobody can be called closed. A pull request belongs to the
- * agent its `Agent:` line names. When that is nobody in the roster it belongs to the project of its
+ * agent its `Agent:` line names, and so does an issue for the owner. When that is nobody in the roster it belongs to the project of its
  * repository, and to a group beside the projects when the configuration gives the repository none.
  */
 export function buildTree(
@@ -101,7 +101,7 @@ export function buildTree(
       // A closed one's is when it was last known to be open, if anything recorded that.
       since: own[0] ? own[0].since : sessions ? (lastOpen.get(agent.name) ?? null) : null,
       summary: summarise(pulls, merged),
-      holds: { sessions: own, pulls, merged, issues: [] },
+      holds: { sessions: own, pulls, merged, issues: github.issues.filter((i) => i.agent === agent.name) },
       children: [],
     }
   }
@@ -110,14 +110,15 @@ export function buildTree(
   const projectOf = new Map(repositories.map((r) => [r.name.toLowerCase(), r.project]))
   const projectFor = (p: { repository: string }) =>
     projectOf.get(p.repository.toLowerCase()) ?? null
-  const unclaimed = <T extends { repository: string; agent: string | null }>(pulls: T[]) =>
-    pulls.filter((p) => p.agent === null || !known.has(p.agent))
+  const unclaimed = <T extends { agent: string | null }>(held: T[]) =>
+    held.filter((p) => p.agent === null || !known.has(p.agent))
   const loose = unclaimed(github.open)
   const looseMerged = unclaimed(github.merged)
+  const looseIssues = unclaimed(github.issues)
   const heldBy = (project: string | null): Partial<Holds> => ({
     pulls: loose.filter((p) => projectFor(p) === project),
     merged: looseMerged.filter((p) => projectFor(p) === project),
-    issues: github.issues.filter((i) => projectFor(i) === project),
+    issues: looseIssues.filter((i) => projectFor(i) === project),
   })
 
   const plain = github.others ?? []

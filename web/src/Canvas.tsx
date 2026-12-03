@@ -50,8 +50,9 @@ export const Words = ({ parts }: { parts: Part[] }) =>
     </span>
   ))
 
-/** Closed, with nothing open or merged today. It is one line. */
-const folded = (node: TreeNode) => node.status === 'closed' && node.summary?.state === 'none'
+/** Closed, with nothing open or merged today and nothing for the owner. It is one line. */
+const folded = (node: TreeNode) =>
+  node.status === 'closed' && node.summary?.state === 'none' && node.holds.issues.length === 0
 
 /** Who and how, its sessions and what it is doing, a strip of its day, what it holds in words, and today's spending. */
 type TextProps = {
@@ -101,7 +102,7 @@ export function NodeText({ node, needs, activity, spent, now, shows = 'full' }: 
       {full && activity && <Strip parts={activity.strip} now={now} />}
       {(node.summary?.state === 'none' || parts.length > 0) && (
         <span className="fr-words">
-          {node.summary?.state === 'none' ? (
+          {parts.length === 0 ? (
             <span className="fr-dim">No pull requests open or merged today</span>
           ) : (
             <Words parts={parts} />
@@ -244,6 +245,8 @@ const edgeTypes = { trace: Trace }
 type Props = {
   tree: TreeNode
   options: Options
+  /** Only the agents with something for the owner. */
+  only: boolean
   needs: Need[]
   activity: Activities
   spending: Spendings | null
@@ -258,14 +261,14 @@ export function Canvas(props: Props) {
   /** Where it has moved to. It outlives the part under it, which is made anew and must not go there again. */
   const moved = useRef<Props['moveTo']>(null)
   return (
-    // The other direction is another picture, with its traces' ends elsewhere, so it is fitted anew.
-    <ReactFlowProvider key={props.options.direction}>
+    // Another direction, or fewer agents, is another picture, so it is fitted anew.
+    <ReactFlowProvider key={`${props.options.direction} ${props.only}`}>
       <Flow {...props} moved={moved} />
     </ReactFlowProvider>
   )
 }
 
-function Flow({ tree, options, needs, activity, spending, selected, select, moveTo, moved }: Props & { moved: RefObject<Props['moveTo']> }) {
+function Flow({ tree, options, only, needs, activity, spending, selected, select, moveTo, moved }: Props & { moved: RefObject<Props['moveTo']> }) {
   const [heights, setHeights] = useState<Map<string, number>>(new Map())
   const measure = useCallback<OnNodesChange<TreeFlowNode>>((changes) => {
     const seen = [...changes].flatMap((c): [string, number][] =>
@@ -273,7 +276,7 @@ function Flow({ tree, options, needs, activity, spending, selected, select, move
     )
     if (seen.length > 0) setHeights((before) => new Map([...before, ...seen]))
   }, [])
-  const { nodes, edges } = useMemo(() => layout(tree, needs, heights, options.direction), [tree, needs, heights, options.direction])
+  const { nodes, edges } = useMemo(() => layout(tree, needs, heights, options.direction, only), [tree, needs, heights, options.direction, only])
   const { setCenter, getZoom, fitView } = useReactFlow()
   // The first fit can only be right once every node has its height.
   const ready = nodes.every((n) => n.measured)

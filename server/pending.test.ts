@@ -4,6 +4,7 @@ import type { OpenPull } from './events.ts'
 import type { ReadIssue } from './github/issues.ts'
 import { Hub } from './hub.ts'
 import { pendingOf } from './pending.ts'
+import { issueState, pendingOn } from '../web/src/kinds.ts'
 
 // Every agent, repository and issue here is invented.
 const APP = 'example-org/app'
@@ -47,6 +48,31 @@ it('says of an issue what the others and the pull requests say of it', () => {
 })
 
 describe('what is pending on a node', () => {
+  it.each([['Edsger', ['across', 'agent:Edsger', 'project:Orchard']], [null, ['project:Orchard']]])(
+    'goes by the owner\'s list for whose an issue for them is, as the canvas does: %s',
+    async (agent, on) => {
+      const hub = new Hub(config)
+      const own = { repository: APP, number: 7, title: '', url: '', openedAt: at, agent, decides: true, recommendations: [], holdsUp: [] }
+      // The list of all is older, and its first line named another agent then.
+      await hub.refreshIssues(async () => ({ issues: [issue(7, { agent: 'Grace', forOwner: { decides: true, recommendations: [] } })], problem: null }))
+      await hub.refreshPulls(async () => ({ open: [], merged: [], issues: [own], problem: null }))
+      const { nodes, issues } = hub.pending()
+      expect(Object.keys(nodes).filter((id) => nodes[id]!.issues.length > 0).toSorted()).toEqual(on)
+      expect(issues[0]!.agent).toBe(agent)
+    },
+  )
+
+  it('is an owner\'s issue on the agent it names and on its project, before the list of all issues has it', async () => {
+    const hub = new Hub(config)
+    const own = { repository: APP, number: 7, title: '', url: '', openedAt: at, agent: 'Edsger', decides: true, recommendations: [], holdsUp: [] }
+    await hub.refreshPulls(async () => ({ open: [], merged: [], issues: [own], problem: null }))
+    const { nodes } = hub.pending()
+    for (const id of ['agent:Edsger', 'project:Orchard', 'across']) expect(nodes[id]?.issues, id).toEqual([`issue:${APP}#7`])
+    const project = hub.tree().children.find((n) => n.id === 'project:Orchard')!
+    expect(project.holds.issues).toEqual([])
+    expect(pendingOn(project, hub.tree(), hub.pending(), []).issues.map((i) => issueState(i))).toEqual(['For you'])
+  })
+
   const read = async (pulls: OpenPull[], issues: ReadIssue[]) => {
     const hub = new Hub(config)
     await hub.refreshPulls(async () => ({ open: pulls, merged: [], issues: [], problem: null }))

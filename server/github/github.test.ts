@@ -116,13 +116,13 @@ describe('a text by an account the repository has not let in', () => {
   })
 
   it.each(outsiders)("%s: an issue's description asks nothing of the owner, and it stays listed", (by) => {
-    expect(asks(by)).toMatchObject([{ number: 7, decides: false, recommendations: [] }])
+    expect(asks(by)).toMatchObject([{ number: 7, agent: null, decides: false, recommendations: [] }])
   })
 
   it.each(insiders)('%s: all three count', (by) => {
     expect(one({ authorAssociation: by }).agent).toBe('Grace')
     expect(one({ comments: { nodes: [read(by)] } }).read?.by).toBe('Ada')
-    expect(asks(by)).toMatchObject([{ decides: true, recommendations: ['Recommendation: yes.'] }])
+    expect(asks(by)).toMatchObject([{ agent: 'Ada', decides: true, recommendations: ['Recommendation: yes.'] }])
   })
 
   it('is told apart by what is asked of GitHub, for each of the four lists', () => {
@@ -272,6 +272,11 @@ describe('an issue for the owner', () => {
     const indented = '## Decide first\n\n- **How long?**\n  Recommendation: 30 days.\n'
     expect(issue(indented).recommendations).toEqual(['Recommendation: 30 days.'])
     expect(issue('Type the key.')).toMatchObject({ decides: false, recommendations: [] })
+  })
+
+  it('is of the agent its first line names, and of nobody without one', () => {
+    expect(issue('Agent: Grace\n\n## Decide first').agent).toBe('Grace')
+    expect(issue('## Decide first\n\nAgent: Grace').agent).toBeNull()
   })
 
   it('holds up only open issues that are assigned or that an open pull request closes', () => {
