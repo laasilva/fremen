@@ -1,5 +1,5 @@
 import type { Repository } from './config.ts'
-import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands } from './events.ts'
+import type { ClosedReader, Need, NeedsFirst, OpenPull, OwnerIssue, Stands } from './events.ts'
 import type { ReadPull } from './github/pulls.ts'
 
 type Ref = { repository: string; number: number }
@@ -8,6 +8,7 @@ const nameOf = (r: Ref) => `${r.repository}#${r.number}`
 const keyOf = (r: Ref) => nameOf(r).toLowerCase()
 export const pullId = (p: Ref) => `pull:${nameOf(p)}`
 export const issueId = (i: Ref) => `issue:${nameOf(i)}`
+export const readerId = (r: { name: string }) => `reader:${r.name}`
 
 /**
  * Why it isn't the owner's turn to merge, or null when it is: out of draft, with `Read: can leave draft.`
@@ -118,13 +119,18 @@ function inOrder(pulls: OpenPull[], stack: Stack): { pull: OpenPull; depth: 0 | 
 
 /**
  * Everything that waits for the owner, in the order to do it: what to merge, as a run from the first to the
- * last; what to decide, by how much each holds up and then the oldest; and what only the owner can do, the oldest first.
+ * last; what to decide, by how much each holds up and then the oldest; and what only the owner can do, the oldest
+ * first. A closed reader is as old as the longest that a draft has waited for a read.
  */
-export function needsOf(pulls: OpenPull[], issues: OwnerIssue[]): Need[] {
+export function needsOf(pulls: OpenPull[], issues: OwnerIssue[], readers: ClosedReader[] = []): Need[] {
   const stack = stackOf(pulls)
   const hers = pulls.filter(canMerge)
   const ask = (kind: 'decide' | 'do', issue: OwnerIssue): Need => ({ kind, item: issueId(issue), issue })
   const oldest = byTime(issues, (i) => i.openedAt)
+  const only: { since: string; need: Need }[] = [
+    ...oldest.filter((i) => !i.decides).map((i) => ({ since: i.openedAt, need: ask('do', i) })),
+    ...readers.map((reader) => ({ since: reader.drafts[0]!.since, need: { kind: 'open' as const, item: readerId(reader), reader } })),
+  ]
   return [
     ...repositoriesOf(hers, stack)
       .flatMap((r) => inOrder(hers.filter((p) => p.repository === r), stack))
@@ -133,6 +139,6 @@ export function needsOf(pulls: OpenPull[], issues: OwnerIssue[]): Need[] {
       .filter((i) => i.decides)
       .toSorted((a, b) => b.holdsUp.length - a.holdsUp.length)
       .map((i) => ask('decide', i)),
-    ...oldest.filter((i) => !i.decides).map((i) => ask('do', i)),
+    ...byTime(only, (o) => o.since).map((o) => o.need),
   ]
 }

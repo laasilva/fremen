@@ -79,6 +79,8 @@ export type OpenPull = {
   /** When it last left draft, or when it was opened if it never was one. Null for a draft. */
   outOfDraftAt: string | null
   needsFirst: NeedsFirst[]
+  /** Since when no reader's line is about its last commit, or null when one is. */
+  unreadSince: string | null
   stands: Stands
   /** What its title would cut, or null in a repository whose titles choose no release. */
   release: { word: string; cuts: Release | null } | null
@@ -141,6 +143,22 @@ export type Need =
   /** `depth` is how far it is set in under the ones it comes after. */
   | { kind: 'merge'; item: string; pull: OpenPull; depth: 0 | 1 | 2 }
   | { kind: 'decide' | 'do'; item: string; issue: OwnerIssue }
+  /** Only the owner can open a session. `item` is `reader:` and the agent's name. */
+  | { kind: 'open'; item: string; reader: ClosedReader }
+
+/** A draft with no reader's line about its last commit. `name` is `owner/name#N`. */
+export type Unread = { name: string; title: string; url: string; since: string }
+
+/** An agent with no open session, and the drafts that none of their readers can read until one opens. */
+export type ClosedReader = {
+  name: string
+  /** When it was last known to be open, if anything recorded that. */
+  since: string | null
+  /** Whose drafts they are. */
+  of: string[]
+  /** The one that has waited the longest first. */
+  drafts: Unread[]
+}
 
 export type MergedPull = {
   repository: string
@@ -186,6 +204,8 @@ export type Holds = {
   pulls: OpenPull[]
   merged: MergedPull[]
   issues: OwnerIssue[]
+  /** A closed agent's only, and left out when no draft waits for its read. */
+  toRead?: Unread[]
 }
 
 /**

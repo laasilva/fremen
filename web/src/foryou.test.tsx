@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands, TreeNode } from '../../server/events.ts'
 import { ForYou, NeedsKey } from './ForYou.tsx'
 import { PullFacts } from './PullFacts.tsx'
+import { waits } from './ReaderFacts.tsx'
 
 // Every agent, repository and pull request here is invented.
 const APP = 'example-org/orchard-app'
@@ -24,6 +25,7 @@ const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: at(7),
   needsFirst: [],
+  unreadSince: null,
   stands: { can: 'now' },
   release: null,
   ...change,
@@ -44,6 +46,8 @@ const needs: Need[] = [
   ask('decide', 63),
   ask('do', 62, { holdsUp: ['a/b#1'] }),
 ]
+const draft = (number: number) => ({ name: `${SITE}#${number}`, title: `Draft ${number}`, url: `d${number}`, since: at(7) })
+const reader: Need = { kind: 'open', item: 'reader:Kei', reader: { name: 'Kei', since: at(8), of: ['Bram'], drafts: [draft(20), draft(22)] } }
 const tree: TreeNode = {
   id: 'agent:Mara', type: 'agent', name: 'Mara', role: 'Planner', status: 'idle', since: null, summary: null, children: [],
   holds: { sessions: [], pulls: [pull(50, { stands: { can: 'not hers', why: 'a draft' } })], merged: [], issues: [] },
@@ -101,6 +105,14 @@ describe('"For you"', () => {
     expect(plain(show())).toContain('Issue 60 orchard-app#60 · waiting 6 days Holds up 3 issues Recommendation: 30 days.')
   })
 
+  it('has one row for a closed reader, among what only she can do, with no arrow to GitHub', () => {
+    const html = show(null, [...needs, reader])
+    expect(plain(html)).toContain(
+      "Only you can do 2 Issue 62 orchard-app#62 · waiting 6 days Holds up 1 issue Open Kei's session Reads Bram's work · closed 2 days 2 drafts wait for a read: lantern-site#20, #22",
+    )
+    expect(html.slice(html.indexOf('Open Kei'))).not.toContain('href')
+  })
+
   it('says so when nothing waits, and never before GitHub was read', () => {
     expect(plain(show(null, []))).toBe('For you Close Nothing needs you now. GitHub read 40 s ago')
     expect(plain(show(null, [], null))).toBe('For you Close GitHub is not read yet')
@@ -113,6 +125,21 @@ describe('the facts of one of them', () => {
     expect(plain(html)).toMatch(/^‹ For you 2 of 7 ‹ › Pull 42 orchard-app#42 · a pull request · Tomas Can merge After #41/)
     expect(html).toMatch(/aria-label="Previous".*aria-label="Next"/)
     expect(plain(show(needs[4]!.item))).toMatch(/^‹ For you 5 of 7 ‹ › Issue 60 .*Waits for you: a decision/)
+  })
+
+  it('say of a closed reader what is recorded, and link to each draft', () => {
+    const html = show('reader:Kei', [...needs, reader])
+    expect(plain(html)).toMatch(/^‹ For you 8 of 8 ‹ › Open Kei's session Kei · a reader State Closed for 2 days /)
+    expect(plain(html)).toContain("Reads Bram's work")
+    expect(plain(html)).toContain('Wait for a read 2 Draft 20 lantern-site#20 · a draft · no Read line at its last commit for 3 days')
+    expect([...html.matchAll(/href="(d\d+)"/g)].map((m) => m[1])).toEqual(['d20', 'd22'])
+  })
+
+  it('names each repository once, and one draft in the singular', () => {
+    const other = { ...draft(9), name: `${APP}#9` }
+    const of = (drafts: ReturnType<typeof draft>[]) => waits({ name: 'Kei', since: null, of: ['Bram'], drafts })
+    expect(of([draft(20), other, draft(22)])).toBe('3 drafts wait for a read: lantern-site#20, #22, orchard-app#9')
+    expect(of([other])).toBe('1 draft waits for a read: orchard-app#9')
   })
 
   it('stay when it is no longer the owner\'s, and say so', () => {

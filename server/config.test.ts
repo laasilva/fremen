@@ -34,6 +34,19 @@ describe('the configuration', () => {
     expect(parseConfig(changed({ repositories: [{ name: 'a/b', releases }] })).repositories[0]!.releases).toEqual(releases)
   })
 
+  it('takes who reads an agent\'s work, and nobody when it is left out', () => {
+    expect(parseConfig(example).roster.map((a) => a.readers)).toEqual([[], ['Edsger'], []])
+  })
+
+  it.each([
+    ['no list', 'Ada', 'must be a list of names'],
+    ['somebody who is not in the roster', ['Alan'], 'has "Alan", who must be another agent'],
+    ['the agent itself', ['Grace'], 'has "Grace", who must be another agent'],
+  ])('refuses %s as readers', (_, readers, why) => {
+    const roster = [{ name: 'Ada', role: 'Planner', plans: true }, { name: 'Grace', role: 'Coder', readers }]
+    expect(() => parseConfig(changed({ roster }))).toThrow(why)
+  })
+
   it.each([[{ fix: 'small' }], [{ 'fix:': 'patch' }], [{}], ['patch'], [['patch']], [null]])('refuses %j as releases', (releases) => {
     expect(() => parseConfig(changed({ repositories: [{ name: 'a/b', releases }] }))).toThrow('"releases" of the repository "a/b"')
   })

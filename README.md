@@ -61,7 +61,7 @@ can read what the page shows.
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
 | `owner` | What the agents' messages call you, such as `["the owner", "Sam"]`. `["the owner"]` when left out. "Worth knowing" looks for it, and the page never shows it |
-| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories |
+| `roster` | Each agent's `name`, `role` and `project`, and `"plans": true` for exactly one of them, the one who plans. A session is matched to an agent by its name. An agent without a `project` works across all of them: it is drawn first, under "Across every project". The planner is the root and needs none. A `project` can be any name, with or without repositories. `readers` are the names of the agents who read this one's pull requests |
 
 The lines the hub reads on GitHub, such as `Agent:` and `Read:`, count only when they were written by
 an owner, a member or a collaborator of the repository. Anyone can comment on a public repository, so a
@@ -216,7 +216,14 @@ conflict. Any reader whose latest line asks for changes holds it back. A reposit
 open issues come first, and then the oldest. Only what GitHub records as blocked by it counts. An issue's own
 lines that start with `Recommendation:` show under it.
 
-**Only you can do** has the other issues labelled `needs: owner`, the oldest first.
+**Only you can do** has the other issues labelled `needs: owner`, and the readers whose session only you can open,
+the oldest first. A closed reader is there once, however many drafts wait for them, when all of this is so:
+
+- The roster gives the draft's agent `readers`, and none of those has an open session.
+- No reader's line is about the draft's last commit.
+
+It is as old as the longest that one of those drafts has been without a read. It goes when one of the readers
+opens, or when the drafts have such a line. The closed reader's node says it too.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
 

@@ -5,8 +5,11 @@ import type { Release } from './events.ts'
 
 export const CONFIG_FILE = 'fremen.config.json'
 
-/** `project` is null for an agent who works across every project, and for the planner. */
-export type Agent = { name: string; role: string; project: string | null; plans: boolean }
+/**
+ * `project` is null for an agent who works across every project, and for the planner. `readers` are the
+ * agents who read its pull requests.
+ */
+export type Agent = { name: string; role: string; project: string | null; plans: boolean; readers?: string[] }
 
 /**
  * `project` is null when the configuration doesn't tie the repository to one. `releases` is the release
@@ -119,10 +122,16 @@ export function parseConfig(text: string, home = homedir()): Config {
       fail(`the "project" of the agent "${a.name}" must be a project's name, or left out`)
     if (a.plans !== undefined && typeof a.plans !== 'boolean')
       fail(`"plans" of the agent "${a.name}" must be true or false`)
-    return { name: a.name, role: a.role, project, plans: a.plans === true }
+    const { readers = [] } = a
+    if (!Array.isArray(readers) || !readers.every(isText)) fail(`"readers" of the agent "${a.name}" must be a list of names`)
+    return { name: a.name, role: a.role, project, plans: a.plans === true, readers }
   })
   if (new Set(roster.map((a) => a.name)).size !== roster.length)
     fail('two agents in "roster" have the same name')
+  for (const { name, readers = [] } of roster)
+    for (const reader of readers)
+      if (reader === name || !roster.some((a) => a.name === reader))
+        fail(`"readers" of the agent "${name}" has "${reader}", who must be another agent in "roster"`)
   if (roster.filter((a) => a.plans).length !== 1)
     fail('exactly one agent in "roster" must have "plans": true')
 

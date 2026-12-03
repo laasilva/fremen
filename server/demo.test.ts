@@ -113,13 +113,15 @@ it('has every state the drawings show', async () => {
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
   const needs = events.needs as Need[]
-  expect(new Set(needs.map((n) => n.kind))).toEqual(new Set(['merge', 'decide', 'do']))
+  expect(new Set(needs.map((n) => n.kind))).toEqual(new Set(['merge', 'decide', 'do', 'open']))
   // A stack of three, one that waits for a draft, a release where titles choose it, and none elsewhere.
   const merges = needs.flatMap((n) => (n.kind === 'merge' ? n : []))
   expect(merges.some((n, i) => [0, 1, 2].every((d) => merges[i + d]?.depth === d && merges[i + d]?.pull.stands.can === (d === 0 ? 'now' : 'after')))).toBe(true)
   expect(merges.some((n) => n.pull.stands.can === 'not yet' && n.pull.stands.waits[0]!.why === 'a draft')).toBe(true)
   expect(merges.some((n) => n.pull.release?.cuts)).toBe(true)
   expect(merges.some((n) => n.pull.release === null)).toBe(true)
+  // One closed reader with two drafts. Another agent's drafts wait too, and one of their readers is open.
+  expect(needs.flatMap((n) => (n.kind === 'open' ? [[n.reader.name, n.reader.of, n.reader.drafts.length]] : []))).toEqual([['Kei', ['Bram'], 2]])
   const held = needs.flatMap((n) => (n.kind === 'decide' ? n.issue.holdsUp.length : []))
   expect(held[0]).toBeGreaterThan(1)
   expect(held.at(-1)).toBe(0)

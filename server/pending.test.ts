@@ -17,7 +17,7 @@ const issue = (number: number, change: Partial<ReadIssue> = {}): ReadIssue => ({
 const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   repository: APP, number, title: `Pull ${number}`, url: '', agent: 'Grace', draft: true,
   openedAt: '2030-01-01T10:00:00Z', read: null, changedSinceRead: false,
-  checks: { state: 'none', at: null, dated: 'check' }, conflicts: false, needsFirst: [],
+  checks: { state: 'none', at: null, dated: 'check' }, conflicts: false, needsFirst: [], unreadSince: null,
   size: { added: 1, removed: 0, files: 1 }, outOfDraftAt: null, stands: { can: 'now' }, release: null, ...change,
 })
 

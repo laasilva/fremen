@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { Agent } from './config.ts'
 import type { Need, NeedsFirst, OwnerIssue } from './events.ts'
 import type { ReadPull } from './github/pulls.ts'
 import { canMerge, needsOf, withStanding } from './needs.ts'
+import { closedReaders } from './readers.ts'
 
 const APP = 'example-org/example-app'
 const SITE = 'example-org/example-site'
@@ -21,6 +23,7 @@ const pull = (number: number, change: Partial<ReadPull> = {}): ReadPull => ({
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: day(number),
   needsFirst: [],
+  unreadSince: null,
   ...change,
 })
 const issue = (number: number, change: Partial<OwnerIssue> = {}): OwnerIssue => ({
@@ -41,6 +44,7 @@ const after = (...numbers: number[]): Pick<ReadPull, 'needsFirst'> => ({
 
 /** A row of the list in one line: its kind and number, how far it is set in, and where it stands. */
 function line(n: Need): string {
+  if (n.kind === 'open') return `open ${n.reader.name}`
   if (n.kind !== 'merge') return `${n.kind} ${n.issue.number}`
   const { stands, number } = n.pull
   const names = (all: NeedsFirst[]) => all.map((a) => a.name.split('#')[1]).join(',')
@@ -89,6 +93,55 @@ describe('the list', () => {
   it('has what only the owner can do by age, whatever it holds up', () => {
     const only = { decides: false }
     expect(list([], [issue(14, { ...only, holdsUp: ['a/b#1'] }), issue(13, only)])).toEqual(['do 13', 'do 14'])
+  })
+})
+
+describe('a closed reader', () => {
+  const roster: Agent[] = [
+    { name: 'Ada', role: 'Planner', project: null, plans: true },
+    { name: 'Grace', role: 'Coder', project: null, plans: false, readers: ['Kei', 'Noor'] },
+    { name: 'Bram', role: 'Coder', project: null, plans: false, readers: ['Kei'] },
+    { name: 'Edsger', role: 'Coder', project: null, plans: false },
+    { name: 'Kei', role: 'Coder', project: null, plans: false },
+    { name: 'Noor', role: 'Designer', project: null, plans: false },
+  ]
+  const draft = (number: number, change: Partial<ReadPull> = {}) =>
+    pull(number, { draft: true, agent: 'Bram', read: null, unreadSince: day(number), ...change })
+  const raised = (pulls: ReadPull[], open: string[] | null = ['Ada']) =>
+    closedReaders(roster, open && new Set(open), withStanding(pulls), new Map([['Kei', day(5)]]))
+  const names = (...all: Parameters<typeof raised>) => raised(...all).map((r) => r.name)
+
+  it('is one thing for the owner, however many drafts wait, the longest first', () => {
+    expect(raised([draft(8), draft(7)])).toEqual([
+      {
+        name: 'Kei',
+        since: day(5),
+        of: ['Bram'],
+        drafts: [7, 8].map((n) => ({ name: `${APP}#${n}`, title: `Pull ${n}`, url: '', since: day(n) })),
+      },
+    ])
+  })
+
+  it('is nothing while one of the two readers is open, and both when neither is', () => {
+    const hers = draft(7, { agent: 'Grace' })
+    expect(names([hers], ['Noor'])).toEqual([])
+    expect(names([hers], ['Ada'])).toEqual(['Kei', 'Noor'])
+    expect(raised([hers, draft(8)])[0]!.of).toEqual(['Grace', 'Bram'])
+  })
+
+  it('goes when the reader opens, or when a line about the last commit is there', () => {
+    expect(names([draft(7)], ['Kei'])).toEqual([])
+    expect(names([draft(7, { unreadSince: null })])).toEqual([])
+  })
+
+  it('is never raised for an agent with no readers, for no draft, or before the sessions are read', () => {
+    expect(names([draft(7, { agent: 'Edsger' }), draft(8, { agent: null }), draft(9, { draft: false })])).toEqual([])
+    expect(names([draft(7)], null)).toEqual([])
+  })
+
+  it('stands among what only the owner can do by how long its oldest draft has waited', () => {
+    const issues = [issue(6, { decides: false }), issue(8, { decides: false }), issue(9)]
+    expect(needsOf([], issues, raised([draft(9), draft(7)])).map(line)).toEqual(['decide 9', 'do 6', 'open Kei', 'do 8'])
   })
 })
 

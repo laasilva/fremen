@@ -76,6 +76,14 @@ function decidingRead(
   return latest.findLast((r) => r.verdict === 'changes asked') ?? latest.at(-1) ?? null
 }
 
+/** Since when no reader's line is about the last commit: since it was opened when there is none at all. */
+function unreadSince(p: RawOpen, last: Commit | undefined): string | null {
+  const reads = p.comments.nodes.flatMap((c) => readLineOf(c) ?? []).filter((r) => r.by !== agentOf(p))
+  if (reads.length === 0) return p.createdAt
+  if (reads.some((r) => !changedSince(r, last))) return null
+  return [last?.committedDate ?? '', ...reads.map((r) => r.at)].toSorted().at(-1)!
+}
+
 type Commit = {
   oid?: string
   committedDate?: string
@@ -251,6 +259,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             size: { added: p.additions, removed: p.deletions, files: p.changedFiles },
             outOfDraftAt: p.isDraft ? null : (p.timelineItems.nodes[0]?.createdAt ?? p.createdAt),
             needsFirst: needsFirstOf(p, r),
+            unreadSince: unreadSince(p, commit),
           }
         }),
       )

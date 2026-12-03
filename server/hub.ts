@@ -17,6 +17,7 @@ import type { Pulls } from './github/pulls.ts'
 import { bothNames, type OpenSession } from './sessions/read.ts'
 import { needsOf, withStanding } from './needs.ts'
 import { pendingOf } from './pending.ts'
+import { closedReaders } from './readers.ts'
 import { buildTree } from './tree.ts'
 
 type Listener = <K extends keyof ServerEvents>(event: K, data: ServerEvents[K]) => void
@@ -169,11 +170,6 @@ export class Hub {
       const now = await read()
       this.#pulls = { ...now, open: withStanding(now.open, this.#config.repositories) }
       if (JSON.stringify(this.#pulls.merged) !== before) this.#send('merged', this.#pulls.merged)
-      const needs = needsOf(this.#pulls.open, this.#pulls.issues)
-      if (JSON.stringify(needs) !== JSON.stringify(this.#needs)) {
-        this.#needs = needs
-        this.#send('needs', needs)
-      }
       return this.#pulls.problem
     })
   }
@@ -199,10 +195,18 @@ export class Hub {
     try {
       source.problem = await read()
       source.lastReadAt = this.#now().toISOString()
+      const { roster } = this.#config
+      const named = this.#sessions && new Set(this.#sessions.flatMap((s) => s.name ?? []))
+      const readers = closedReaders(roster, named, this.#pulls.open, this.#lastOpen)
+      const needs = needsOf(this.#pulls.open, this.#pulls.issues, readers)
+      if (JSON.stringify(needs) !== JSON.stringify(this.#needs)) {
+        this.#needs = needs
+        this.#send('needs', needs)
+      }
       const tree = buildTree(
-        this.#config.roster,
+        roster,
         this.#sessions,
-        { ...this.#pulls, others: this.#issues },
+        { ...this.#pulls, others: this.#issues, readers },
         this.#config.repositories,
         this.#lastOpen,
         this.#folders,

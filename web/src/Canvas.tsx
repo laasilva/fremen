@@ -52,7 +52,7 @@ export const Words = ({ parts }: { parts: Part[] }) =>
 
 /** Closed, with nothing open or merged today and nothing for the owner. It is one line. */
 const folded = (node: TreeNode) =>
-  node.status === 'closed' && node.summary?.state === 'none' && node.holds.issues.length === 0
+  node.status === 'closed' && node.summary?.state === 'none' && node.holds.issues.length === 0 && !node.holds.toRead
 
 /** Who and how, its sessions and what it is doing, a strip of its day, what it holds in words, and today's spending. */
 type TextProps = {

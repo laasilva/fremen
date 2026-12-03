@@ -247,6 +247,23 @@ describe('a node', () => {
     expect(nodeClass(node({ type: 'project', status: null }), false)).toBe('fr-node static fr-group')
   })
 
+  it('keeps its node when it is closed and drafts wait for its read, and says how many', () => {
+    const draft = { name: 'example-org/lantern-site#20', title: 'T', url: 'u', since: '2030-01-01T10:00:00Z' }
+    const reader = (n: number) =>
+      node({
+        status: 'closed',
+        summary: summary('none'),
+        holds: { sessions: [], pulls: [], merged: [], issues: [], toRead: Array.from({ length: n }, () => draft) },
+      })
+    const words = (n: number, needs: number) =>
+      renderToStaticMarkup(<NodeText node={reader(n)} needs={needs} now={0} />).replace(/<[^>]+>/g, '')
+    expect(nodeClass(reader(2), false)).toBe('fr-node static closed')
+    expect(words(2, 1)).toMatch(/◆ 2 drafts wait for a read here$/)
+    expect(words(2, 1)).not.toContain('for you')
+    // Its own pull request for the owner is counted beside it.
+    expect(words(1, 2)).toMatch(/◆ 1 for you · ◆ 1 draft waits for a read here$/)
+  })
+
   it('is one line when it is closed with nothing open or merged today', () => {
     const closed = node({ status: 'closed', summary: summary('none') })
     expect(nodeClass(closed, false)).toBe('fr-fold static')
