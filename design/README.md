@@ -98,7 +98,7 @@ The owner said the tree should be more customisable, "like direction for the tre
 | --- | --- | --- |
 | Direction | Down, Right | Down: the groups side by side, each group's agents in a column under it. Right: the groups in a column, each group's agents in a row beside it. The traces turn with it |
 | A node shows | Full, Compact | Compact leaves the name, the state and the line of words. The tool, the strip and the spending are in the panel |
-| Scan lines | On, Off | The texture over the canvas |
+| Scan lines | On, Off | The texture over the canvas: the lines and, at night, the dark edge |
 | Light | Night, Daylight, As the computer | The two lights |
 
 They are under one "View" key in the bar and are kept in the browser, with "Reset view". The hub's configuration file isn't touched. What a colour means, the words on a node and what the page never shows are never an option.
@@ -133,13 +133,13 @@ It reads top to bottom: the planner, then the groups side by side, then each gro
 
 **Two more groups, only when they have something:** "Not in the roster", for sessions the roster does not know, and "No project", for pull requests in a repository the configuration gives to no project. Both stand after the projects.
 
-**A session the roster does not know** is a node under "Not in the roster". It reads "Unnamed session", with the end of its folder below, such as `…/example/tools`, and the whole path on hover. Its recorded name is never shown, because Claude Code can make a name from the first thing a person typed.
+**A session the roster does not know** is a node under "Not in the roster". It reads "Unnamed session", with its folder below, from the workspace folder down, such as `apps/tools`. The whole path never reaches the page, on hover or anywhere. Its recorded name is never shown, because Claude Code can make a name from the first thing a person typed.
 
 **Where the shape comes from.** The sessions themselves are peers: nothing on the machine says one session works for another. The tree's shape comes from the roster in the hub's configuration, which says who plans and who is on which project.
 
 **The lines.** One line down from the planner, a bar across the groups, and one line down the left of each column with a short branch to each agent. They are square and quiet. No dots where they meet a node.
 
-**Folding.** A closed agent with no pull request open or merged today folds to one line: "Noor · Designer · closed 3 days". A closed agent that still has pull requests keeps its node, dashed, with no strip of the day and no wash: the border, the mark and the words keep its colour. "Only what needs you" leaves the planner, the groups and the agents that have something for the owner.
+**Folding.** A closed agent with no pull request open or merged today, and nothing for the owner, folds to one line: "Noor · Designer · Closed · 3 days". A closed agent that still has pull requests, or an issue that waits for the owner, keeps its node, dashed, with no strip of the day and no wash: the border, the mark and the words keep its colour. "Only what needs you" leaves the planner, the groups and the agents that have something for the owner.
 
 **Moving.** The page opens with the whole tree fitted to the screen, at 100% at most. Drag to pan. Scroll, or the buttons, to zoom. "Fit" shows the whole tree again. A small map shows where the view is, each agent a short bar in its colour. With the keyboard: Tab goes through the nodes in reading order, Enter opens one, Escape closes the panel.
 
@@ -235,13 +235,15 @@ The last line of an agent's node, most pressing first, with zeros left out:
 | Words | Counts |
 | --- | --- |
 | in trouble | Open, with a failed check or a conflict |
-| for you | Open, out of draft, with a reader's line `Read: can leave draft` at the commit the pull request is on now, no failed check and no conflict |
+| for you | Everything of this agent's that is the owner's turn, in one count. A pull request: open, out of draft, with a reader's line `Read: can leave draft` at the commit it is on now, no failed check and no conflict. An issue: one that waits for the owner and names this agent on its first line |
 | open / more open | Every other open one. "open" when it is the only count of open ones, "more open" after another |
 | merged today | Merged since midnight |
 
 The counts of open ones add up to what the panel's heading says: 2 + 6 + 9 is "17 open".
 
 An agent with none says "No pull requests open or merged today", in the quiet colour. A folded agent says nothing.
+
+**An issue for the owner that names an agent is that agent's on the canvas too** (decided from the reading of the "Only what needs you" key). The solid amber "for you" counts it with the agent's pull requests, and the panel says which is which. The node's colour does not change: it is still the pull requests', so an agent with no pull request and one such issue has no colour and an amber "1 for you", as a group's node has. It is counted once: on the agent's node, and not in the words of its project's node, though the project's panel still lists it with the agent's name on the row. "Needs you" opens the agent's panel for it.
 
 A pull request is counted once, by the first of these that applies. One that is out of draft with a read and a failed check is in trouble, not for her.
 
@@ -267,6 +269,13 @@ It is the owner's turn only when the sources say so in as many words:
 The order is the one issue #4 set: decisions that hold up work, then the pull requests that are hers, then the things only she can do, then the other decisions, folded to a line each. Within each, the oldest comes first. A merge is one click and releases the work stacked behind it, so it stands ahead of a decision that holds nothing up.
 
 **"Only what needs you"** leaves the planner, the groups, and the agents with something for her. A group with nothing for her keeps its node and shows no agents.
+
+- **It is not kept.** The key hides agents, and a page that opens with agents hidden because of a key pressed yesterday is how an agent in trouble goes unseen. It is off whenever the page opens, and "Reset view" has nothing to do with it. The view options change how the tree is drawn; this changes what is on it.
+- **While it is on, the page says what is left out.** The key is filled in ink, and a note at the canvas's top left says "Showing 3 of 7 agents." The planner counts, since its node is on the canvas.
+- An agent in trouble with nothing for her is hidden like any other. The note is what keeps that honest.
+- An open panel stays when its agent leaves the canvas.
+
+**"Needs you" at zero** loses its fill and its diamond: solid amber is her turn, and at zero nothing is. It keeps its words, "Needs you 0", and opens to one sentence, "Nothing needs you now."
 
 ## The panel
 
@@ -348,7 +357,7 @@ For issue #45. The owner, after using the first version: "when you click on the 
 **Worth knowing** must not become a second "Needs you":
 
 - It is never amber and has no diamond. Nothing in it is hers to do. Each row has a plain tag that says why it is there. Two are facts: "Could not be delivered", in red as that already is, and "Nothing back for 5 h". Two are what a message itself says, which the hub doesn't check, and their words begin "Says" for that reason: "Says a decision waits" and "Says it waits for you".
-- **A row is a conversation, not a message:** one row for each other agent, with the newest message a rule picked, its first line, and "and 3 more in this conversation" when the rules picked more. An agent talks to a handful of others, so the list is short by its shape. A row carries the tag of every rule that picked something in that conversation, the red one first.
+- **A row is a conversation, not a message:** one row for each other agent, with the newest message a rule picked, its first line, and "and 3 more in this conversation" when the rules picked more. An agent talks to a handful of others, so the list is short by its shape. A row carries the tag of every rule that picked something in that conversation, in this order: "Could not be delivered", "Says a decision waits", "Says it waits for you", "Nothing back for 5 h". "With Ines" is the row's title and what a person presses, so it is set like a title, with the time after it in the mono.
 - The newest seven rows are open. The rest are behind a closed "Earlier" key.
 - The two "Says" rules read a message's first sentence only. A wider rule, any message that names the owner, was tried and dropped: measured on a working machine it picked most messages, and a tag on every row says nothing.
 - It has no count outside the panel: nothing in the bar, nothing on a node.
@@ -455,18 +464,21 @@ Spending never takes a colour. A limit that warns is a later decision.
 
 ## How fresh it is
 
-The bar ends with each source and its age: "Sessions live · activity 4 s ago · GitHub 40 s ago".
+The bar ends with the hub's state, "Connected to the hub. Last update 2 s ago", which is a key: it opens each source with its age, the configuration, the sessions, GitHub, the issues and the activity. Their words are too long for the bar itself. A source that went wrong also stands at the canvas's top left, in red, until it answers again.
+
+**An issue that loses the owner's label stays in its project,** in the state its other facts give it. The owner's issues are read more often than the rest, and in that reading a label taken off looks like an issue closed; it must not be the one kind that disappears and comes back.
 
 When GitHub stops answering, the bar says so in red with the time, and a strip under the bar says: "Each agent's pull requests and colour are shown as they were then. Sessions are still live." The nodes keep their last known colour. Nothing is hidden.
 
 ## A page with nothing to show
 
-Started with no folder listed: one sentence on why nothing shows, what to add and where, and that it listens on this computer only.
+Started with no folder listed, the hub does not start: it says in the terminal what to add and where. So the page of `first-run.png` cannot appear as drawn. The nearest state is a hub with a folder and nothing open: the planner and the agents are folded lines under their groups, and "Needs you 0" is a plain key.
 
 ## Sizes and themes
 
 - **Wide screen:** the tree at 100% with the panel beside it.
 - **Laptop:** the tree at 80%, and the panel over the right side of the canvas.
+- **A narrow window:** when the bar doesn't fit it takes a second row, the hub's name and the keys first, then the day's total and the hub's state at the left. Nothing in it is ever cut and the page never scrolls sideways. Where a list would be cut hanging from its key, it starts at the bar's left edge.
 - **Night and daylight** are one design in two lights. It follows the computer and has a switch.
 - **Type, colour and movement** are the look's: see "The look: Esper". Until the look is built, the page uses the system's own face, ink and paper, and a slow pulse on a working dot.
 - **Colour, whatever the look:** blue for working; red, amber and green for where an agent's pull requests stand, always with a mark and words; solid amber for what is the owner's turn.
