@@ -97,7 +97,7 @@ const FOCUSED = `(() => {
   const name = (e.getAttribute('aria-label') ?? e.textContent).trim().replace(/\\s+/g, ' ').slice(0, 60)
   return {
     id: e.dataset.node ?? e.dataset.opens ?? null, tag: e.tagName, name,
-    node: e.dataset.node ?? null, expanded: e.getAttribute('aria-expanded') ?? (e.tagName === 'SUMMARY' ? String(e.parentElement.open) : null),
+    node: e.dataset.node ?? null, inPanel: e.closest('.fr-panel') !== null, expanded: e.getAttribute('aria-expanded') ?? (e.tagName === 'SUMMARY' ? String(e.parentElement.open) : null),
     hidden: !(e === at || e.contains(at)), outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2,
   }
 })()`
@@ -109,7 +109,9 @@ async function walk(fromTop = true, most = 250) {
   for (let i = 0; i < most; i++) {
     await press('Tab')
     const at = await focused()
-    if (at === null) break
+    // After a reload the browser goes from the last thing to the first, with nothing between them.
+    const same = (f) => JSON.stringify([f.tag, f.id, f.name])
+    if (at === null || (!fromTop && !at.inPanel) || (seen.length > 0 && same(at) === same(seen[0]))) break
     seen.push(at)
   }
   return seen
@@ -238,16 +240,29 @@ try {
       const at = await page(`(() => {
         const e = document.activeElement, r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect()
         const past = [c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom].map(Math.round)
-        return { node: e.dataset.node ?? null, fits: r.width <= c.width - 32 && r.height <= c.height - 32, past, whole: past.every((p) => p <= 0) }
+        // What is drawn over the canvas: the notices at the top, and the keys, the figures and the map at the bottom.
+        const [notes, ...foot] = ['.notes', '.fr-coord', '.map'].map((s) => document.querySelector(s).getBoundingClientRect())
+        const top = notes.height > 0 ? notes.bottom : c.top, bottom = Math.min(...foot.map((f) => f.top))
+        const near = Math.round(Math.min(r.top - top, bottom - r.bottom))
+        return {
+          node: e.dataset.node ?? null, fits: r.width <= c.width - 32 && r.height <= c.height - 32, past, whole: past.every((p) => p <= 0),
+          clear: r.height > bottom - top - 32 || near >= 15, near,
+        }
       })()`)
       if (!at.node || (at.fits && !at.whole)) wrong.push(`${at.node ?? 'no node'}: past the left, right, top and bottom by ${at.past}`)
+      else if (!at.clear) wrong.push(`${at.node}: ${at.near} from what is drawn over the canvas, where 16 is right`)
     }
     return wrong
   }
   check('Tab moves a node that is out of view into it', await notInView())
   await press('Escape')
   await wait(300)
-  for (const times of [2, 3]) {
+  // Opened a second time, the page has a notice at the top, about what changed since.
+  await send('Page.reload')
+  for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5 && document.querySelector('.notes').textContent !== ''`)); i++) await wait(250)
+  await wait(1200)
+  check('the page has a notice over the canvas, so that this looks at the right thing', !(await page(`document.querySelector('.notes').textContent !== ''`)))
+  for (const times of [0, 2, 3, 4]) {
     await fit()
     for (let i = 0; i < times; i++) {
       const { x, y } = await page(`(() => { const r = document.querySelector('[aria-label="Zoom in"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)

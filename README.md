@@ -211,7 +211,7 @@ An issue's own lines that start with `Recommendation:` show under it.
 
 `npm test` has no browser. `web/pass.mjs` goes through the whole page in one that is on your computer: a real
 click on each node, the keyboard alone, the accessibility tree, four widths in both directions, and "reduce
-motion". It needs a browser on Chromium (Chrome or Edge) and Node 22, takes two minutes, and runs on the demo
+motion". It needs a browser on Chromium (Chrome or Edge) and Node 22, takes a few minutes, and runs on the demo
 only:
 
 ```bash

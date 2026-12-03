@@ -258,12 +258,25 @@ function useIntoView() {
     const [node, canvas] = [e.currentTarget, e.currentTarget.closest('.react-flow')!].map((x) => x.getBoundingClientRect())
     const by = (low: number, high: number, from: number, to: number) =>
       low < from + EDGE ? from + EDGE - low : high > to - EDGE ? Math.max(to - EDGE - high, from + EDGE - low) : 0
-    const [x, y] = [by(node!.left, node!.right, canvas!.left, canvas!.right), by(node!.top, node!.bottom, canvas!.top, canvas!.bottom)]
+    const [top, bottom] = clearOf(e.currentTarget.closest('.fr-canvas')!, canvas!, node!.height)
+    const [x, y] = [by(node!.left, node!.right, canvas!.left, canvas!.right), by(node!.top, node!.bottom, top, bottom)]
     const view = getViewport()
     if (x !== 0 || y !== 0) void setViewport({ ...view, x: view.x + x, y: view.y + y })
   }
 }
 const EDGE = 16
+
+/**
+ * The part of the canvas, from top to bottom, with nothing drawn over it: under the notices, and above the
+ * keys, the figures and the map. A node too tall for that has the whole canvas.
+ */
+function clearOf(area: Element, canvas: DOMRect, height: number): [top: number, bottom: number] {
+  const over = (part: string) => area.querySelector(part)?.getBoundingClientRect()
+  const notes = over('.notes')
+  const top = notes && notes.height > 0 ? notes.bottom : canvas.top
+  const bottom = Math.min(canvas.bottom, ...['.fr-coord', '.map'].flatMap((part) => over(part)?.top ?? []))
+  return height <= bottom - top - 2 * EDGE ? [top, bottom] : [canvas.top, canvas.bottom]
+}
 
 /**
  * What the library has no setting for. It calls its canvas an application, which takes a screen reader's own
