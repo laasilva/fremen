@@ -14,7 +14,8 @@ const ALL: { [O in keyof Options]: readonly Options[O][] } = POSITIONS
 
 const WHY = {
   refused: "Your browser doesn't let this page show notices. Its settings for this page change that.",
-  unanswered: 'The browser\'s question was closed without an answer. "On" asks again.',
+  unanswered: 'The browser has given no answer. "On" asks it.',
+  cannot: "This browser can't show notices for this page.",
 }
 
 type SwitchProps<O extends keyof Options> = {

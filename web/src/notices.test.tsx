@@ -143,7 +143,7 @@ describe('the browser\'s question', () => {
   })
   it('is none where the browser has no notices', async () => {
     vi.stubGlobal('Notification', undefined)
-    expect(permission()).toBe('denied')
+    expect(permission()).toBe('none')
     await ask()
   })
 })
@@ -157,16 +157,19 @@ describe('the switch', () => {
     ['on', false, 'denied', { on: false, why: 'refused' }],
     ['on', true, 'default', { on: false, why: null }],
     ['on', false, 'default', { on: false, why: 'unanswered' }],
+    ['on', false, 'none', { on: false, why: 'cannot' }],
+    ['off', false, 'none', { on: false, why: null }],
   ] as const)('asked for %s, with the question open %s and the browser at %s', (wanted, asking, now, notices) =>
     expect(standing(wanted, asking, now)).toEqual(notices),
   )
   it('says "Off" and why when the browser refuses, and "On" when it raises them', () => {
-    const html = (on: boolean, why: 'refused' | 'unanswered' | null) =>
+    const html = (on: boolean, why: 'refused' | 'unanswered' | 'cannot' | null) =>
       renderToStaticMarkup(<ViewKey options={{ ...FIRST, notices: 'on' }} notices={{ on, why }} choose={() => {}} />)
         .split('aria-label="Notices"')[1]!
         .replaceAll('&#x27;', "'").replaceAll('&quot;', '"')
     const refused = "Your browser doesn't let this page show notices. Its settings for this page change that."
-    const unanswered = 'The browser\'s question was closed without an answer. "On" asks again.'
+    const unanswered = 'The browser has given no answer. "On" asks it.'
+    expect(html(false, 'cannot')).toContain(`role="status">This browser can't show notices for this page.<`)
     expect(html(false, 'refused')).toMatch(/aria-pressed="true">Off</)
     expect(html(false, 'refused')).toContain(`role="status">${refused}<`)
     expect(html(false, 'unanswered')).toMatch(/aria-pressed="true">Off</)

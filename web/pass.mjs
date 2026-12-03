@@ -464,7 +464,7 @@ try {
   await click(at.x, at.y)
   const notices = () => page(`document.querySelector('[aria-label="Notices"]').textContent + ', ' + document.querySelector('[aria-label="Notices"] [aria-pressed="true"]').textContent + ', asked ' + window.asked`)
   const unanswered = await notices()
-  check('a press on "On" asks once, and no answer is said', unanswered !== 'NoticesOffOnThe browser\'s question was closed without an answer. "On" asks again., Off, asked 1' && unanswered)
+  check('a press on "On" asks once, and no answer is said', unanswered !== 'NoticesOffOnThe browser has given no answer. "On" asks it., Off, asked 1' && unanswered)
   await click(at.x, at.y)
   const refused = await notices()
   check('a second press asks again, and a refusal is said', refused !== "NoticesOffOnYour browser doesn't let this page show notices. Its settings for this page change that., Off, asked 2" && refused)

@@ -82,9 +82,10 @@ export function tell(on: boolean, fresh: Need[], open: () => void, page: Page = 
 
 export const tabTitle = (count: number) => (count > 0 ? `(${count}) Fremen` : 'Fremen')
 
-/** A browser without notices is as one that refuses them. */
-export const permission = (): NotificationPermission =>
-  typeof Notification === 'undefined' ? 'denied' : Notification.permission
+/** What the browser says, or `none` for one that has no notices at all. */
+export type Permission = NotificationPermission | 'none'
+
+export const permission = (): Permission => (typeof Notification === 'undefined' ? 'none' : Notification.permission)
 
 /** The browser's own question, which it asks only while it has no answer. */
 export const ask = async (): Promise<void> => {
@@ -95,14 +96,16 @@ export type Notices = {
   /** Asked for, and let by the browser. */
   on: boolean
   /** Asked for, and why it is still off. Nothing while the browser's question is open. */
-  why: 'refused' | 'unanswered' | null
+  why: 'refused' | 'unanswered' | 'cannot' | null
 }
 
 /** `permission` can change in the browser's settings at any time, so it is read at each drawing of the page. */
 export const standing = (wanted: Options['notices'], asking: boolean, now = permission()): Notices => ({
   on: wanted === 'on' && now === 'granted',
-  why: wanted === 'off' || now === 'granted' || asking ? null : now === 'denied' ? 'refused' : 'unanswered',
+  why: wanted === 'off' || now === 'granted' || asking ? null : WHY[now],
 })
+
+const WHY = { denied: 'refused', default: 'unanswered', none: 'cannot' } as const
 
 /** The second is for the press on "On", the only thing that has the browser ask. */
 export function useNotices(
@@ -113,9 +116,9 @@ export function useNotices(
 ): [Notices, () => void] {
   const [asking, setAsking] = useState(false)
   const [news] = useState(() => new News())
-  /** The browser said yes, and then raised none. That is a refusal, whatever it says. */
+  /** The browser said yes, and then could raise none: it can't, whatever it says. */
   const [raisesNone, setRaisesNone] = useState(false)
-  const notices = standing(wanted, asking, raisesNone ? 'denied' : permission())
+  const notices = standing(wanted, asking, raisesNone ? 'none' : permission())
   const read = readOnce(sources)
   useEffect(() => {
     const fresh = needs ? news.take(needs, read) : []
