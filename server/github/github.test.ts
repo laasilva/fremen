@@ -288,6 +288,7 @@ describe('what a description says must merge first', () => {
     ['Needs #38 and #40 first.', [`${APP}#38`, `${APP}#40`]],
     ['Needs #62, other-org/api#63 and #64 first', [`${APP}#62`, 'other-org/api#63', `${APP}#64`]],
     ['needs #1, #2, and\n#3 first', [`${APP}#1`, `${APP}#2`, `${APP}#3`]],
+    ['Needs example-api#3 first', ['example-org/example-api#3']],
     ['Needs #10 and a review first', []],
     ['Needs #10.', []],
     ['Part of #10', []],
@@ -299,6 +300,7 @@ describe('the fixed line `Needs first:`', () => {
     ['Agent: Grace\nNeeds first: #44, #46.', [`${APP}#44`, `${APP}#46`]],
     ['Agent: Grace\r\n\r\nNeeds first: other-org/api#70.', ['other-org/api#70']],
     ['Agent: Grace\n\nCloses #3\n\nNeeds first: #44 and #46', [`${APP}#44`, `${APP}#46`]],
+    ['Agent: Grace\nNeeds first: example-api#70, #71.', ['example-org/example-api#70', `${APP}#71`]],
     ['Agent: Grace\nIt says "Needs first: #44."', []],
     ['Agent: Grace\nNeeds first: nothing.', []],
   ])('%o: %j', (body, names) => expect(needsLine(comment(body), APP)).toEqual(names))

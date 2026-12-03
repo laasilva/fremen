@@ -1,12 +1,12 @@
 import type { ClosedReader } from '../../server/events.ts'
-import { duration } from './ago.ts'
+import { duration, roughly } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { Fact } from './IssueFacts.tsx'
 import { Out } from './Mark.tsx'
 
 export const titleOf = ({ name }: ClosedReader) => `Open ${name}'s session`
 
-export const closedFor = ({ since }: ClosedReader, now: number) => (since ? `closed ${duration(since, now)}` : 'closed')
+export const closedFor = ({ since }: ClosedReader, now: number) => (since ? `closed ${roughly(since, now)}` : 'closed')
 
 /** A repository is named once: "2 drafts wait for a read: lantern-site#20, #22". */
 export function waits({ drafts }: ClosedReader): string {

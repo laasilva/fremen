@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Activities, Summary, TreeNode } from '../../server/events.ts'
+import type { Activities, Need, Summary, TreeNode } from '../../server/events.ts'
 import { readPage } from '../../server/files.ts'
 import { Hub } from '../../server/hub.ts'
 import { start, type Running } from '../../server/server.ts'
 import { cssOf, readTokens, TARGET } from '../tokens.ts'
 import { isWorking, nodeClass, NodeText, readout, Trace } from './Canvas.tsx'
+import { holderOf, needsIn } from './holding.ts'
 import { layout, NODE, traceOf } from './layout.ts'
 
 const here = import.meta.dirname
@@ -258,6 +259,10 @@ describe('a node', () => {
     const words = (n: number, needs: number) =>
       renderToStaticMarkup(<NodeText node={reader(n)} needs={needs} now={0} />).replace(/<[^>]+>/g, '')
     expect(nodeClass(reader(2), false)).toBe('fr-node static closed')
+    // The canvas finds it by the item, and counts it.
+    expect(holderOf(reader(2), 'reader:Ada')?.id).toBe('Ada')
+    expect(needsIn(reader(2), [{ item: 'reader:Ada' } as Need])).toBe(1)
+    expect(holderOf(node({ status: 'closed' }), 'reader:Ada')).toBeNull()
     expect(words(2, 1)).toMatch(/◆ 2 drafts wait for a read here$/)
     expect(words(2, 1)).not.toContain('for you')
     // Its own pull request for the owner is counted beside it.

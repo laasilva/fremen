@@ -178,6 +178,18 @@ describe('the merge run', () => {
     expect(list([pull(1, after(2, 3)), pull(2), pull(3, { draft: true })])).toEqual(['2 now', '.1 waits 3 a draft'])
   })
 
+  it('says so too when the one that is the owner\'s needs that draft itself', () => {
+    const all = [pull(1, { draft: true }), pull(2, after(1)), pull(3, after(1, 2))]
+    expect(list(all)).toEqual(['2 waits 1 a draft', '.3 waits 1 a draft'])
+    // Of several that aren't hers, the nearest.
+    const drafts = [pull(1, { draft: true }), pull(2, { draft: true, ...after(1) }), pull(3, after(1, 2))]
+    expect(list(drafts)).toEqual(['3 waits 2 a draft'])
+  })
+
+  it('has a stack from the bottom up when the one in the middle is a draft', () => {
+    expect(list([pull(1, after(2)), pull(2, { draft: true, ...after(5) }), pull(5)])).toEqual(['5 now', '.1 waits 2 a draft'])
+  })
+
   it('needs nothing of one that merged, in whatever letters it is written', () => {
     expect(list([pull(1, after(2))])).toEqual(['1 now'])
     const capitals: NeedsFirst[] = [{ name: `${APP.toUpperCase()}#2`, from: 'line' }]
@@ -187,6 +199,16 @@ describe('the merge run', () => {
   it('leaves out neither of two that need each other, nor one that needs itself', () => {
     expect(list([pull(1, after(2)), pull(2, after(1))])).toEqual(['1 after 2', '.2 after 1'])
     expect(list([pull(1, after(1))])).toEqual(['1 now'])
+    const circle = [pull(1, after(2, 3)), pull(2, after(1, 3)), pull(3, after(1, 2))]
+    expect(list(circle)).toEqual(['1 after 2,3', '2 after 1,3', '.3 after 1,2'])
+    // One that stands on the circle and is older than all of it comes after it.
+    expect(list([pull(1, after(2)), pull(2, after(3)), pull(3, after(2))])).toEqual(['2 after 3', '.3 after 2', '..1 after 2'])
+  })
+
+  it('has only the repository\'s own when two of another need each other', () => {
+    const site = { repository: SITE }
+    const other = (n: number): Pick<ReadPull, 'needsFirst'> => ({ needsFirst: [{ name: `${SITE}#${n}`, from: 'line' }] })
+    expect(list([pull(9, { ...site, ...other(8) }), pull(8, { ...site, ...other(9) }), pull(1)])).toEqual(['1 now', '8 after 9', '.9 after 8'])
   })
 
   it('goes by repository, the one with the oldest first', () => {

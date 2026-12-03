@@ -121,9 +121,12 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
   }
 }
 
-const REF = /([\w.-]+\/[\w.-]+)?#(\d+)/
+const REF = /(?:([\w.-]+\/)?([\w.-]+))?#(\d+)/
+/** `#41` is of the text's own repository, and `example-api#70` of the one with that name beside it. */
 const refsIn = (text: string, repository: string) =>
-  [...text.matchAll(new RegExp(REF, 'g'))].map((m) => `${m[1] ?? repository}#${m[2]}`)
+  [...text.matchAll(new RegExp(REF, 'g'))].map(([, owner, name, number]) =>
+    name ? `${owner ?? repository.replace(/[^/]*$/, '')}${name}#${number}` : `${repository}#${number}`,
+  )
 const LIST = new RegExp(
   `\\bneeds\\s+(${REF.source}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${REF.source})*)\\s+first\\b`,
   'gi',
