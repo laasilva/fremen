@@ -37,5 +37,8 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L31 | 2026-12-02 | The view options of L14 are confirmed, all four: direction, a node full or compact, scan lines, light. | Owner |
 | L32 | 2026-12-02 | Whose an issue is, replacing what L22 said of "Held by": "at project level show issues, at agent level only PRs or issues if there are explicit 'Agent: <name>' at the begining." Nothing is inferred, not from a pull request that closes the issue and not from a comment. | Owner |
 | L33 | 2026-12-02 | So "Held by" has two cases, the agent the first line names or "No agent named"; whether an issue is assigned on GitHub is a fact of its own; and "In progress" is an issue that is assigned or names an agent. | Design |
+| L34 | 2026-12-02 | "Worth knowing" lists conversations, not messages: one row for each other agent, the newest picked message, every tag that applies, and how many more. The newest seven are open, the rest behind "Earlier". | Design |
+| L35 | 2026-12-02 | Its rules, after the coder measured them: could not be delivered; nothing back in four hours; and, in a message's first sentence only, that a decision is waiting or that something waits for the owner. The wider rule of L28, any message that names the owner, is dropped: it picked most messages. | The planning session, from the coder's measurement |
+| L36 | 2026-12-02 | The tag for the last rule is "Says it waits for you". "Says" marks what a message claims and the hub doesn't check, as in "Says a decision waits"; "Waits for you" alone is kept for what is the owner's by its label. | Design |
 
-The next number is L34.
+The next number is L37.

@@ -246,11 +246,14 @@
   function Call(name, when, described) {
     return '<div class="fr-call"><span class="fr-mono">' + esc(name) + '</span><span class="fr-mono fr-dim">' + esc(when) + '</span>' + (described ? '<q>' + esc(described) + '</q>' : '') + '</div>';
   }
-  function known(tag, kind, who, words) {
-    return '<div class="fr-row"><div><span class="fr-row-title">' + Tag(tag, kind) + ' <span class="fr-mono fr-dim">' + esc(who) + '</span></span>' +
-      '<span style="display:block;color:var(--ink-2)">' + esc(words) + '</span></div></div>';
+  /** One conversation that a rule picked: its tags, who and when, the newest picked message's first line, and how many more. */
+  function known(tags, who, words, more) {
+    return '<div class="fr-row"><div><span class="fr-row-title" style="display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center">' +
+      tags.map(function (t) { return Tag(t, t === 'Could not be delivered' ? 'bad' : ''); }).join('') + '<span class="fr-mono fr-dim">' + esc(who) + '</span></span>' +
+      '<span style="display:block;color:var(--ink-2)">' + esc(words) + '</span>' +
+      (more ? '<span class="fr-row-facts">' + esc(more) + '</span>' : '') + '</div></div>';
   }
-  var RULE = 'Messages with other agents from the last two days that name you, say a decision is waiting, could not be delivered, or got nothing back in four hours. Picked by these rules, not by reading them.';
+  var RULE = 'Conversations from the last two days where a message could not be delivered, got nothing back in four hours, or says in its first sentence that a decision or something else waits for you. Picked by these rules, not by reading them.';
 
   /**
    * More about an agent (issue #45): who and where, what it is doing now, what was said that is worth knowing.
@@ -267,8 +270,8 @@
         '<div class="fr-mono fr-dim">This turn · since 19:02 · 31 tool calls · mostly Bash and Edit</div>' +
         SectionHeading('Worth knowing', '2') + still(RULE) +
         '<div class="fr-rows">' +
-          known('Names you', '', 'From Ines · 20 min ago', 'Both can leave draft. The owner should look at the print view first.') +
-          known('Nothing back for 5 h', '', 'To Mara · 14:10', 'Scaling is up for a read.') + '</div>' +
+          known(['Says it waits for you'], 'With Ines · 20 min ago', 'The print view waits for the owner\'s yes. Both can leave draft.', 'and 3 more in this conversation') +
+          known(['Nothing back for 5 h'], 'With Mara · 14:10', 'Scaling is up for a read.') + '</div>' +
         SectionHeading('Pull requests', '3 open') + still('Pull requests, Issues and Merged today follow, as in the panels by kind.') +
         SectionHeading('Activity', '42 tool calls in the last hour') +
         '<div>' + DayStrip({ on: AGENTS.tomas.on, now: 35, hours: true }) + '</div>' +
@@ -295,9 +298,9 @@
       '<div class="fr-mono fr-dim">The last turn · ended 19:38 · ran 12 min · 14 tool calls</div>' +
       SectionHeading('Worth knowing', '3') + still(RULE) +
       '<div class="fr-rows">' +
-        known('Could not be delivered', 'bad', 'To Kei · 18:20', 'Can you look at the colours on a phone?') +
-        known('Says a decision waits', '', 'From Tomas · 17:50', 'The label colours wait on a decision, orchard-app#63.') +
-        known('Names you', '', 'To Mara · yesterday, 16:02', 'The owner asked for the print view to come first.') + '</div>' +
+        known(['Could not be delivered'], 'With Kei · 18:20', 'Can you look at the colours on a phone?') +
+        known(['Says a decision waits'], 'With Tomas · 17:50', 'The label colours wait on a decision, orchard-app#63.', 'and 2 more in this conversation') +
+        known(['Says it waits for you', 'Nothing back for 5 h'], 'With Mara · 14:02', 'Ask the owner which print view comes first.') + '</div>' +
       SectionHeading('Activity', '6 tool calls in the last hour') + still('The strip of the day and the turns, as in the first panel. Then Messages, Spending and Sessions.') +
       '</aside>';
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:832px;box-sizing:border-box">' + tomas(true) + odile + '</div>';
