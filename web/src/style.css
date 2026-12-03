@@ -190,6 +190,10 @@ section {
   z-index: auto !important;
   background: var(--glass);
 }
+/* The library lets the mouse through a node that can't be dragged or selected. These open a panel. */
+.react-flow__node > button {
+  pointer-events: auto;
+}
 .react-flow__background {
   --xy-background-pattern-color: var(--edge);
   z-index: 0 !important;
