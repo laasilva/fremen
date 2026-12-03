@@ -1,7 +1,10 @@
 {
   "port": 4747,
   "workspaceFolders": ["~/work/example"],
-  "repositories": [{ "name": "example-org/example-app", "project": "Example" }],
+  "repositories": [
+    { "name": "example-org/example-app", "project": "Example", "releases": { "fix": "patch", "update": "minor", "feature": "major" } },
+    { "name": "example-org/example-site", "project": "Example", "byHand": { "tags": "v*" } }
+  ],
   "githubEverySeconds": 120,
   "prices": {
     "date": "2026-12-02",

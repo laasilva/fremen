@@ -13,9 +13,18 @@ export type Agent = { name: string; role: string; project: string | null; plans:
 
 /**
  * `project` is null when the configuration doesn't tie the repository to one. `releases` is the release
- * that a title's first word cuts, by that word, or null where titles choose none.
+ * that a title's first word cuts, by that word, or null where titles choose none. `byHand` is how a release
+ * is marked where a merge releases nothing by itself, and null everywhere else.
  */
-export type Repository = { name: string; project: string | null; releases?: Record<string, Release> | null }
+export type Repository = {
+  name: string
+  project: string | null
+  releases?: Record<string, Release> | null
+  byHand?: ByHand | null
+}
+
+/** GitHub's own releases, or the tags of a pattern, as `v*`. */
+export type ByHand = 'releases' | { tags: string }
 
 /** US dollars for a million tokens. `write5m` and `write1h` write the cache, and `read` reads it. */
 export type Price = { input: number; write5m: number; write1h: number; read: number; output: number }
@@ -68,6 +77,14 @@ function releasesOf(raw: unknown, repository: string): Record<string, Release> |
   return raw as Record<string, Release>
 }
 
+function byHandOf(raw: unknown, repository: string): ByHand | null {
+  if (raw === undefined) return null
+  if (raw === 'releases') return raw
+  if (!isRecord(raw) || !isText(raw.tags) || /[\s"\\]/.test(raw.tags))
+    fail(`the "byHand" of the repository "${repository}" must be "releases", or the tags that mark one, as { "tags": "v*" }`)
+  return { tags: raw.tags }
+}
+
 const KINDS = ['input', 'write5m', 'write1h', 'read', 'output'] as const
 
 function pricesOf(raw: unknown): Prices | null {
@@ -102,12 +119,16 @@ export function parseConfig(text: string, home = homedir()): Config {
   if (folders.length === 0) fail('"workspaceFolders" must name at least one folder')
 
   const repositories = list(raw, 'repositories').map((r): Repository => {
-    const { name, project = null, releases } = isRecord(r) ? r : { name: r, releases: undefined }
+    const { name, project = null, releases, byHand }: Record<string, unknown> = isRecord(r) ? r : { name: r }
     if (!isText(name) || !/^[\w.-]+\/[\w.-]+$/.test(name))
       fail('every entry of "repositories" must be owner/name, or an object with that as its "name"')
     if (project !== null && !isText(project))
       fail(`the "project" of the repository "${name}" must be a project's name`)
-    return { name, project, releases: releasesOf(releases, name) }
+    const cuts = releasesOf(releases, name)
+    const marked = byHandOf(byHand, name)
+    if (cuts && marked)
+      fail(`the repository "${name}" has "releases", where a merge is the release, and "byHand", where it isn't`)
+    return { name, project, releases: cuts, byHand: marked }
   })
 
   const every = raw.githubEverySeconds ?? 120

@@ -131,7 +131,7 @@ describe('a text by an account the repository has not let in', () => {
   })
 
   it('is told apart by what is asked of GitHub, for each of the four lists', () => {
-    expect(buildQuery([APP]).match(/\bbody authorAssociation\b/g)).toHaveLength(4)
+    expect(buildQuery([{ name: APP, project: null }]).match(/\bbody authorAssociation\b/g)).toHaveLength(4)
   })
 })
 
@@ -370,7 +370,7 @@ describe('since when no reader\'s line is about the last commit', () => {
 
 describe('what is asked', () => {
   it('is one request that names every repository itself', () => {
-    const query = buildQuery(['a/b', 'c/d'])
+    const query = buildQuery([{ name: 'a/b', project: null }, { name: 'c/d', project: null }])
     expect(query).toContain('r0: repository(owner: "a", name: "b")')
     expect(query).toContain('r1: repository(owner: "c", name: "d")')
     expect(query).not.toContain('search(')

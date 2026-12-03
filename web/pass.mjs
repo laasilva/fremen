@@ -454,6 +454,29 @@ try {
   }
   await option('Reset view')
 
+  console.log('\nNot released')
+  {
+  await size(1400)
+  await fit()
+  const lantern = all.find((n) => n.name === 'Lantern')
+  const words = await page(`document.querySelector('[data-node="' + CSS.escape(${JSON.stringify(lantern.id)}) + '"]').textContent`)
+  check('the project\'s node says it, in plain ink', !/4 merged, not released/.test(words) && words)
+  check('and nothing of it is amber', await page(`[...document.querySelectorAll('[data-node] .fr-words > *')].filter((e) => /not released/.test(e.textContent) && (e.querySelector('.diamond') || /you|bad|pend/.test(e.className))).length`))
+  const spot = await boxOf(lantern.id)
+  await click(spot.x, spot.y)
+  const key = `[...document.querySelectorAll('.fr-panel button.fr-sub')].find((b) => /since v2\\.3\\.0/.test(b.textContent))`
+  const closed = await page(`${key}?.getAttribute('aria-expanded') ?? 'missing'`)
+  await page(`${key}.scrollIntoView({ block: 'center' })`)
+  const where = await page(`(() => { const r = ${key}.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 } })()`)
+  await click(where.x, where.y)
+  const rows = await page(`[...document.querySelectorAll('[aria-label="Not released, lantern-site"] .fr-row-title')].map((e) => e.textContent)`)
+  const line = await page(`${key}.parentElement.textContent.match(/v2\\.3\\.0 was released [^.]+\\./)?.[0] ?? null`)
+  check('"lantern-site · since v2.3.0" opens with a real press to four rows, newest first, and says when', !(closed === 'false' && rows.length === 4 && rows[0] === 'Fonts load before the text shows' && line === 'v2.3.0 was released 4 days ago.') && [closed, ...rows, line])
+  await press('Escape')
+  await wait(300)
+
+  }
+
   console.log('\nNotices, and the tab')
   const waiting = await page(`document.querySelector('[data-needs]').textContent.replace(/\\D/g, '')`)
   const title = await page('document.title')

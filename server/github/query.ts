@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process'
+import type { Repository } from '../config.ts'
+import { releaseFields } from './unreleased.ts'
 
 /** The label on an issue that waits for the owner. */
 export const OWNER_LABEL = 'needs: owner'
@@ -8,9 +10,9 @@ export const OWNER_LABEL = 'needs: owner'
  * points, but it can leave a repository out without saying so. GitHub charges for every list inside
  * a list: a pull request has three of them here, and an issue one.
  */
-export const buildQuery = (repositories: string[]): string =>
+export const buildQuery = (repositories: Repository[]): string =>
   askEach(
-    repositories,
+    repositories.map((r) => r.name),
     `nameWithOwner
   defaultBranchRef { name }
   open: pullRequests(states: OPEN, first: 50, orderBy: {field: CREATED_AT, direction: ASC}) {
@@ -30,7 +32,8 @@ export const buildQuery = (repositories: string[]): string =>
     }
   }
   merged: pullRequests(states: MERGED, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
-    nodes { number title url mergedAt body authorAssociation }
+    totalCount
+    nodes { number title url mergedAt updatedAt baseRefName mergeCommit { oid } body authorAssociation }
   }
   issues(states: OPEN, first: 50, labels: ["${OWNER_LABEL}"], orderBy: {field: CREATED_AT, direction: ASC}) {
     totalCount
@@ -39,13 +42,14 @@ export const buildQuery = (repositories: string[]): string =>
       blocking(first: 20) { nodes { number state repository { nameWithOwner } } }
     }
   }`,
+    repositories.map(releaseFields),
   )
 
-/** One question that names every repository, and asks the same of each. */
-export function askEach(repositories: string[], fields: string): string {
+/** One question that names every repository, and asks the same of each, with what is asked of one alone. */
+export function askEach(repositories: string[], fields: string, alone: string[] = []): string {
   const asked = repositories.map((r, i) => {
     const [owner, name] = r.split('/')
-    return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ...asked }`
+    return `r${i}: repository(owner: ${JSON.stringify(owner)}, name: ${JSON.stringify(name)}) { ...asked ${alone[i] ?? ''} }`
   })
   return `query { ${asked.join(' ')} }\nfragment asked on Repository {\n  ${fields}\n}`
 }

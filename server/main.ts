@@ -4,6 +4,7 @@ import { demo, DEMO_PORT } from './demo.ts'
 import { readPage } from './files.ts'
 import { parseIssues } from './github/issues.ts'
 import { parsePulls } from './github/pulls.ts'
+import { parseUnreleased } from './github/unreleased.ts'
 import { Hub } from './hub.ts'
 import { poll, slowerOnceRead } from './poll.ts'
 import { start } from './server.ts'
@@ -84,9 +85,12 @@ try {
     polls.push(
       poll(
         () =>
-          hub.refreshPulls(async () =>
-            parsePulls(await github(repositories), repositories),
-          ),
+          hub.refreshPulls(async () => {
+            const answer = await github()
+            const pulls = parsePulls(answer, repositories)
+            const { unreleased, problem } = parseUnreleased(answer, config.repositories)
+            return { ...pulls, unreleased, problem: [pulls.problem, problem].filter(Boolean).join(' ') || null }
+          }),
         githubEveryMs,
       ),
       poll(

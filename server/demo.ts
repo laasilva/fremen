@@ -27,7 +27,7 @@ const config = (port: number) =>
       workspaceFolders: [FOLDER],
       repositories: [
         { name: APP, project: 'Orchard', releases: { fix: 'patch', update: 'minor', feature: 'major' } },
-        { name: SITE, project: 'Lantern' },
+        { name: SITE, project: 'Lantern', byHand: 'releases' },
       ],
       prices: {
         date: '2026-12-02',
@@ -113,16 +113,22 @@ function github(start: number): string {
         ],
       },
     }))
-  const merged = (repository: string, pulls: [number, string, string][]) =>
-    pulls.map(([number, agent, title]) => ({
-      number,
-      title,
-      url: `https://github.com/${repository}/pull/${number}`,
-      // A minute ago, but never yesterday.
-      mergedAt: new Date(Math.max(start - MINUTE, new Date(start).setHours(0, 0, 0, 0))).toISOString(),
-      body: `Agent: ${agent}`,
-      authorAssociation: 'OWNER',
-    }))
+  /** `days` ago, or else a minute ago but never yesterday. */
+  const merged = (repository: string, pulls: [number, string, string, days?: number][]) =>
+    pulls.map(([number, agent, title, days]) => {
+      const at = days ? ago(days * DAY) : new Date(Math.max(start - MINUTE, new Date(start).setHours(0, 0, 0, 0))).toISOString()
+      return {
+        number,
+        title,
+        url: `https://github.com/${repository}/pull/${number}`,
+        mergedAt: at,
+        updatedAt: at,
+        baseRefName: 'main',
+        mergeCommit: { oid: `${number}`.padEnd(40, '0') },
+        body: `Agent: ${agent}`,
+        authorAssociation: 'OWNER',
+      }
+    })
   const issue = (repository: string, number: number, title: string, body: string, blocks: number[]) => ({
     number,
     title,
@@ -139,11 +145,13 @@ function github(start: number): string {
     nodes: ReturnType<typeof open>,
     done: ReturnType<typeof merged>,
     issues: ReturnType<typeof issue>[],
+    more: object = {},
   ) => ({
+    ...more,
     nameWithOwner,
     defaultBranchRef: { name: 'main' },
     open: { totalCount: nodes.length, nodes },
-    merged: { nodes: done },
+    merged: { totalCount: done.length, nodes: done },
     issues: { totalCount: issues.length, nodes: issues },
   })
 
@@ -219,8 +227,16 @@ function github(start: number): string {
           { agent: 'Bram', title: 'Old articles are kept apart', draft: true, days: 3 },
           { agent: 'Bram', title: 'Articles can be shared with a note', draft: true, days: 1 },
         ]),
+        // Released by hand: four merged since v2.3.0, and the one it was made from.
+        merged(SITE, [
+          [11, 'Kei', 'Fonts load before the text shows', 0.05],
+          [10, 'Bram', 'A reading list keeps its order', 1],
+          [9, 'Kei', 'Links open in the same tab', 2.5],
+          [8, 'Bram', 'Articles show their reading time', 3.5],
+          [7, 'Bram', 'Release v2.3.0', 4.1],
+        ]),
         [],
-        [],
+        { latestRelease: { tagName: 'v2.3.0', publishedAt: ago(4 * DAY), tagCommit: { oid: '7'.padEnd(40, '0'), committedDate: ago(4.1 * DAY) } } },
       ),
     },
   })
