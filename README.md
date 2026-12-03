@@ -175,7 +175,7 @@ points of the hourly limit for a repository.
 
 ### The view
 
-"View" in the bar has four switches and "Reset view". This browser keeps them, and the hub doesn't know them.
+"View" in the bar has five switches and "Reset view". This browser keeps them, and the hub doesn't know them.
 
 | Switch | Positions |
 | --- | --- |
@@ -183,11 +183,26 @@ points of the hourly limit for a repository.
 | A node shows | Full. Compact: the name, the state and the words; the rest is in the panel |
 | Scan lines | On, off. Off also takes the dark edge of the canvas at night |
 | Light | Night, daylight, or as the computer |
+| Notices | Off, on. See "Notices" below. "Reset view" leaves this one as it is |
 
 What a colour means, the words and what the page never shows are the same in every position.
 
 "Only what needs you" leaves the planner, the groups, and the agents with something for you. While it is on, a
 note says how many agents are shown of how many. It isn't kept: the page always opens with everyone.
+
+### Notices
+
+The tab's title says how many things need you, "(10) Fremen", and "Fremen" alone when none does.
+
+With "Notices" on under "View", the browser also shows a notice when something new needs you: one for each
+reading, with the kind and the title of one new thing, or the counts of several. A press on it brings the page
+forward and opens "For you". It is off until you turn it on. The browser asks its own question then, and if it
+refuses, "Notices" stays off and says so.
+
+- The page has to be open, in any tab. The hub itself sends nothing and doesn't know about notices.
+- There is none while the page is in front, for what was there when the page opened, for "Worth knowing", when
+  the count goes down, or twice for one thing while the page stays open.
+- A notice has a title from GitHub, or a reader's name from your roster, and shows wherever your system shows notices.
 
 ### With the keyboard
 
