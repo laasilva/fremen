@@ -9,6 +9,7 @@ import { agentsLeft, allNodes, holderOf, itemOf, itemsOf } from './holding.ts'
 import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
+import { useNotices } from './notices.ts'
 import { useOptions } from './options.ts'
 import { Panel } from './Panel.tsx'
 import { SinceLine } from './Since.tsx'
@@ -20,12 +21,16 @@ import { ViewKey } from './ViewKey.tsx'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
 
 export function App() {
-  const { hub, tree, merged, needs, pending, activity, spending, connected } = useHub()
+  const { hub, tree, merged, needs: sent, pending, activity, spending, connected } = useHub()
+  const needs = sent ?? []
   const now = useNow()
   const [options, choose] = useOptions()
   /** Never kept: a page that opens with agents hidden is how one in trouble goes unseen. */
   const [only, setOnly] = useState(false)
   const [view, steps] = useSteps()
+  const [notices, askBrowser] = useNotices(options.notices, sent, hub?.sources ?? [], () =>
+    steps.go({ ...CANVAS, forYou: true }),
+  )
   useBarLists()
   useFocusBack(view.forYou ? KEY : view.node && `[data-node="${CSS.escape(view.node)}"]`)
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
@@ -60,7 +65,16 @@ export function App() {
           connected={connected}
           now={now}
           spent={spending && everyone(spending)}
-          view={<ViewKey options={options} choose={choose} />}
+          view={
+            <ViewKey
+              options={options}
+              notices={notices}
+              choose={(change) => {
+                choose(change)
+                if (change.notices === 'on') askBrowser()
+              }}
+            />
+          }
         >
           <NeedsKey
             count={needs.length}

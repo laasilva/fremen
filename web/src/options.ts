@@ -2,18 +2,21 @@ import { useLayoutEffect, useState } from 'react'
 import { follow } from './light.ts'
 
 /**
- * How the owner likes the page to look. It is kept in this browser, and the hub doesn't know it. What a
- * colour means, the words and what the page never shows are no options.
+ * How the owner likes the page to look, and whether it raises notices. It is kept in this browser, and the hub
+ * doesn't know it. What a colour means, the words and what the page never shows are no options.
  */
 export const POSITIONS = {
   direction: ['down', 'right'],
   shows: ['full', 'compact'],
   lines: ['on', 'off'],
   light: ['night', 'day', 'computer'],
+  notices: ['off', 'on'],
 } as const
 export type Options = { [O in keyof typeof POSITIONS]: (typeof POSITIONS)[O][number] }
 
-export const FIRST: Options = { direction: 'down', shows: 'full', lines: 'on', light: 'computer' }
+/** Where "Reset view" goes back to. Notices aren't how the page looks, and must not stop without a word. */
+export const LOOK: Omit<Options, 'notices'> = { direction: 'down', shows: 'full', lines: 'on', light: 'computer' }
+export const FIRST: Options = { ...LOOK, notices: 'off' }
 
 const KEY = 'fremen.view'
 

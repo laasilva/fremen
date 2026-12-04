@@ -4,23 +4,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Activity, Spent, TreeNode } from '../../server/events.ts'
 import { nodeClass, NodeText } from './Canvas.tsx'
 import { follow } from './light.ts'
-import { FIRST, keepOptions, readOptions, type Options } from './options.ts'
+import { FIRST, keepOptions, LOOK, readOptions, type Options } from './options.ts'
 import { ViewKey } from './ViewKey.tsx'
 
 const kept = (text: string | null) => readOptions({ getItem: () => text })
 
 describe('the options kept in the browser', () => {
   it('are the first ones until something was chosen', () => {
-    expect(kept(null)).toEqual({ direction: 'down', shows: 'full', lines: 'on', light: 'computer' })
+    expect(kept(null)).toEqual({ direction: 'down', shows: 'full', lines: 'on', light: 'computer', notices: 'off' })
   })
   it('come back, each by itself', () => {
-    const all: Options = { direction: 'right', shows: 'compact', lines: 'off', light: 'day' }
+    const all: Options = { direction: 'right', shows: 'compact', lines: 'off', light: 'day', notices: 'on' }
     expect(kept(JSON.stringify(all))).toEqual(all)
     expect(kept('{"light":"night"}')).toEqual({ ...FIRST, light: 'night' })
   })
   it('come back from where they were written', () => {
     const storage = new Map<string, string>()
-    const all: Options = { direction: 'right', shows: 'compact', lines: 'off', light: 'day' }
+    const all: Options = { direction: 'right', shows: 'compact', lines: 'off', light: 'day', notices: 'on' }
     keepOptions({ setItem: (key, text) => void storage.set(key, text) }, all)
     expect(readOptions({ getItem: (key) => storage.get(key) ?? null })).toEqual(all)
   })
@@ -30,38 +30,40 @@ describe('the options kept in the browser', () => {
 })
 
 describe('the "View" key', () => {
-  const html = (options: Options) => renderToStaticMarkup(<ViewKey options={options} choose={() => {}} />)
+  const html = (options: Options) => renderToStaticMarkup(<ViewKey options={options} notices={{ on: false, why: null }} choose={() => {}} />)
   const on = (options: Options) => [...html(options).matchAll(/aria-pressed="true"[^>]*>([^<]+)/g)].map((m) => m[1])
 
   it('has a switch for each option, which says where it stands', () => {
-    expect([...html(FIRST).matchAll(/role="group" aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(['Direction', 'A node shows', 'Scan lines', 'Light'])
-    expect([...html(FIRST).matchAll(/aria-pressed/g)]).toHaveLength(9)
-    expect(on(FIRST)).toEqual(['Down', 'Full', 'On', 'As the computer'])
-    expect(on({ direction: 'right', shows: 'compact', lines: 'off', light: 'night' })).toEqual(['Right', 'Compact', 'Off', 'Night'])
+    expect([...html(FIRST).matchAll(/role="group" aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(['Direction', 'A node shows', 'Scan lines', 'Light', 'Notices'])
+    expect([...html(FIRST).matchAll(/aria-pressed/g)]).toHaveLength(11)
+    expect(on(FIRST)).toEqual(['Down', 'Full', 'On', 'As the computer', 'Off'])
+    expect(on({ direction: 'right', shows: 'compact', lines: 'off', light: 'night', notices: 'off' })).toEqual(['Right', 'Compact', 'Off', 'Night', 'Off'])
     expect(html(FIRST)).toContain('Reset view')
   })
 
   /** Every button in it, by its text, with what a click does. */
   function clicks(options: Options) {
     const chosen: Partial<Options>[] = []
-    const found = new Map<string, () => void>()
+    const found: [name: string, click: () => void][] = []
     const look = (part: ReactNode): void => {
       if (Array.isArray(part)) return part.forEach(look)
       const { type, props } = (part ?? {}) as ReactElement<{ children?: ReactNode; onClick?: () => void }>
-      if (type === 'button') found.set(String(props.children), props.onClick!)
+      if (typeof type === 'function') look((type as (p: typeof props) => ReactNode)(props))
+      else if (type === 'button') found.push([String(props.children), props.onClick!])
       else if (props) look(props.children)
     }
-    look(ViewKey({ options, choose: (change) => void chosen.push(change) }))
+    look(ViewKey({ options, notices: { on: false, why: null }, choose: (change) => void chosen.push(change) }))
     return { found, chosen }
   }
 
   it('chooses the position that is pressed, and "Reset view" the first ones', () => {
-    const { found, chosen } = clicks({ direction: 'right', shows: 'compact', lines: 'off', light: 'day' })
-    for (const click of found.values()) click()
-    expect([...found.keys()].map((name, i) => [name, chosen[i]])).toEqual([
+    const { found, chosen } = clicks({ direction: 'right', shows: 'compact', lines: 'off', light: 'day', notices: 'on' })
+    for (const [, click] of found) click()
+    expect(found.map(([name], i) => [name, chosen[i]])).toEqual([
       ['Down', { direction: 'down' }], ['Right', { direction: 'right' }], ['Full', { shows: 'full' }], ['Compact', { shows: 'compact' }],
       ['On', { lines: 'on' }], ['Off', { lines: 'off' }], ['Night', { light: 'night' }], ['Daylight', { light: 'day' }], ['As the computer', { light: 'computer' }],
-      ['Reset view', FIRST],
+      // What she asked to be told of isn't the look, so it stays, and stands after the key.
+      ['Reset view', LOOK], ['Off', { notices: 'off' }], ['On', { notices: 'on' }],
     ])
   })
 })

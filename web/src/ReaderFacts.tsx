@@ -8,13 +8,17 @@ export const titleOf = ({ name }: ClosedReader) => `Open ${name}'s session`
 
 export const closedFor = ({ since }: ClosedReader, now: number) => (since ? `closed ${roughly(since, now)}` : 'closed')
 
+export const waiting = ({ drafts: { length } }: ClosedReader) =>
+  `${length} ${length === 1 ? 'draft waits' : 'drafts wait'} for a read`
+
 /** A repository is named once: "2 drafts wait for a read: lantern-site#20, #22". */
-export function waits({ drafts }: ClosedReader): string {
+export function waits(reader: ClosedReader): string {
+  const { drafts } = reader
   const parts = drafts.map((d) => d.name.split('#') as [string, string])
   const names = [...new Set(parts.map(([repository]) => repository))].map(
     (r) => `${r.split('/').at(-1)}${parts.flatMap(([of, number]) => (of === r ? `#${number}` : [])).join(', ')}`,
   )
-  return `${drafts.length} ${drafts.length === 1 ? 'draft waits' : 'drafts wait'} for a read: ${names.join(', ')}`
+  return `${waiting(reader)}: ${names.join(', ')}`
 }
 
 /** What is recorded of a closed reader: no open session, and drafts with no line about their last commit. */
