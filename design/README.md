@@ -249,6 +249,8 @@ The counts of open ones add up to what the panel's heading says: 2 + 6 + 9 is "1
 
 An agent with none says "No pull requests open or merged today", in the quiet colour. A folded agent says nothing.
 
+**A node says a time as a row does,** without minutes once it passes an hour: "Working · 1 h", "Running Bash for 1 h", "Stopped on you · 1 h". See "How a time is said".
+
 **An issue for the owner that names an agent is that agent's on the canvas too** (decided from the reading of the "Only what needs you" key). The solid amber "for you" counts it with the agent's pull requests, and the panel says which is which. The node's colour does not change: it is still the pull requests', so an agent with no pull request and one such issue has no colour and an amber "1 for you", as a group's node has. It is counted once: on the agent's node, and not in the words of its project's node, though the project's panel still lists it with the agent's name on the row. "Needs you" opens the agent's panel for it.
 
 A pull request is counted once, by the first of these that applies. One that is out of draft with a read and a failed check is in trouble, not for her.
@@ -314,12 +316,14 @@ She merges in sittings. A sitting needs the pull requests in the order they can 
 - **By repository,** the one with the oldest pull request for her first.
 - **Inside one, a stack from the bottom up.** A pull request that needs another first sits under it, set in, and says "After #41". Then the oldest out of draft first.
 - **Each row is numbered** in the order of the whole run.
-- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days". A wait on a row is in the page's clock words, without minutes once it passes an hour: "40 min", "4 h", "24 h", then "2 days". The facts keep the full words.
-- **Each row says where it stands,** in one of three ways: "Can be merged"; "After #41", when what it needs is hers and comes first in the list; "Not yet: waits for #20, a draft", when what it needs is not hers to merge. The first is in full ink, the other two in the second ink. No new colour.
+- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days". A wait on a row is in the page's clock words, without minutes once it passes an hour, as every time on a row is: see "How a time is said".
+- **Each row says where it stands,** in one of four ways: "Can be merged"; "After #41", when what it needs is hers and comes first in the list; "Not yet: waits for #20, a draft", when what it needs is not hers to merge; and "Can't tell what it needs first", when its description says it needs something and the hub can't read what. The first is in full ink, the other three in the second ink. No new colour. Only the first counts in "can go now".
 - **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release", or "cuts no release" when its first word cuts nothing. The hub's configuration says which repositories those are and which first word cuts what.
 - The heading counts both: "5 · 2 can go now".
 
 **How the hub knows what a pull request needs:** its base is another open pull request's branch, or its description has the fixed line `Needs first: #41.` under its `Agent:` line (the planner's proposal of 2026-12-03). It also still reads "needs #N first" anywhere in a description. Nothing else is inferred.
+
+**When it can't read what is needed, it says so and never "Can be merged".** A line `Needs first:` that holds anything but pull requests, or a sentence with "needs", a `#` and "first" that isn't only their names, makes the row say "Can't tell what it needs first". Its facts say which of the two it found, and "Read it on GitHub before merging." A line `Needs first: nothing.` is such a line: the rule is no line when nothing is needed. Two cases are read as nothing, and their row can say "Can be merged": words after the first 16,384 characters of a description, and a "needs" and a "first" more than about 200 characters apart. Both are far from how anyone writes it, and the fixed line is the rule.
 
 A pull request's facts gain four lines: "Can merge", "Size", "Out of draft" and, where it applies, "Release", each with where it comes from under it.
 
@@ -356,6 +360,8 @@ Where a merge releases nothing by itself, the project's panel has "Not released"
 
 It is not amber and it is not in "For you": nothing waits. It says what a release would carry on the day she wants one. A repository where a merge is the release has no such section. One that releases by hand and has no release yet says "orchard-app · no release yet", doesn't open, and adds nothing to the node. The hub's configuration says which kind a repository is and how its last release is found.
 
+**The list is closed until pressed.** The drawing shows it open, to show what it opens to; on the page each repository is one key, "lantern-site · since v2.3.0" with its count, and a press opens the rows. Nothing in it waits, and it can be long. A row names the number alone, "Bram · #10 · merged 2 h ago", under the key that names the repository. A release with nothing merged since shows its key with 0, which doesn't open, and its line of when it was made. Past the fifty merged last, the count says "50+ merged" and the list ends with "Only the latest 50 merged are listed." The section's count is the sum of its repositories', and there is no section when no repository has a release.
+
 ### What each of the five reads
 
 | Thing | From GitHub | From the hub's configuration |
@@ -382,10 +388,10 @@ A session is stopped on the owner in two cases, and the hub says which:
 **Finished and idle is not "stopped".** An agent that ended its turn and waits is "Idle", as today. Most idle agents wait for another agent, not for her, so Claude Code's notice for an idle session is not used and nothing turns amber for it.
 
 - **On the node:** the amber block, "Stopped on you · 4 min", first in its line of words. The line above says "Wants to run Bash" or "Asked with AskUserQuestion". The node keeps its pull requests' colour, and its state stays what Claude Code reports.
-- **In "For you":** a kind of its own, "Stopped on you", first, before "To merge". An agent is doing nothing until she answers. The longest wait first. A row says "Tomas wants to run Bash", then "Orchard · a permission · 4 min", then "Answer in Tomas's session". It has no arrow: there is nothing on GitHub.
-- **In the agent's panel,** under "Now": the block, the tool's name, when it was asked, and, for a command, the agent's own one-line description of it under "Tomas says of the command", as the owner allowed for the panel. Then where to answer.
-- **A notice at once,** not at the next reading of GitHub: "Fremen: Tomas is stopped on you", "A permission, to run Bash". Once for each stop.
-- **It clears when the session's record moves again:** an answer, yes or no, or a new message. A session that closes stops counting.
+- **In "For you":** a kind of its own, "Stopped on you", first, before "To merge". An agent is doing nothing until she answers. The longest wait first. A row says "Tomas wants to run Bash", then "Orchard · a permission · 4 min", then "Answer in Tomas's session". It has no arrow: there is nothing on GitHub. An agent of no project says "Across every project" where another says its project, in the row and in its facts, as the canvas names that group.
+- **In the agent's panel,** under "Now": the block, the tool's name, when it was asked, and, for a command, the agent's own one-line description of it under "Tomas says of the command", as the owner allowed for the panel. Then where to answer. Lower in the panel, under "This turn", the call the stop is on says "no answer for 14 min", not "running 14 min": one call has one word. Any other open call still runs.
+- **A notice at once,** which is to say with the next look at the sessions, every few seconds, and not at the next reading of GitHub: "Fremen: Tomas is stopped on you", "A permission, to run Bash". Once for each stop: a second question from the same agent is a new stop.
+- **It clears when the conversation moves again:** an answer, yes or no, or a new message from her. A message from another agent that waits in the session's queue doesn't clear it: the session still waits for her. A session that closes stops counting.
 - **A plan waiting to be approved is the same case as a question,** from the same record: "Tomas has a plan to approve", and in the notice "A plan to approve". The plan's text never leaves the server. Any other tool whose only job is to wait for the owner is added by name, one at a time.
 
 **What the hub keeps from the hook:** that it is a permission, which session, and when. **Never:** the notice's sentence, the command, a question's words, or what a tool was given. A notice from a session outside the hub's folders is dropped.
@@ -681,6 +687,16 @@ Spending never takes a colour. A limit that warns is a later decision.
 - "‹ Tomas" at the top goes back to the agent. Escape does the same, and a second Escape closes the panel. The browser's back button follows the same steps.
 - The canvas does not move while a conversation is open.
 - Under it: "These are messages one agent sent another. Nothing a person typed to an agent appears here or anywhere else."
+
+## How a time is said
+
+For issue #82, from the reads of #75, #81 and #85. The page says how long in its clock words: "40 s", "12 min", "4 h", "24 h", then "2 days".
+
+- **On a row of any list, without minutes once it passes an hour:** "1 h", never "1 h 12 min". A row is read at a glance, and the minutes only take room. This holds for the rows of "For you", of pull requests and their checks, of issues, of "Merged today" in a panel and from the bar, of "Not released", of tool calls, of messages, of "Worth knowing", of an agent's sessions, and of the drafts in a closed reader's facts.
+- **On a node, the same,** and for a stronger reason: past an hour the minutes pushed other words out. "Working · 1 h 34 min" cut the agent's role, and "Running Bash for 1 h 14 min" cut the tool's name to one letter. So the state says "Working · 1 h", the line says "Running Bash for 1 h" or "Last tool: Edit, 1 h ago", and the amber block says "Stopped on you · 1 h". The panel's head and the sentence under "Now" repeat the node's words and say them the same way. The one word a node may still cut is a tool's long name.
+- **In full where the time is the fact itself:** the facts of a pull request and of an issue ("Passed 5 h 13 min ago"), "Closed for" and "Stopped on you for" in a facts panel, a finished turn's "ran 1 h 32 min", when a limit starts again, how fresh each source is, "Last update", and "Since you were last here".
+
+A build is read for this with the page's clock moved on past an hour, since a demo's times are mostly minutes.
 
 ## How fresh it is
 

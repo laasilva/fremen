@@ -293,7 +293,7 @@
         SectionHeading('Sessions', '2') +
         '<div class="fr-rows">' +
           PanelRow({ title: 'Working · since 19:02', facts: 'Started 09:10 · claude-opus-5-5 · effort high', note: 'orchard-app · 61-share-links', out: false }) +
-          PanelRow({ title: 'Idle · 1 h 30 min', facts: 'Started 11:40 · claude-opus-5-5 · effort medium', note: 'orchard-app · main', out: false }) + '</div></aside>';
+          PanelRow({ title: 'Idle · 1 h', facts: 'Started 11:40 · claude-opus-5-5 · effort medium', note: 'orchard-app · main', out: false }) + '</div></aside>';
     }
     var odile = '<aside class="fr-panel static" aria-label="Odile">' +
       head('Odile', '<span>Idle · 8 min</span><span class="fr-dim">· Designer</span>', 'idle') +
