@@ -25,6 +25,8 @@ describe('where the sign-in is kept', () => {
     expect(stateFolder({ XDG_STATE_HOME: '/state' })).toBe('/state/fremen')
     expect(stateFolder({ XDG_STATE_HOME: '/state' }, 4748)).toBe('/state/fremen/demo-4748')
     expect(stateFolder({})).toMatch(/\/\.local\/state\/fremen$/)
+    // The XDG specification: a relative path is ignored, never taken from wherever the hub was started.
+    expect(stateFolder({ XDG_STATE_HOME: 'state' })).toMatch(/\/\.local\/state\/fremen$/)
   })
 
   it('makes the folder 0700, and refuses one that others can read', () => {
@@ -166,6 +168,43 @@ describe("the hub's socket", () => {
     const { held } = await begin(f)
     expect(await ask(path, { do: 'list' })).toEqual({ browsers: [] })
     await held.close()
+  })
+
+  it('is taken over by one only, when two take a dead socket at once', async () => {
+    const f = folder()
+    const path = socketPath(f)
+    const child = spawn(process.execPath, ['-e', `require('net').createServer().listen(${JSON.stringify(path)}, () => console.log('up'))`])
+    await new Promise((resolve) => child.stdout.once('data', resolve))
+    child.kill('SIGKILL')
+    await new Promise((resolve) => child.once('exit', resolve))
+    for (let round = 0; round < 20; round++) {
+      const both = await Promise.allSettled([hold(path, () => ({ error: 'a' })), hold(path, () => ({ error: 'b' }))])
+      const won = both.filter((b) => b.status === 'fulfilled')
+      expect(won).toHaveLength(1)
+      expect(both.find((b) => b.status === 'rejected')?.reason).toBeInstanceOf(SignInError)
+      // Left as a process that died leaves it, for the next round.
+      const answer = (await ask(path, { do: 'list' })) as { error: string }
+      await (won[0] as PromiseFulfilledResult<{ close: () => Promise<void> }>).value.close()
+      expect(['a', 'b']).toContain(answer.error)
+      const dead = spawn(process.execPath, ['-e', `require('net').createServer().listen(${JSON.stringify(path)}, () => console.log('up'))`])
+      await new Promise((resolve) => dead.stdout.once('data', resolve))
+      dead.kill('SIGKILL')
+      await new Promise((resolve) => dead.once('exit', resolve))
+    }
+    expect(readdirSync(f)).toEqual(['hub.sock'])
+  })
+
+  it('removes only its own socket when it lets go', async () => {
+    const f = folder()
+    const path = socketPath(f)
+    const first = await hold(path, () => ({ error: 'first' }))
+    // Another process takes the path over meanwhile: its socket must outlive the first one's close.
+    rmSync(path)
+    const second = await hold(path, () => ({ error: 'second' }))
+    await first.close()
+    expect(await ask(path, { do: 'list' })).toEqual({ error: 'second' })
+    await second.close()
+    expect(existsSync(path)).toBe(false)
   })
 })
 

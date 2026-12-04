@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import { onSignedOut, tokenIn, UNSIGNED } from './signin.ts'
 
-/** All the page shows a browser that isn't signed in: how to open the hub, and nothing of it. */
+const COMMAND = './fremen.sh open'
+const [before, after] = UNSIGNED.split(COMMAND)
+
+/**
+ * All the page shows a browser that isn't signed in: how to open the hub, and nothing of it. The hub's own
+ * sentence, with the command set as one.
+ */
 export const SignedOut = () => (
   <main className="fr fr-signed-out">
     <h1 className="fr-wordmark">Fremen</h1>
-    <p>{UNSIGNED}</p>
-    <p className="quiet">It opens this page signed in. Each code works once, for a minute.</p>
+    <p>
+      {before}
+      <code className="fr-mono">{COMMAND}</code>
+      {after}
+    </p>
+    <p className="quiet">It opens this page signed in. That opening works once, within a minute.</p>
   </main>
 )
 

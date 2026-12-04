@@ -11,6 +11,7 @@ import { start, type SignIn } from './server.ts'
 import { Codes } from './signin/codes.ts'
 import { answering, hold } from './signin/control.ts'
 import { ensureFolder, SignInError, socketPath, stateFolder } from './signin/folder.ts'
+import { STARTING } from './signin/gate.ts'
 import { Sessions, WRITE_EVERY_MS } from './signin/sessions.ts'
 import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
@@ -61,11 +62,23 @@ try {
   // Only once it has the port: a second start that finds it taken never touches the sign-in.
   const folder = stateFolder(process.env, demoPort ? running.port : null)
   ensureFolder(folder)
-  const sessions = Sessions.load(folder)
-  const control = await hold(socketPath(folder), answering(sessions, signIn.codes)).catch(async (error) => {
+  // The socket first, then the file: whoever holds the socket is the only one reading and writing it, so a
+  // ./fremen.sh forget that ends just before is never undone by an older copy.
+  let read: Sessions | null = null
+  const control = await hold(socketPath(folder), (asked) =>
+    read ? answering(read, signIn.codes)(asked) : { error: STARTING },
+  ).catch(async (error) => {
     await running.close()
     throw error
   })
+  let sessions: Sessions
+  try {
+    sessions = read = Sessions.load(folder)
+  } catch (error) {
+    await control.close()
+    await running.close()
+    throw error
+  }
   signIn.sessions = sessions
   const keep = setInterval(() => sessions.flush(), WRITE_EVERY_MS / 4)
   console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it). ./fremen.sh open opens it in a browser.`)

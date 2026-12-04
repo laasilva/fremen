@@ -609,6 +609,25 @@ try {
     if (!document.querySelector('.fr-signed-out')) return 'the page did not say it'
     return /Tomas|Odile|Ines|Orchard|\\$\\d/.test(words) && words
   })()`))
+  check('the token is gone from the browser', await page(`localStorage.getItem('fremen.token')`))
+  for (const width of [1600, 390, 320]) {
+    await size(width, 700)
+    await wait(200)
+    check(`at ${width} wide, a space under the wordmark, room at the sides, and the command on one line`, await page(`(() => {
+      const wrong = []
+      const mark = document.querySelector('.fr-signed-out .fr-wordmark').getBoundingClientRect()
+      const lines = [...document.querySelectorAll('.fr-signed-out p')].map((p) => p.getBoundingClientRect())
+      if (lines[0].top - mark.bottom < 16) wrong.push('wordmark ' + mark.bottom + ', sentence ' + lines[0].top)
+      for (const r of lines) {
+        if (r.left < 16 || r.right > innerWidth - 16) wrong.push('a sentence from ' + r.left + ' to ' + r.right)
+        if (r.width > 361) wrong.push('a sentence ' + r.width + ' wide')
+      }
+      const command = document.querySelector('.fr-signed-out code')
+      if (command.getClientRects().length !== 1) wrong.push('the command breaks')
+      if (getComputedStyle(command).color !== getComputedStyle(command.parentElement).color) wrong.push('the command has its own ink')
+      return wrong
+    })()`))
+  }
 } finally {
   await Promise.race([send('Browser.close'), wait(2000)])
   browser.kill()

@@ -9,7 +9,7 @@ import type { HubState } from './events.ts'
 import { Hub } from './hub.ts'
 import { start, type Running, type SignIn } from './server.ts'
 import { Codes } from './signin/codes.ts'
-import { POLICY, UNSIGNED } from './signin/gate.ts'
+import { POLICY, STARTING, UNSIGNED } from './signin/gate.ts'
 import { Sessions } from './signin/sessions.ts'
 
 const config = parseConfig(
@@ -241,6 +241,31 @@ describe('the sign-in', () => {
           if (status !== 401 || body !== UNSIGNED) wrong.push(`${method} ${path} as ${as}: ${status} ${body.slice(0, 40)}`)
         }
     expect(wrong).toEqual([])
+  })
+
+  it('answers 503, not 401, while it is still reading its sign-in, so a page that reconnects keeps its token', async () => {
+    const sessions = signIn.sessions
+    signIn.sessions = null
+    const code = signIn.codes.make()
+    expect(await ask({ path: '/events' })).toEqual({ status: 503, body: STARTING })
+    expect(await ask({ path: '/agent?name=Ada' })).toEqual({ status: 503, body: STARTING })
+    expect(await send(code)).toEqual({ status: 503, body: STARTING })
+    expect(await ask({ as: null })).toEqual({ status: 200, body: 'the page' })
+    signIn.sessions = sessions
+    expect((await ask({ path: '/agent?name=Ada' })).status).toBe(404)
+    expect((await send(code)).status).toBe(200)
+  })
+
+  it("stays up when it can't keep a browser's sign-in, and says so", async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const code = signIn.codes.make()
+    signIn.sessions!.make = () => {
+      throw new Error('No space left on device.')
+    }
+    expect(await send(code)).toEqual({ status: 500, body: "Fremen couldn't keep the sign-in: its terminal says why." })
+    expect(said).toHaveBeenCalledWith("Fremen couldn't keep a browser's sign-in: No space left on device.")
+    expect((await ask({ path: '/agent?name=Ada' })).status).toBe(404)
+    said.mockRestore()
   })
 
   it("serves the page's own files without it, and only them", async () => {

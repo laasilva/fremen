@@ -85,9 +85,15 @@ The hub keeps the signed-in browsers in `$XDG_STATE_HOME/fremen`, or `~/.local/s
 by you alone, and only as hashes. `./fremen.sh open` and `forget` reach the hub through a socket in the
 same folder.
 
-What it stops: any web page, and any other user of the computer, from reading or acting on the hub.
-What it doesn't stop:
+What it stops: any web page, and any other user of the computer, from reading or acting on the hub,
+but for the one case below about the code. What it doesn't stop:
 
+- Another user of the computer who reads the code while it is opened. The code is in the address given
+  to the program that opens your browser, and to the browser itself when that starts it. On Linux every
+  user can read a program's arguments, unless `/proc` is mounted with `hidepid=2`; on macOS, `ps` shows
+  them. Such a user could spend the code before your browser does, within its minute. If the page then
+  asks to be opened again, `./fremen.sh forget` lists the browsers signed in, and `forget all` signs
+  them all out. On a Linux computer you share with other users, mount `/proc` with `hidepid=2`.
 - Another program run by you. It can read the folder, or open the page as `./fremen.sh` does.
 - A program that takes the port while the hub is stopped. Your browser would then send it the token.
   Start the hub again, and `./fremen.sh forget all` if you think that happened.

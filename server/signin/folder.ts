@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 
 /** Why the hub won't start with its sign-in as it finds it. The message says what to do. */
 export class SignInError extends Error {}
@@ -13,7 +13,9 @@ export const SOCKET_BYTES = 103
  * only. A demo keeps its own, by port, so it never touches the hub's sign-in.
  */
 export function stateFolder(env: NodeJS.ProcessEnv = process.env, demoPort: number | null = null): string {
-  const base = env.XDG_STATE_HOME || join(homedir(), '.local', 'state')
+  // The XDG specification says a relative path there is to be ignored.
+  const set = env.XDG_STATE_HOME
+  const base = set && isAbsolute(set) ? set : join(homedir(), '.local', 'state')
   const folder = join(base, 'fremen')
   return demoPort === null ? folder : join(folder, `demo-${demoPort}`)
 }

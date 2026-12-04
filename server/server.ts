@@ -5,7 +5,7 @@ import type { PageFile } from './files.ts'
 import { ownHosts, refusal } from './guard.ts'
 import type { Hub } from './hub.ts'
 import type { Codes } from './signin/codes.ts'
-import { bodyOf, POLICY, refusedAct, tokenOf, UNSIGNED } from './signin/gate.ts'
+import { bodyOf, POLICY, refusedAct, STARTING, tokenOf, UNSIGNED } from './signin/gate.ts'
 import type { Sessions } from './signin/sessions.ts'
 
 /** The only address the hub listens on. Never 0.0.0.0: the page shows private work. */
@@ -132,17 +132,29 @@ export async function start({
       return response.writeHead(200, { ...HEADERS, 'Content-Type': file.type }).end(file.body)
     }
 
+    // Until the hub has read its sign-in, a token can't be told good or forgotten: saying 401 then would
+    // make a page that reconnects during a restart drop a good one.
+    const sessions = signIn.sessions
+    if (!sessions) return say(503, STARTING)
+
     if (path === '/sign-in') {
       if (request.method !== 'POST') return say(405, 'A code is sent with POST.')
       return void bodyOf(request).then((body) => {
         const code = (body as { code?: unknown } | null)?.code
-        const { sessions, codes } = signIn
-        if (!sessions || !codes.spend(code)) return say(401, UNSIGNED)
-        json(response, { token: sessions.make() })
+        if (!signIn.codes.spend(code)) return say(401, UNSIGNED)
+        let token: string
+        try {
+          token = sessions.make()
+        } catch (error) {
+          // Writing the file failed, on a full disk say. The hub stays up, and its terminal says why.
+          console.error(`Fremen couldn't keep a browser's sign-in: ${(error as Error).message}`)
+          return say(500, "Fremen couldn't keep the sign-in: its terminal says why.")
+        }
+        json(response, { token })
       })
     }
 
-    if (!signIn.sessions?.check(tokenOf(request))) return say(401, UNSIGNED)
+    if (!sessions.check(tokenOf(request))) return say(401, UNSIGNED)
 
     const route = routes[path]
     if (!route) return say(404, 'Not found.')

@@ -3,6 +3,9 @@ import type { IncomingMessage } from 'node:http'
 /** All that a request without a browser's sign-in gets of the hub. */
 export const UNSIGNED = 'Run ./fremen.sh open on the computer that runs the hub.'
 
+/** What a request gets while the hub is still reading its sign-in, as it starts. The page tries again. */
+export const STARTING = 'Fremen is starting: try again in a moment.'
+
 /**
  * The one wall around the token in the page's storage: only the page's own files run, and nothing it
  * fetches leaves the hub. `default-src 'self'` covers scripts, styles and fetches alike, with no inline

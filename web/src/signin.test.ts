@@ -85,6 +85,22 @@ describe('the stream', () => {
     expect(tokenIn(kept)).toBeNull()
   })
 
+  it('keeps the token and tries again while the hub is starting', async () => {
+    const kept = store()
+    kept.setItem('fremen.token', 'T')
+    const answers = [answer(503), stream('event: hub\ndata: {}\n\n')]
+    const heard: string[] = []
+    let next: (() => void) | null = null
+    const get = (async () => answers.shift()!) as typeof fetch
+    follow('/events', (e, d) => heard.push(`${e} ${d}`), () => {}, kept, get, (then) => (next = then))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(tokenIn(kept)).toBe('T')
+    next!()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(heard).toEqual(['hub {}'])
+    expect(tokenIn(kept)).toBe('T')
+  })
+
   it('waits longer each time the hub does not answer, up to five seconds', async () => {
     const waits: number[] = []
     let next: (() => void) | null = null
