@@ -545,6 +545,43 @@ try {
     check(`${light}: nothing moves, with the panel open and in each position of the view`, states.flat())
   }
 
+  console.log('\nThe clock moved on 72 minutes, so that times pass an hour')
+  await media('dark')
+  await option('Reset view')
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const realNow = Date.now, later = 72 * 60_000
+    Date.now = () => realNow() + later
+    const RealDate = Date
+    globalThis.Date = class extends RealDate { constructor(...a) { a.length ? super(...a) : super(realNow() + later) } static now() { return realNow() + later } }
+  ` })
+  await send('Page.reload')
+  for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5`)); i++) await wait(250)
+  await wait(1200)
+  await fit()
+  const nodeWords = await page(`[...document.querySelectorAll('[data-node]')].map((n) => n.textContent)`)
+  check('the page\'s clock is past an hour, so that this looks at the right thing', !nodeWords.some((w) => / · 1 h\b/.test(w)) && nodeWords)
+  check('no node says hours and minutes together', nodeWords.filter((w) => /\d+ h \d+ min/.test(w)))
+  // A tool's name is the one part a node may cut.
+  const cutWords = `[...document.querySelectorAll('[data-node] *')].filter((e) => !e.matches('.tool') && e.children.length === 0 && e.scrollWidth > e.clientWidth + 1).map((e) => e.closest('[data-node]').dataset.node + ': ' + e.textContent)`
+  check('no node cuts its words, but for a tool\'s name', await page(cutWords))
+  await option('Compact')
+  await fit()
+  check('nor in a compact node', await page(cutWords))
+  await option('Reset view')
+  await fit()
+  const heads = []
+  for (const n of all.filter((n) => n.id.startsWith('agent:'))) {
+    await focusNode(n.id)
+    await press('Enter')
+    await wait(400)
+    heads.push(await page(`[document.querySelector('.fr-panel .who'), ...[...document.querySelectorAll('.fr-panel section')].filter((s) => s.querySelector('h3')?.textContent.startsWith('Now'))].filter(Boolean).map((e) => e.textContent).join(' ')`))
+    await press('Escape')
+    await wait(200)
+  }
+  check('each agent\'s panel has a head, so that this looks at the right thing', heads.filter((w) => !/ · /.test(w)))
+  check('no panel\'s head or "Now" says hours and minutes together', heads.filter((w) => /\d+ h \d+ min/.test(w)))
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+
   check('the page threw nothing', errors)
 } finally {
   await Promise.race([send('Browser.close'), wait(2000)])

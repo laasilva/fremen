@@ -1,6 +1,6 @@
 import type { Activity, Status } from '../../server/events.ts'
 import { quietSince } from './Activity.tsx'
-import { duration } from './ago.ts'
+import { roughly } from './ago.ts'
 
 const WORD: Record<Status, string> = {
   busy: 'Working',
@@ -22,11 +22,11 @@ export const Lamp = ({ of }: { of: string }) => <i className={`fr-lamp ${of}`} a
 
 type Props = { status: Status; since: string | null; activity?: Activity | undefined; now: number }
 
-/** A state in words, and since when: "Working · 22 min". */
+/** A state in words, and since when: "Working · 22 min", or "Working · 1 h" past an hour, as a row says it. */
 export function stateWords({ status, since, activity, now }: Props): string {
   const quiet = quietSince(status, activity, now)
   const from = quiet ?? since
-  return `${quiet ? 'Quiet' : WORD[status]}${from ? ` · ${duration(from, now)}` : ''}`
+  return `${quiet ? 'Quiet' : WORD[status]}${from ? ` · ${roughly(from, now)}` : ''}`
 }
 
 export function State(props: Props) {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, AgentDetail, Known, OpenIssue, Reason, Status, Stopped, Turn } from '../../server/events.ts'
 import { doing, wrote } from './Activity.tsx'
-import { ago, clock, duration } from './ago.ts'
+import { clock, duration, roughly, roughlyAgo } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { keyOf } from './kinds.ts'
 import { Part, type Rows } from './PendingKinds.tsx'
@@ -155,14 +155,14 @@ export function WorthKnowing({ known, rows, talk }: { known: Known[]; rows: Rows
         <div>
           {k.reasons.map((r) => (
             <span key={r} className={`fr-tag${r === 'not delivered' ? ' bad' : ''}`}>
-              {r === 'nothing back' ? `Nothing back for ${duration(k.silentSince ?? k.at, now).replace(/ \d+ min$/, '')}` : TAG[r]}
+              {r === 'nothing back' ? `Nothing back for ${roughly(k.silentSince ?? k.at, now)}` : TAG[r]}
             </span>
           ))}{' '}
           <span className="together">
             <button type="button" className="fr-row-title" data-opens={opens} onClick={() => talk(k.with, opens)}>
               With {k.with}
             </button>
-            <span className="fr-mono fr-dim"> · {recent ? ago(k.at, now) : clock(k.at, now)}</span>
+            <span className="fr-mono fr-dim"> · {recent ? roughlyAgo(k.at, now) : clock(k.at, now)}</span>
           </span>
           <div className="fr-words">{k.firstLine}</div>
           {k.more > 0 && <span className="fr-row-facts">and {k.more} more in this conversation</span>}
@@ -204,7 +204,7 @@ export function Turns({ turns: [latest, before], rows, stopped = null }: { turns
       {some.map((c) => (
         <li key={c.id} className="fr-call">
           <span className="fr-mono whole">{c.name}</span>
-          <span className="fr-mono fr-dim">{c.end ? ago(c.at, now) : waits(c) ? `no answer for ${duration(c.at, now)}` : `running ${duration(c.at, now)}`}</span>
+          <span className="fr-mono fr-dim">{c.end ? roughlyAgo(c.at, now) : waits(c) ? `no answer for ${roughly(c.at, now)}` : `running ${roughly(c.at, now)}`}</span>
           {c.words && <q>{c.words}</q>}
         </li>
       ))}

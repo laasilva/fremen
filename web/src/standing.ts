@@ -1,5 +1,5 @@
 import type { NeedsFirst, OpenPull } from '../../server/events.ts'
-import { ago, duration } from './ago.ts'
+import { duration } from './ago.ts'
 
 /** Where a pull request stands, in GitHub's terms and the reader's line. Never "ready". */
 export function standing({ draft, read, changedSinceRead }: OpenPull): string {
@@ -9,13 +9,14 @@ export function standing({ draft, read, changedSinceRead }: OpenPull): string {
   return `${place} · ${word} ${read.by}${read.commit ? ` at ${read.commit}` : ''}${changedSinceRead ? ' · changed since' : ''}`
 }
 
-/** The checks always come with when they ran: a green one can be weeks old. */
-export function checks({ checks: { state, at, dated } }: OpenPull, now: number): string {
+/** The checks always come with when they ran: a green one can be weeks old. A row passes `roughly`. */
+export function checks({ checks: { state, at, dated } }: OpenPull, now: number, long = duration): string {
+  const ago = (iso: string, now: number) => `${long(iso, now)} ago`
   if (state === 'none') return 'No checks'
   if (state === 'pending') {
     if (!at) return 'Checks pending, no date recorded'
     return dated === 'check'
-      ? `Checks pending for ${duration(at, now)}`
+      ? `Checks pending for ${long(at, now)}`
       : `Checks pending, last commit ${ago(at, now)}`
   }
   const word = state === 'passed' ? 'Checks passed' : 'Checks failed'

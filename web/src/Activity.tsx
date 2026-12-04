@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
-import { ago, clock, dateOf, duration, timeOf } from './ago.ts'
+import { clock, dateOf, roughly, roughlyAgo, timeOf } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { Mark } from './Mark.tsx'
 
@@ -27,16 +27,17 @@ const ownName = (tool: string) =>
 
 /**
  * What an agent is doing: a tool's name and time, and nothing a tool was given. The name is a part of
- * its own, because it is the only one a node may cut.
+ * its own, because it is the only one a node may cut. The time is said as a row says it, so it never
+ * takes the room the name needs.
  */
 export function doing(
   activity: Activity | undefined,
   now: number,
 ): [before: string, tool: string, after: string] | null {
   const running = activity?.calls.find((c) => c.end === null)
-  if (running) return ['Running ', ownName(running.name), ` for ${duration(running.at, now)}`]
+  if (running) return ['Running ', ownName(running.name), ` for ${roughly(running.at, now)}`]
   const last = activity?.calls[0]
-  return last ? ['Last tool: ', ownName(last.name), `, ${ago(last.at, now)}`] : null
+  return last ? ['Last tool: ', ownName(last.name), `, ${roughlyAgo(last.at, now)}`] : null
 }
 
 /** Who an idle agent last wrote to. It claims a message sent and none recorded after it, and no more. */
@@ -120,7 +121,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
             {calls.map((c) => (
               <li key={c.at + c.name} className="fr-between fr-mono">
                 <span className="whole">{c.name}</span>{' '}
-                <span className="fr-dim">{c.end ? ago(c.at, now) : `running for ${duration(c.at, now)}`}</span>
+                <span className="fr-dim">{c.end ? roughlyAgo(c.at, now) : `running for ${roughly(c.at, now)}`}</span>
               </li>
             ))}
           </ul>
@@ -137,7 +138,7 @@ export function ActivitySection({ activity, now, talk, turns }: Props) {
                     {/* "From" would say that it arrived. */}
                     {e.out ? `To ${e.with}` : e.failed ? `${e.with} wrote` : `From ${e.with}`}
                   </button>{' '}
-                  <span className="fr-mono fr-dim">{ago(e.at, now)}</span>
+                  <span className="fr-mono fr-dim">{roughlyAgo(e.at, now)}</span>
                   {e.failed && <span className="fr-w-bad"> · Could not be delivered</span>}
                   <span className="fr-mono fr-dim"> · {e.count} in all</span>
                   <div className="fr-words">{e.firstLine}</div>

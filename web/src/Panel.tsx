@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Activity, AgentDetail, Need, OpenIssue, OpenPull, SessionInfo, Spendings, TreeNode } from '../../server/events.ts'
 import { ActivitySection, Conversation } from './Activity.tsx'
 import { About, NowSection, SessionRows, Turns, WorthKnowing, type Talk } from './AgentDetail.tsx'
-import { ago } from './ago.ts'
+import { roughly, roughlyAgo } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { groupParts, itemOf, shortFolder } from './holding.ts'
 import { IssueFacts } from './IssueFacts.tsx'
@@ -27,11 +27,11 @@ export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: num
         {shortName(pull)} · {standing(pull)}
       </span>
       <span className="fr-row-facts">
-        {!failed && `${checks(pull, now)} · `}
-        opened {ago(pull.openedAt, now)}
+        {!failed && `${checks(pull, now, roughly)} · `}
+        opened {roughlyAgo(pull.openedAt, now)}
         {pull.conflicts === null && ' · Conflicts not known yet'}
       </span>
-      {failed && <Trouble>{checks(pull, now)}</Trouble>}
+      {failed && <Trouble>{checks(pull, now, roughly)}</Trouble>}
       {pull.conflicts && <Trouble>Conflicts</Trouble>}
     </>
   )
@@ -184,7 +184,7 @@ export function Panel(props: Props) {
                   <span className="fr-row-title">{p.title}</span>
                   <span className="fr-row-facts">
                     {rows.whose && `${p.agent ?? 'No author named'} · `}
-                    {shortName(p)} · {ago(p.mergedAt, now)}
+                    {shortName(p)} · {roughlyAgo(p.mergedAt, now)}
                   </span>
                 </div>
                 <Out url={p.url} title={p.title} />
