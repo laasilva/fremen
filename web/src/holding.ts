@@ -1,4 +1,4 @@
-import type { Need, Summary, TreeNode } from '../../server/events.ts'
+import type { Need, Summary, TreeNode, Unreleased } from '../../server/events.ts'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -61,6 +61,10 @@ export function summaryParts({ open, trouble, merged }: Summary, forYou: number,
 export const noAuthor = ({ holds }: TreeNode) =>
   `with no author ${holds.pulls.some((p) => p.agent !== null) ? 'in the roster' : 'named'}`
 
+/** "5 merged", or "50+ merged" when GitHub was asked for no more. The node and its panel both say it so. */
+export const mergedSince = (all: Unreleased[]) =>
+  `${all.reduce((n, u) => n + u.merged.length, 0)}${all.some((u) => u.cut) ? '+' : ''} merged`
+
 /** A project's or a group's second line: its agents, and what its own panel lists. */
 export function groupParts(node: TreeNode): Part[] {
   const { children, holds } = node
@@ -75,6 +79,9 @@ export function groupParts(node: TreeNode): Part[] {
     things > 0 && { text: `${count(things, 'thing')} only you can do`, forYou: true },
     holds.pulls.length > 0 && {
       text: `${count(holds.pulls.length, 'pull request')} ${noAuthor(node)}`,
+    },
+    holds.unreleased?.some((u) => u.merged.length > 0) === true && {
+      text: `${mergedSince(holds.unreleased)}, not released`,
     },
   ])
 }

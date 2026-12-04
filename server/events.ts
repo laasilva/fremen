@@ -169,6 +169,17 @@ export type MergedPull = {
   mergedAt: string
 }
 
+/** A repository where a merge releases nothing by itself, and what merged since its last release. */
+export type Unreleased = {
+  repository: string
+  /** Null when it has none yet, and then nothing is listed. */
+  release: { name: string; at: string } | null
+  /** Newest first. */
+  merged: MergedPull[]
+  /** More merged than GitHub was asked for, so these are only the latest. */
+  cut: boolean
+}
+
 /**
  * `open` is a session whose recorded status is neither busy nor idle. `closed` is an agent with no
  * open session. `unknown` is an agent whose sessions haven't been read yet.
@@ -206,6 +217,8 @@ export type Holds = {
   issues: OwnerIssue[]
   /** A closed agent's only, and left out when no draft waits for its read. */
   toRead?: Unread[]
+  /** A project's only, or that of the repositories with none. Left out where no repository releases by hand. */
+  unreleased?: Unreleased[]
 }
 
 /**

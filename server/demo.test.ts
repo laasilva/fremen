@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AgentDetail, HubState, Need, Said, ServerEvents, TreeNode } from './events.ts'
+import { parsePulls } from './github/pulls.ts'
 
 let root: string
 beforeEach(() => void (root = mkdtempSync(join(tmpdir(), 'fremen-test-'))))
@@ -196,8 +197,8 @@ it('has pull requests merged today, even just after midnight', async () => {
   vi.useFakeTimers({ now: new Date(2030, 0, 2, 0, 0, 20), toFake: ['Date'] })
   const sources = await demo(4748)
   try {
-    const merged = (await sources.github([])).matchAll(/"mergedAt":"([^"]+)"/g)
-    const days = [...merged].map(([, at]) => new Date(at!).getDate())
+    const names = sources.config.repositories.map((r) => r.name)
+    const days = parsePulls(await sources.github(), names).merged.map((p) => new Date(p.mergedAt).getDate())
     expect(days.length).toBeGreaterThan(0)
     expect(new Set(days)).toEqual(new Set([2]))
   } finally {
@@ -209,7 +210,7 @@ it('has pull requests merged today, even just after midnight', async () => {
 it('now and then GitHub does not answer', async () => {
   const { demo } = await import('./demo.ts')
   const sources = await demo(4748)
-  const answers = await Promise.allSettled([1, 2, 3].map(() => sources.github([])))
+  const answers = await Promise.allSettled([1, 2, 3].map(() => sources.github()))
   expect(answers.map((a) => a.status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
   await sources.end()
 })

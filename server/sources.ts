@@ -11,7 +11,7 @@ export type Sources = {
   config: Config
   demo: boolean
   sessions: Readers
-  github: (repositories: string[]) => Promise<string>
+  github: () => Promise<string>
   /** Every open issue, which costs more and is asked less often. */
   issues: (repositories: string[]) => Promise<string>
   githubEveryMs: number
@@ -34,7 +34,7 @@ export function machine(directory: string): Sources {
       recorded: (pid) => readRecorded(claudeFolder(), pid),
       check: checkProcess,
     },
-    github: (repositories) => askGitHub(buildQuery(repositories)),
+    github: () => askGitHub(buildQuery(config.repositories)),
     issues: (repositories) => askGitHub(issuesQuery(repositories)),
     githubEveryMs: config.githubEverySeconds * 1000,
     transcripts: claudeFolder(),

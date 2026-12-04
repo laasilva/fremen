@@ -61,7 +61,7 @@ function Row({ rows, id, title, url, look, children }: RowProps) {
 }
 
 /** A state inside a kind, with its count. Closed by rule, it opens in place. */
-export function Part(props: { rows: Rows; name: string; count: number; at: string; closed: boolean; children: ReactNode }) {
+export function Part(props: { rows: Rows; name: string; count: number | string; at: string; closed: boolean; children: ReactNode }) {
   const { rows, name, count, at, closed, children } = props
   const words = (
     <>

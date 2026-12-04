@@ -1,4 +1,4 @@
-import type { MergedPull, NeedsFirst, OpenPull, OwnerIssue, ReadLine } from '../events.ts'
+import type { MergedPull, NeedsFirst, OpenPull, OwnerIssue, ReadLine, Unreleased } from '../events.ts'
 import { startOfDay } from './query.ts'
 
 /** An open pull request as GitHub lists it. What the others and the configuration say of it comes after. */
@@ -8,6 +8,7 @@ export type Pulls = {
   open: ReadPull[]
   merged: MergedPull[]
   issues: OwnerIssue[]
+  unreleased?: Unreleased[]
   /** What the reading leaves out, in one sentence, or null when it is whole. */
   problem: string | null
 }
@@ -162,7 +163,7 @@ function needsFirstOf(p: RawOpen, r: RawRepository): NeedsFirst[] {
   return all.filter((n, i) => all.findIndex((o) => o.name.toLowerCase() === n.name.toLowerCase()) === i)
 }
 
-type RawPull = Written & { number: number; title: string; url: string }
+export type RawPull = Written & { number: number; title: string; url: string }
 export type IssueRef = { number: number; repository: { nameWithOwner: string } }
 export const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}`
 
@@ -214,7 +215,7 @@ const ownerIssue = (repository: string, i: RawRepository['issues']['nodes'][numb
   holdsUp: i.blocking.nodes.filter((b) => b.state === 'OPEN').map(refOf),
 })
 
-const shared = (repository: string, p: RawPull) => ({
+export const shared = (repository: string, p: RawPull) => ({
   repository,
   number: p.number,
   title: p.title,

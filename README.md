@@ -57,7 +57,7 @@ can read what the page shows.
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
-| `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project. Where a pull request's title chooses the release, `releases` gives each first word its release: `{ "fix": "patch", "update": "minor", "feature": "major" }`. Any other word cuts none |
+| `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project. Where a pull request's title chooses the release, `releases` gives each first word its release: `{ "fix": "patch", "update": "minor", "feature": "major" }`. Any other word cuts none. Where a merge releases nothing by itself, `byHand` says how a release is marked instead: `"releases"` for GitHub's own releases, or `{ "tags": "v*" }` for the newest tag of that pattern, where `*` stands for anything. A repository has one of the two, or neither |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
 | `owner` | What the agents' messages call you, such as `["the owner", "Sam"]`. `["the owner"]` when left out. "Worth knowing" looks for it, and the page never shows it |
@@ -158,6 +158,24 @@ issues, and what merged today. A project has all of its repositories', whoever w
   is a key that opens. "For you", "In trouble" and "Blocked" always stand open.
 - "Not started" is a count, and opens by milestone, once there are more than five issues.
 - A row opens its facts, with where each comes from. The arrow opens it on GitHub.
+
+### Not released
+
+In a project with a repository that has `byHand` in the configuration, the panel has "Not released" after
+"Merged today". It says what a release would carry, and nothing in it waits for you, so it is plain ink and
+never in "For you".
+
+- For each such repository: "orchard-app · since v1.4.2" and how many merged since, opening to those pull
+  requests, newest first, and a line with when that release was made.
+- "Since" counts what merged into the repository's main branch after the commit that release was made from.
+  It goes by time, so a release made from another branch is counted as if made from the main branch.
+- With GitHub's releases it is the one GitHub marks as the latest, which leaves out drafts and pre-releases.
+  With tags it is the newest tag of the pattern, of the last 100 that start as the pattern does. `v*` also
+  takes a tag such as `v2.4.0-rc1`; `v*.*.*` doesn't take `v2.4`, and no pattern tells a pre-release apart.
+- The project's node says "5 merged, not released". Only the 50 merged last are asked for, so with more
+  than that it says "50+".
+- A repository with no release yet says "orchard-app · no release yet", opens to nothing, and adds nothing
+  to the node.
 
 ### Which agent has an issue
 

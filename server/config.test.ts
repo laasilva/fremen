@@ -23,15 +23,28 @@ describe('the configuration', () => {
   it('takes a repository with its project, or as plain text with none', () => {
     const repositories = [{ name: 'a/b', project: 'Example' }, { name: 'c/d' }, 'e/f']
     expect(parseConfig(changed({ repositories })).repositories).toEqual([
-      { name: 'a/b', project: 'Example', releases: null },
-      { name: 'c/d', project: null, releases: null },
-      { name: 'e/f', project: null, releases: null },
+      { name: 'a/b', project: 'Example', releases: null, byHand: null },
+      { name: 'c/d', project: null, releases: null, byHand: null },
+      { name: 'e/f', project: null, releases: null, byHand: null },
     ])
   })
 
   it('takes the release that a title\'s first word cuts, for a repository that has them', () => {
     const releases = { fix: 'patch', update: 'minor', feature: 'major' }
     expect(parseConfig(changed({ repositories: [{ name: 'a/b', releases }] })).repositories[0]!.releases).toEqual(releases)
+  })
+
+  it.each([['releases', 'releases'], [{ tags: 'v*' }, { tags: 'v*' }]])('takes how a repository released by hand marks a release: %j', (byHand, read) => {
+    expect(parseConfig(changed({ repositories: [{ name: 'a/b', byHand }] })).repositories[0]!.byHand).toEqual(read)
+  })
+
+  it.each([['tags'], [{ tags: '' }], [{ tags: 'v "1"' }], [{}], [null], [true]])('refuses %j as byHand', (byHand) => {
+    expect(() => parseConfig(changed({ repositories: [{ name: 'a/b', byHand }] }))).toThrow('"byHand" of the repository "a/b"')
+  })
+
+  it('refuses a repository both released by a merge and by hand', () => {
+    const repositories = [{ name: 'a/b', releases: { fix: 'patch' }, byHand: 'releases' }]
+    expect(() => parseConfig(changed({ repositories }))).toThrow('has "releases", where a merge is the release, and "byHand"')
   })
 
   it('takes who reads an agent\'s work, and nobody when it is left out', () => {

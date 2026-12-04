@@ -14,6 +14,7 @@ import { SpendingSection } from './Spending.tsx'
 import { checks, shortName, standing } from './standing.ts'
 import { State } from './State.tsx'
 import type { View } from './steps.ts'
+import { UnreleasedSection } from './Unreleased.tsx'
 import { usePanel } from './usePanel.ts'
 
 /** Its facts in lines: where it stands, its checks and age, and its trouble on a line of its own. */
@@ -192,6 +193,7 @@ export function Panel(props: Props) {
           </ul>
         </section>
       )}
+      {node.holds.unreleased && <UnreleasedSection unreleased={node.holds.unreleased} rows={rows} />}
       {activity && (
         <ActivitySection
           activity={activity}
