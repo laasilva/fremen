@@ -1,11 +1,16 @@
+import { chmodSync, mkdtempSync, rmSync } from 'node:fs'
 import { get, request } from 'node:http'
 import { connect } from 'node:net'
-import { networkInterfaces } from 'node:os'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseConfig } from './config.ts'
 import type { HubState } from './events.ts'
 import { Hub } from './hub.ts'
-import { start, type Running } from './server.ts'
+import { start, type Running, type SignIn } from './server.ts'
+import { Codes } from './signin/codes.ts'
+import { POLICY, UNSIGNED } from './signin/gate.ts'
+import { Sessions } from './signin/sessions.ts'
 
 const config = parseConfig(
   JSON.stringify({
@@ -17,25 +22,46 @@ const config = parseConfig(
 )
 const page = new Map([['/', { type: 'text/html', body: Buffer.from('the page') }]])
 
+const folders: string[] = []
+afterAll(() => folders.forEach((f) => rmSync(f, { recursive: true, force: true })))
+
+/** A sign-in of its own, in a temporary folder, with one browser signed in. */
+function signedIn(now: () => number = Date.now): { signIn: SignIn; token: string } {
+  const folder = mkdtempSync(join(tmpdir(), 'fremen-signin-'))
+  chmodSync(folder, 0o700)
+  folders.push(folder)
+  const sessions = Sessions.load(folder, now)
+  return { signIn: { sessions, codes: new Codes(now) }, token: sessions.make() }
+}
+
 let running: Running
+let signIn: SignIn
+let token: string
+type More = Omit<Parameters<typeof start>[0], 'port' | 'hub' | 'page' | 'signIn'> & { hub?: Hub }
+const begin = (more: More = {}) => {
+  ;({ signIn, token } = signedIn())
+  return start({ port: 0, hub: new Hub(config), page, everyMs: 20, signIn, ...more })
+}
 beforeEach(async () => {
-  running = await start({ port: 0, hub: new Hub(config), page, everyMs: 20 })
+  running = await begin()
 })
 afterEach(() => running.close())
 
-type Asked = { path?: string; method?: string; headers?: Record<string, string> }
+type Asked = { path?: string; method?: string; headers?: Record<string, string>; body?: string; as?: string | null }
 
-/** node:http, because fetch doesn't let a test choose the Host header. */
-const ask = ({ path = '/', method = 'GET', headers = {} }: Asked) =>
+/** node:http, because fetch doesn't let a test choose the Host header. Signed in, unless `as` says otherwise. */
+const ask = ({ path = '/', method = 'GET', headers = {}, body, as = token }: Asked) =>
   new Promise<{ status: number; body: string }>((resolve, reject) => {
-    request({ host: '127.0.0.1', port: running.port, path, method, headers }, (res) => {
-      let body = ''
-      res.on('data', (d) => (body += d))
-      res.on('end', () => resolve({ status: res.statusCode!, body }))
+    const signed = as === null ? {} : { Authorization: `Bearer ${as}` }
+    request({ host: '127.0.0.1', port: running.port, path, method, headers: { ...signed, ...headers } }, (res) => {
+      let said = ''
+      res.on('data', (d) => (said += d))
+      res.on('end', () => resolve({ status: res.statusCode!, body: said }))
     })
       .on('error', reject)
-      .end()
+      .end(body)
   })
+const signed = () => ({ Authorization: `Bearer ${token}` })
 
 describe('who may ask', () => {
   it('answers its own page, as 127.0.0.1 and as localhost', async () => {
@@ -76,12 +102,7 @@ describe('a conversation', () => {
     const said = [{ from: 'Ada', at: '2030-01-01T10:00:00Z', text: 'Hello', failed: false }]
     const asked: string[][] = []
     await running.close()
-    running = await start({
-      port: 0,
-      hub: new Hub(config),
-      page,
-      conversation: async (a, b) => (asked.push([a, b]), said),
-    })
+    running = await begin({ conversation: async (a, b) => (asked.push([a, b]), said) })
     const path = '/conversation?a=Ada&b=Grace%20Hopper'
     expect(JSON.parse((await ask({ path })).body)).toEqual(said)
     expect(asked).toEqual([['Ada', 'Grace Hopper']])
@@ -98,7 +119,7 @@ describe("what an agent's panel asks for", () => {
   it('is answered to the page only, and is nothing for a name the roster does not have', async () => {
     const detail = { sessions: [], reply: 'Both are up.', turns: [], known: [] }
     await running.close()
-    running = await start({ port: 0, hub: new Hub(config), page, agent: async (name) => (name === 'Grace Hopper' ? detail : null) })
+    running = await begin({ agent: async (name) => (name === 'Grace Hopper' ? detail : null) })
     const path = '/agent?name=Grace%20Hopper'
     expect(JSON.parse((await ask({ path })).body)).toEqual(detail)
     expect((await ask({ path: '/agent?name=Stranger' })).status).toBe(404)
@@ -132,7 +153,7 @@ describe('where it listens', () => {
 describe('the stream', () => {
   it("sends the hub's state at once, then again without being asked", async () => {
     const states = await new Promise<HubState[]>((resolve, reject) => {
-      get({ host: '127.0.0.1', port: running.port, path: '/events' }, (res) => {
+      get({ host: '127.0.0.1', port: running.port, path: '/events', headers: signed() }, (res) => {
         let text = ''
         res.on('data', (d) => {
           text += d
@@ -172,9 +193,9 @@ describe('the stream', () => {
       { ...session, id: '1', name: typed, folder: '/work/example/app' },
       { ...session, id: '2', name: 'Ada', folder: '/work/example' },
     ])
-    const own = await start({ port: 0, hub, page, everyMs: 20 })
+    const own = await start({ port: 0, hub, page, everyMs: 20, signIn })
     const sent = await new Promise<string>((resolve, reject) => {
-      get({ host: '127.0.0.1', port: own.port, path: '/events' }, (res) => {
+      get({ host: '127.0.0.1', port: own.port, path: '/events', headers: signed() }, (res) => {
         let text = ''
         res.on('data', (d) => {
           text += d
@@ -191,12 +212,111 @@ describe('the stream', () => {
 
   it('is closed when the hub stops', async () => {
     const ended = new Promise((resolve) =>
-      get({ host: '127.0.0.1', port: running.port, path: '/events' }, (res) => {
+      get({ host: '127.0.0.1', port: running.port, path: '/events', headers: signed() }, (res) => {
         res.resume()
         res.on('close', () => resolve('closed'))
         void running.close()
       }),
     )
     expect(await ended).toBe('closed')
+  })
+})
+
+describe('the sign-in', () => {
+  const own = () => ({ Origin: `http://127.0.0.1:${running.port}` })
+  const send = (code: unknown, headers: Record<string, string> = own()) =>
+    ask({ path: '/sign-in', method: 'POST', as: null, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ code }) })
+
+  it('gives nothing of the hub without it, on every route and on a path that is none, by every method', async () => {
+    await running.close()
+    running = await begin({ standIn: true })
+    const forgotten = signIn.sessions!.make()
+    signIn.sessions!.forget(2)
+    expect(running.routes).toEqual(['/events', '/conversation', '/agent', '/stand-in'])
+    const wrong: string[] = []
+    for (const path of [...running.routes, '/nothing-here', '/agent?name=Ada'])
+      for (const method of ['GET', 'POST'])
+        for (const as of [null, 'not-a-token', forgotten]) {
+          const { status, body } = await ask({ path, method, as })
+          if (status !== 401 || body !== UNSIGNED) wrong.push(`${method} ${path} as ${as}: ${status} ${body.slice(0, 40)}`)
+        }
+    expect(wrong).toEqual([])
+  })
+
+  it("serves the page's own files without it, and only them", async () => {
+    expect(await ask({ as: null })).toEqual({ status: 200, body: 'the page' })
+    expect((await ask({ as: null, method: 'POST' })).status).toBe(405)
+  })
+
+  it('takes a code once, for a token that then opens the hub', async () => {
+    const code = signIn.codes.make()
+    const first = await send(code)
+    expect(first.status).toBe(200)
+    const given = (JSON.parse(first.body) as { token: string }).token
+    expect(given).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect((await ask({ path: '/agent?name=Ada', as: given })).status).toBe(404)
+    expect(await send(code)).toEqual({ status: 401, body: UNSIGNED })
+    expect(signIn.sessions!.list()).toHaveLength(2)
+  })
+
+  it('takes no code after a minute, nor after five wrong ones', async () => {
+    let now = Date.parse('2030-01-01T10:00:00Z')
+    await running.close()
+    ;({ signIn, token } = signedIn(() => now))
+    running = await start({ port: 0, hub: new Hub(config), page, signIn })
+    const late = signIn.codes.make()
+    now += 60_001
+    expect((await send(late)).status).toBe(401)
+    const tried = signIn.codes.make()
+    for (let i = 0; i < 5; i++) expect((await send('wrong')).status).toBe(401)
+    expect((await send(tried)).status).toBe(401)
+  })
+
+  it('refuses a code sent by another page, and that spends none of its tries', async () => {
+    const code = signIn.codes.make()
+    for (const Origin of ['https://other.example', 'http://127.0.0.1:1', 'null'])
+      for (let i = 0; i < 5; i++) expect((await send('wrong', { Origin })).status).toBe(403)
+    expect((await send(code)).status).toBe(200)
+  })
+
+  it('lets the stand-in act be done only by the signed-in page, with every part of an act', async () => {
+    await running.close()
+    running = await begin({ standIn: true })
+    const act = { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${running.port}`, 'Sec-Fetch-Site': 'same-origin' }
+    const tryIt = (headers: Record<string, string>, more: Partial<Asked> = {}) =>
+      ask({ path: '/stand-in', method: 'POST', headers, body: '{}', ...more })
+    expect(await tryIt(act)).toEqual({ status: 200, body: '{"done":true}' })
+    const without = (name: keyof typeof act) => Object.fromEntries(Object.entries(act).filter(([k]) => k !== name))
+    expect((await tryIt(without('Content-Type'))).status).toBe(403)
+    expect((await tryIt(without('Origin'))).status).toBe(403)
+    expect((await tryIt(without('Sec-Fetch-Site'))).status).toBe(403)
+    expect((await tryIt({ ...act, 'Sec-Fetch-Site': 'same-site' })).status).toBe(403)
+    expect((await tryIt({ ...act, 'Content-Type': 'text/plain' })).status).toBe(403)
+    expect((await tryIt({ ...act, Origin: 'https://other.example' })).status).toBe(403)
+    expect((await tryIt(act, { as: null })).status).toBe(401)
+    expect((await tryIt(act, { method: 'GET' })).status).toBe(405)
+  })
+
+  it('carries the policy that keeps every script but its own off the page', async () => {
+    const answer = await new Promise<string | undefined>((resolve) =>
+      get({ host: '127.0.0.1', port: running.port, path: '/' }, (res) => (res.resume(), resolve(res.headers['content-security-policy'] as string | undefined))),
+    )
+    expect(answer).toBe(POLICY)
+    expect(answer).toMatch(/^default-src 'self';/)
+    expect(answer).not.toMatch(/unsafe|\*|https?:|-src(?<!default-src)/)
+  })
+
+  it('writes nothing of a code, a token or a request anywhere it could be read', async () => {
+    const out = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'info')]
+    const writes = [vi.spyOn(process.stdout, 'write'), vi.spyOn(process.stderr, 'write')]
+    const code = signIn.codes.make()
+    await send('wrong')
+    await send(code)
+    await ask({ path: '/events', as: 'not-a-token' })
+    await ask({ path: '/agent?name=Ada', as: null })
+    const said = [...out, ...writes].flatMap((spy) => spy.mock.calls.map((c) => String(c[0])))
+    for (const spy of [...out, ...writes]) spy.mockRestore()
+    expect(said.filter((s) => s.includes(code) || s.includes(token) || s.includes('/sign-in'))).toEqual([])
+    expect(said).toEqual([])
   })
 })

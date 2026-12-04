@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Activities, Need, Summary, TreeNode } from '../../server/events.ts'
 import { readPage } from '../../server/files.ts'
 import { Hub } from '../../server/hub.ts'
+import { Codes } from '../../server/signin/codes.ts'
 import { start, type Running } from '../../server/server.ts'
 import { cssOf, readTokens, TARGET } from '../tokens.ts'
 import { isWorking, nodeClass, NodeText, readout, Trace } from './Canvas.tsx'
@@ -174,7 +175,7 @@ describe('the built page', () => {
       prices: null,
       owner: [],
       roster: [{ name: 'Ada', role: 'Planner', project: null, plans: true }],
-    }), page: page() })
+    }), page: page(), signIn: { sessions: null, codes: new Codes() } })
   }, 60_000)
   afterAll(async () => {
     await running.close()
