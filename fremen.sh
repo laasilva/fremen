@@ -152,18 +152,23 @@ demo_flag=""
 [ "$demo" = yes ] && demo_flag="--demo=$demo_port"
 
 # Opens an address in this computer's browser. Fails when there is none to open from here.
+# Opens an address in the browser of Windows, keeping all of it, the part after "#" too. Never through
+# explorer.exe, which opens a folder for an address it can't read and says 1 either way.
+open_on_windows() {
+  # WSL puts Windows' own programs on the PATH. The address holds only a port and a code of letters,
+  # digits, "-" and "_", so it can't end the quotes.
+  if command -v powershell.exe >/dev/null &&
+    powershell.exe -NoProfile -NonInteractive -Command "try { Start-Process '$1' -ErrorAction Stop } catch { exit 1 }"; then
+    return 0
+  fi
+  command -v rundll32.exe >/dev/null && rundll32.exe url.dll,FileProtocolHandler "$1"
+}
+
 open_browser() {
-  if grep -qi microsoft /proc/version 2>/dev/null; then
+  if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; then
     # Windows needs a moment before it forwards a new port to WSL.
     sleep 1
-    if command -v wslview >/dev/null; then
-      wslview "$1"
-    elif command -v explorer.exe >/dev/null; then
-      # explorer.exe says 1 when it has opened the address too, so only a missing one fails.
-      explorer.exe "$1" || true
-    else
-      /mnt/c/Windows/explorer.exe "$1" || true
-    fi
+    open_on_windows "$1"
   elif [ "$(uname -s)" = Darwin ]; then
     open "$1"
   elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
@@ -188,10 +193,13 @@ open_signed_in() {
     echo "${said:-The hub gave no code to open its page with.}" >&2
     return 1
   fi
+  # What an opener says may hold the address, so none of it reaches the terminal.
   if ! open_browser "http://127.0.0.1:$1/#open=$code" >/dev/null 2>&1; then
-    echo "No browser can be opened from here: run ./fremen.sh open from a terminal of the desktop." >&2
+    echo "No browser can be opened from here: run ./fremen.sh open from a terminal of the desktop, or see \"When no page opens\" in the README." >&2
     return 1
   fi
+  # An opener can't say whether a page opened, so the next step is said either way.
+  echo "If no Fremen page opened, run ./fremen.sh open again, or see \"When no page opens\" in the README."
 }
 
 # Opening and forgetting need the Node found above, and nothing that follows.

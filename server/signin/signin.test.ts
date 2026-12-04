@@ -125,6 +125,19 @@ describe('the one-time code', () => {
     expect(codes.spend(replaced)).toBe(false)
     expect(codes.spend({ not: 'a code' })).toBe(false)
   })
+  it('is given afresh at once when one went to an opener that opened nothing, and the lost one is dead', () => {
+    let now = 0
+    const codes = new Codes(() => now)
+    const lost = codes.make()
+    now += 1000
+    const fresh = codes.make()
+    expect(codes.spend(lost)).toBe(false)
+    expect(codes.spend(fresh)).toBe(true)
+    // Left alone, a lost code is dead after its minute however it is sent.
+    const unused = codes.make()
+    now += CODE_MS + 1
+    expect(codes.spend(unused)).toBe(false)
+  })
 })
 
 describe("the hub's socket", () => {
