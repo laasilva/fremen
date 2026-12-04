@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -192,6 +192,39 @@ describe("the hub's socket", () => {
       await new Promise((resolve) => dead.once('exit', resolve))
     }
     expect(readdirSync(f)).toEqual(['hub.sock'])
+  })
+
+  /** A socket at the path, left as a process that died leaves it. */
+  const leftAt = async (path: string) => {
+    const child = spawn(process.execPath, ['-e', `require('net').createServer().listen(${JSON.stringify(path)}, () => console.log('up'))`])
+    await new Promise((resolve) => child.stdout.once('data', resolve))
+    child.kill('SIGKILL')
+    await new Promise((resolve) => child.once('exit', resolve))
+  }
+
+  it('removes a private name a crash left in the folder, once it holds the path', async () => {
+    const f = folder()
+    await leftAt(join(f, '.0a1b2c3'))
+    await leftAt(join(f, '.fedcba9'))
+    const held = await hold(socketPath(f), () => ({ error: '' }))
+    expect(readdirSync(f)).toEqual(['hub.sock'])
+    await held.close()
+  })
+
+  it('leaves alone what it did not make: another name, a file, a link, the sessions file', async () => {
+    const f = folder()
+    Sessions.load(f).make()
+    await leftAt(join(f, 'other.sock'))
+    await leftAt(join(f, '.1234567x'))
+    writeFileSync(join(f, '.2345678'), 'a file, not a socket')
+    await leftAt(join(f, 'target.sock'))
+    symlinkSync(join(f, 'target.sock'), join(f, '.3456789'))
+    const before = readdirSync(f).toSorted()
+    expect(before).toEqual(['.1234567x', '.2345678', '.3456789', 'other.sock', 'sessions', 'target.sock'])
+    const held = await hold(socketPath(f), () => ({ error: '' }))
+    expect(readdirSync(f).toSorted()).toEqual([...before, 'hub.sock'].toSorted())
+    await held.close()
+    expect(readdirSync(f).toSorted()).toEqual(before)
   })
 
   it('removes only its own socket when it lets go', async () => {
