@@ -79,5 +79,6 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L73 | 2026-12-03 | A closed reader's frame is plain unless its own pull requests colour it; the amber block carries the wait. Corrects the drawing of L49, following the owner's rule for a node's colour. | Design |
 | L74 | 2026-12-03 | "Reset view" leaves "Notices" as it is, and the menu's order says so: the four options, "Reset view", a line, "Notices". | Design |
 | L75 | 2026-12-03 | A browser question closed without an answer has its own sentence, not the refusal's. No second notice for a thing that leaves and comes back while the page is open. | Design |
+| L76 | 2026-12-03 | "Notices" is "Off" with one of three sentences: refused; no answer, in words that hold whether or not the browser was asked in this visit; and a browser that can't raise a notice. Replaces the sentence of L75, which was too narrow. Asked for on the second read of #77. | Design |
 
-The next number is L76.
+The next number is L77.

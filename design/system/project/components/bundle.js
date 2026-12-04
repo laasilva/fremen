@@ -397,7 +397,8 @@
       still('Off until turned on. The browser asks its question then, once, and not when the page opens. "Reset view" leaves it as it is.') +
       Facts([
         ['Refused', 'Your browser doesn\'t let this page show notices. Its settings for this page change that.'],
-        ['No answer', 'The browser\'s question was closed without an answer. "On" asks again.']
+        ['No answer', 'The browser has given no answer. "On" asks it.'],
+        ['Can\'t', 'This browser can\'t show notices for this page.']
       ]) +
       SectionHeading('The tab') +
       '<div class="fr-mono">(10) Fremen</div>' +

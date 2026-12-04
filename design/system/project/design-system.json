@@ -17,8 +17,8 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-03T17:22:00Z",
+  "at": "2026-12-03T17:33:07Z",
   "via": "Claude Code",
-  "note": "Corrections from the reads of the builds: a row is one thing to press, waits without minutes, a closed reader keeps its own colour, and the notice has a sentence for a question left unanswered."
+  "note": "The three sentences under \"Notices\" when it is off: refused, no answer, and a browser that cannot."
  }
 }
