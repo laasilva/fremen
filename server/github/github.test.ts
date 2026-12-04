@@ -3,7 +3,7 @@ import { parseConfig } from '../config.ts'
 import type { TreeNode } from '../events.ts'
 import { Hub } from '../hub.ts'
 import { canMerge } from '../needs.ts'
-import { agentOf, needsFirst, parsePulls, readLineOf } from './pulls.ts'
+import { agentOf, needsFirst, needsLine, parsePulls, readLineOf } from './pulls.ts'
 import { buildQuery, startOfDay } from './query.ts'
 
 // Every description, comment and repository here is invented.
@@ -22,7 +22,13 @@ const raw = (change: object = {}) => ({
   body: 'Agent: Grace\n\nCloses #3',
   authorAssociation: 'OWNER',
   mergeable: 'MERGEABLE',
-  closingIssuesReferences: { nodes: [] },
+  baseRefName: 'main',
+  headRefName: 'scale-a-recipe',
+  isCrossRepository: false,
+  additions: 96,
+  deletions: 12,
+  changedFiles: 4,
+  timelineItems: { nodes: [] },
   comments: { nodes: [] },
   commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
   ...change,
@@ -33,16 +39,15 @@ const answer = (
   merged: object[] = [],
   totalCount = open.length,
   issues: object[] = [],
-  assigned: number[] = [],
 ) =>
   JSON.stringify({
     data: {
       r0: {
         nameWithOwner: APP,
+        defaultBranchRef: { name: 'main' },
         open: { totalCount, nodes: open },
         merged: { nodes: merged },
         issues: { totalCount: issues.length, nodes: issues },
-        assigned: { nodes: assigned.map((number) => ({ number })) },
       },
     },
   })
@@ -255,16 +260,8 @@ describe('an open pull request', () => {
 
 describe('an issue for the owner', () => {
   const ref = (number: number, state = 'OPEN') => ({ number, state, repository: { nameWithOwner: APP } })
-  const issue = (body: string, blocking: object[] = [], open: object[] = [], assigned: number[] = []) =>
-    parse(
-      answer(
-        open,
-        [],
-        open.length,
-        [{ ...raw({ number: 20 }), body, blocking: { nodes: blocking } }],
-        assigned,
-      ),
-    ).issues[0]!
+  const issue = (body: string, blocking: object[] = []) =>
+    parse(answer([], [], 0, [{ ...raw({ number: 20 }), body, blocking: { nodes: blocking } }])).issues[0]!
 
   it('is a decision when it has a "Decide first" section, with its own recommendation lines', () => {
     const body = '## Decide first\n\n- How long?\n\nRecommendation: 30 days.\r\n\nA Recommendation: not one'
@@ -279,10 +276,8 @@ describe('an issue for the owner', () => {
     expect(issue('## Decide first\n\nAgent: Grace').agent).toBeNull()
   })
 
-  it('holds up only open issues that are assigned or that an open pull request closes', () => {
-    const closes = raw({ closingIssuesReferences: { nodes: [ref(2)] } })
-    const blocking = [ref(1), ref(2), ref(3), ref(4, 'CLOSED')]
-    expect(issue('', blocking, [closes], [1, 4]).holdsUp).toEqual([`${APP}#1`, `${APP}#2`])
+  it('holds up the open issues GitHub records as blocked by it, and no closed one', () => {
+    expect(issue('', [ref(1), ref(2), ref(4, 'CLOSED')]).holdsUp).toEqual([`${APP}#1`, `${APP}#2`])
   })
 })
 
@@ -293,10 +288,61 @@ describe('what a description says must merge first', () => {
     ['Needs #38 and #40 first.', [`${APP}#38`, `${APP}#40`]],
     ['Needs #62, other-org/api#63 and #64 first', [`${APP}#62`, 'other-org/api#63', `${APP}#64`]],
     ['needs #1, #2, and\n#3 first', [`${APP}#1`, `${APP}#2`, `${APP}#3`]],
+    ['Needs example-api#3 first', ['example-org/example-api#3']],
     ['Needs #10 and a review first', []],
     ['Needs #10.', []],
     ['Part of #10', []],
   ])('%o: %j', (text, names) => expect(needsFirst(text, APP)).toEqual(names))
+})
+
+describe('the fixed line `Needs first:`', () => {
+  it.each([
+    ['Agent: Grace\nNeeds first: #44, #46.', [`${APP}#44`, `${APP}#46`]],
+    ['Agent: Grace\r\n\r\nNeeds first: other-org/api#70.', ['other-org/api#70']],
+    ['Agent: Grace\n\nCloses #3\n\nNeeds first: #44 and #46', [`${APP}#44`, `${APP}#46`]],
+    ['Agent: Grace\nNeeds first: example-api#70, #71.', ['example-org/example-api#70', `${APP}#71`]],
+    ['Agent: Grace\nIt says "Needs first: #44."', []],
+    ['Agent: Grace\nNeeds first: nothing.', []],
+  ])('%o: %j', (body, names) => expect(needsLine(comment(body), APP)).toEqual(names))
+
+  it('counts only from an account the repository let in', () => {
+    expect(needsLine(comment('Agent: Grace\nNeeds first: #44.', 1, 'CONTRIBUTOR'), APP)).toEqual([])
+  })
+})
+
+describe('what a pull request needs first', () => {
+  const stacked = (change: object, under: object = {}) =>
+    parse(answer([raw({ number: 8, headRefName: 'below', ...under }), raw({ createdAt: day(2), ...change })])).open[1]!.needsFirst
+
+  it('is the one whose branch is its base, and what its description names, each once', () => {
+    const body = 'Agent: Grace\nNeeds first: #8, #9.\n\nNeeds #9 and #10 first.'
+    expect(stacked({ baseRefName: 'below', body })).toEqual([
+      { name: `${APP}#8`, from: 'base' },
+      { name: `${APP}#9`, from: 'line' },
+      { name: `${APP}#10`, from: 'words' },
+    ])
+  })
+
+  it('is not the one a fork proposes from a branch of the same name', () => {
+    expect(stacked({ baseRefName: 'below' }, { isCrossRepository: true })).toEqual([])
+  })
+
+  it('is not the one that proposes the main branch to another', () => {
+    expect(stacked({}, { headRefName: 'main', baseRefName: 'release' })).toEqual([])
+  })
+})
+
+describe('the size of a pull request, and since when it is out of draft', () => {
+  it('are as GitHub has them', () => {
+    const left = { timelineItems: { nodes: [{ createdAt: day(3) }] } }
+    expect(one({ isDraft: false, ...left })).toMatchObject({ size: { added: 96, removed: 12, files: 4 }, outOfDraftAt: day(3) })
+  })
+
+  it('is since it was opened when it never was a draft, and not at all while it is one', () => {
+    expect(one({ isDraft: false }).outOfDraftAt).toBe(day(1))
+    // It went back to draft after it had left it.
+    expect(one({ isDraft: true, timelineItems: { nodes: [{ createdAt: day(3) }] } }).outOfDraftAt).toBeNull()
+  })
 })
 
 describe('what is asked', () => {

@@ -57,7 +57,7 @@ can read what the page shows.
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
 | `workspaceFolders` | The folders whose sessions the hub may show, starting with `/` or `~/` |
-| `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project |
+| `repositories` | The GitHub repositories it watches: each an object with its `name`, as `owner/name`, and its `project`, as in the roster. A pull request that names no agent of the roster hangs under that project. Plain `owner/name` text works too, and has no project. Where a pull request's title chooses the release, `releases` gives each first word its release: `{ "fix": "patch", "update": "minor", "feature": "major" }`. Any other word cuts none |
 | `githubEverySeconds` | How often it asks GitHub, 60 or more. 120 when left out. Everyone on one GitHub account shares its hourly limit |
 | `prices` | List prices for the estimate in money: their `date`, and for each of `models` its `input`, `write5m`, `write1h`, `read` and `output`. Leave it out to show tokens only |
 | `owner` | What the agents' messages call you, such as `["the owner", "Sam"]`. `["the owner"]` when left out. "Worth knowing" looks for it, and the page never shows it |
@@ -167,7 +167,7 @@ the agents can share one account. An agent writes the line when it takes an issu
 hands the issue back.
 
 One that also waits for you is in that agent's solid amber count, beside its pull requests for you, and
-"Needs you" opens that agent's panel. Its project lists it too, with the agent's name, and doesn't count it
+its row in "For you" moves the canvas to that agent. Its project lists it too, with the agent's name, and doesn't count it
 on its node. It changes no colour.
 
 Every open issue is asked for at every fifth look at GitHub, because each such question costs about three
@@ -197,19 +197,26 @@ bar, from a pull request or a conversation to its row, and from the panel to its
 
 ### What needs you
 
-"Needs you" in the bar lists what waits for you, in this order. Each item opens the panel of the agent
-or the project that holds it, and "Next thing for you" goes on to the next.
+"Needs you" in the bar opens "For you", the list of what waits for you, in the order to do it. A row opens its
+facts, the canvas moves to the agent or the project that holds it, and "‹" and "›" go through the list.
 
-1. **Decisions that hold up work:** an issue labelled `needs: owner` that blocks an open issue somebody
-   has been assigned, or that an open pull request closes.
-2. **Pull requests to merge:** out of draft, with a reader's `Read: can leave draft.` on its last
-   commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no conflict. Any reader whose latest line asks
-   for changes holds it back. A repository with no checks says "No
-   checks" and still counts. One whose description says `needs #N first` (or `needs #N and #M first`) comes after those.
-3. **Only you can do:** an issue labelled `needs: owner` with no "Decide first" section.
-4. **Other decisions,** folded to one line.
+**To merge** has the pull requests that are out of draft, with a reader's `Read: can leave draft.` on the last
+commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no
+conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
 
-An issue's own lines that start with `Recommendation:` show under it.
+- They are in the order they can be merged: by repository, the one with the oldest first; inside one, a stack
+  from the bottom up, and then the one that left draft first. A repository comes after another that it needs.
+- A pull request needs another when its base is that one's branch, when its description has a line
+  `Needs first: #41, owner/name#70.`, or when it says `needs #N first`. The repository's main branch and a
+  branch of a fork are never such a base.
+- Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
+- In a repository with `releases` in the configuration, it also says what its title would cut.
+
+**To decide** has the issues labelled `needs: owner` with a "Decide first" section. The ones that hold up the most
+open issues come first, and then the oldest. Only what GitHub records as blocked by it counts. An issue's own
+lines that start with `Recommendation:` show under it.
+
+**Only you can do** has the other issues labelled `needs: owner`, the oldest first.
 
 `npm test` runs the tests and `npm run typecheck` checks the types.
 

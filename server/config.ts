@@ -1,14 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
+import type { Release } from './events.ts'
 
 export const CONFIG_FILE = 'fremen.config.json'
 
 /** `project` is null for an agent who works across every project, and for the planner. */
 export type Agent = { name: string; role: string; project: string | null; plans: boolean }
 
-/** `project` is null when the configuration doesn't tie the repository to one. */
-export type Repository = { name: string; project: string | null }
+/**
+ * `project` is null when the configuration doesn't tie the repository to one. `releases` is the release
+ * that a title's first word cuts, by that word, or null where titles choose none.
+ */
+export type Repository = { name: string; project: string | null; releases?: Record<string, Release> | null }
 
 /** US dollars for a million tokens. `write5m` and `write1h` write the cache, and `read` reads it. */
 export type Price = { input: number; write5m: number; write1h: number; read: number; output: number }
@@ -52,6 +56,15 @@ function folder(value: unknown, home: string): string {
   return resolve(path)
 }
 
+const RELEASES: unknown[] = ['patch', 'minor', 'major'] satisfies Release[]
+
+function releasesOf(raw: unknown, repository: string): Record<string, Release> | null {
+  if (raw === undefined) return null
+  if (!isRecord(raw) || Object.keys(raw).length === 0 || !Object.entries(raw).every(([word, cuts]) => /^\w+$/.test(word) && RELEASES.includes(cuts)))
+    fail(`the "releases" of the repository "${repository}" must give a title's first word its release, as { "fix": "patch" }: patch, minor or major`)
+  return raw as Record<string, Release>
+}
+
 const KINDS = ['input', 'write5m', 'write1h', 'read', 'output'] as const
 
 function pricesOf(raw: unknown): Prices | null {
@@ -86,12 +99,12 @@ export function parseConfig(text: string, home = homedir()): Config {
   if (folders.length === 0) fail('"workspaceFolders" must name at least one folder')
 
   const repositories = list(raw, 'repositories').map((r): Repository => {
-    const { name, project = null } = isRecord(r) ? r : { name: r }
+    const { name, project = null, releases } = isRecord(r) ? r : { name: r, releases: undefined }
     if (!isText(name) || !/^[\w.-]+\/[\w.-]+$/.test(name))
       fail('every entry of "repositories" must be owner/name, or an object with that as its "name"')
     if (project !== null && !isText(project))
       fail(`the "project" of the repository "${name}" must be a project's name`)
-    return { name, project }
+    return { name, project, releases: releasesOf(releases, name) }
   })
 
   const every = raw.githubEverySeconds ?? 120

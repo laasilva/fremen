@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react'
+import type { ReactNode } from 'react'
 import type { Need, OpenPull } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Words } from './Canvas.tsx'
@@ -29,9 +29,6 @@ export type Rows = {
   now: number
   /** In an agent's panel every row is that agent's, so none says whose it is. */
   whose: boolean
-  /** The item "Needs you" opened the panel at. */
-  item: string | null
-  shown: Ref<HTMLLIElement>
   open: (id: string) => void
   /** The states and milestones that were opened in place. */
   opened: Set<string>
@@ -49,9 +46,8 @@ type RowProps = {
 
 /** A title that opens its facts in the panel, its facts in a line or two, and an arrow to GitHub. */
 function Row({ rows, id, title, url, look, children }: RowProps) {
-  const here = id === rows.item
   return (
-    <li ref={here ? rows.shown : undefined} aria-current={here || undefined} className={`fr-row${look}`}>
+    <li className={`fr-row${look}`}>
       <div>
         {look === ' you' && <ForYou text="for you" />}{' '}
         <button type="button" className="fr-row-title" data-opens={id} onClick={() => rows.open(id)}>

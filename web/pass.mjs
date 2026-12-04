@@ -92,7 +92,8 @@ async function click(x, y) {
 const FOCUSED = `(() => {
   const e = document.activeElement
   if (!e || e === document.body) return null
-  const r = e.getBoundingClientRect(), style = getComputedStyle(e)
+  // The title of a row is its key, and the frame is round the row.
+  const r = e.getBoundingClientRect(), style = getComputedStyle(e, e.matches('button.fr-row-title') ? '::after' : undefined)
   const at = document.elementFromPoint(r.left + Math.min(r.width / 2, 40), r.top + r.height / 2)
   const name = (e.getAttribute('aria-label') ?? e.textContent).trim().replace(/\\s+/g, ' ').slice(0, 60)
   return {
@@ -316,14 +317,91 @@ try {
   check('each row opens what it is about', lost.inside)
   check('Escape goes back to the row, and then to the node', lost.back)
 
+  console.log('\n"For you"')
+  await fit()
+  const middle = (what) => page(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+  const key = await middle('[data-needs]')
+  await click(key.x, key.y)
+  check('a click on "Needs you" opens it', (await panel()) !== 'For you' && `it opened ${await panel()}`)
+  await click(key.x, key.y)
+  check('and another closes it', await panel())
+  await page(`document.querySelector('[data-needs]').focus()`)
+  await press('Enter')
+  await wait(500)
+  const listed = await walk(false)
+  check('what the keyboard is on can be seen, and has its outline', unseen(listed))
+  const rows = listed.filter((f) => f.id && f.tag === 'BUTTON')
+  check('its key says how many rows it has', !(await page(`document.querySelector('[data-needs]').textContent.endsWith(' ${rows.length}')`)) && `it has ${rows.length}`)
+  check('no words of it are cut', await page(`[...document.querySelectorAll('.fr-panel, .fr-panel *')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0 && getComputedStyle(e).display !== 'inline').map((e) => e.className + ': ' + e.textContent.slice(0, 40))`))
+  const strayed = []
+  const ringed = () => page(`(() => {
+    const e = document.querySelector('[data-node][aria-pressed=true]')
+    if (!e) return null
+    const r = e.getBoundingClientRect(), c = document.querySelector('.fr-canvas').getBoundingClientRect()
+    return { id: e.dataset.node, whole: r.left >= c.left && r.right <= c.right && r.top >= c.top && r.bottom <= c.bottom }
+  })()`)
+  for (const [i, r] of rows.entries()) {
+    await page(`document.querySelector('.fr-panel [data-opens="' + CSS.escape(${JSON.stringify(r.id)}) + '"]').focus()`)
+    await press('Enter')
+    await wait(500)
+    const at = await focused()
+    const place = await page(`document.querySelector('.steps [role=status]').textContent`)
+    const ring = await ringed()
+    if (at?.name !== '‹ For you' || place !== `${i + 1} of ${rows.length}` || !ring?.whole) strayed.push(`${r.name}: ${at?.name}, ${place}, ${JSON.stringify(ring)}`)
+    await press('Escape')
+    await wait(250)
+    const back = await focused()
+    if (back?.id !== r.id) strayed.push(`${r.name}: Escape went to ${back?.name ?? 'nowhere'}`)
+  }
+  check('each row opens its facts with its place and its node ringed in view, and Escape goes back to the row', strayed)
+  await page(`document.querySelector('.fr-panel [data-opens]').focus()`)
+  await press('Enter')
+  await wait(300)
+  await page(`document.querySelector('[aria-label=Next]').focus()`)
+  const through = []
+  for (let i = 0; i < rows.length; i++) {
+    through.push(await panel())
+    await press('Enter')
+    await wait(400)
+    if ((await focused())?.name !== 'Next') through.push('the keyboard left the key')
+  }
+  check('"›" goes through the list in its order and back to the first, and keeps the keyboard', JSON.stringify([...through, await panel()]) !== JSON.stringify([...rows.map((r) => r.name), rows[0].name]) && through)
+  for (const b of [1, 2]) {
+    await page(`document.querySelector('[aria-label=Previous]').click()`)
+    await wait(300)
+  }
+  const last = await panel()
+  await accessible('The facts of a thing for you')
+  await press('Escape')
+  await wait(250)
+  const on = await focused()
+  check('"‹ For you" goes back to the row of the thing that was open, not the one first opened', on?.name !== last || on.hidden ? `it went to ${on?.name}, from ${last}` : on.name === rows[0].name && 'that was the first')
+  check('a press anywhere on a row opens it, and its arrow stays a link', await (async () => {
+    const wrong = []
+    for (const line of ['.fr-row-facts', '.fr-row-state']) {
+      await page(`document.querySelector('.fr-panel .fr-row ${line}').scrollIntoView({ block: 'center' })`)
+      const at = await middle(`.fr-panel .fr-row ${line}`)
+      await click(at.x, at.y)
+      if ((await panel()) !== rows[0].name) wrong.push(`${line} opened ${await panel()}`)
+      await press('Escape')
+      await wait(250)
+    }
+    if (!(await page(`(() => { const a = document.querySelector('.fr-panel .fr-row-out'), r = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) })()`))) wrong.push('the arrow is under the row')
+    return wrong
+  })())
+  await accessible('The list of "For you"')
+  await press('Escape')
+  await wait(300)
+  check('Escape closes it, and the keyboard is on "Needs you"', !(await page(`document.activeElement.matches('[data-needs]') && !document.querySelector('.fr-panel')`)))
+
   console.log("\nWhat a screen reader is told: the browser's accessibility tree, not a screen reader")
   await fit()
   await accessible('The canvas')
-  await page(`document.querySelectorAll('.drop').forEach((d) => d.removeAttribute('name')), document.querySelectorAll('.drop, .rest').forEach((d) => (d.open = true))`)
+  await page(`document.querySelectorAll('.drop').forEach((d) => d.removeAttribute('name')), document.querySelectorAll('.drop').forEach((d) => (d.open = true))`)
   await wait(200)
   const open = await accessible('The lists of the bar, open')
   check('a pressed key is told as pressed', !open.some((n) => n.role === 'button' && n.pressed === 'true'))
-  await page(`document.querySelectorAll('.drop, .rest').forEach((d) => (d.open = false)), document.querySelectorAll('.drop').forEach((d) => d.setAttribute('name', 'bar'))`)
+  await page(`document.querySelectorAll('.drop').forEach((d) => (d.open = false)), document.querySelectorAll('.drop').forEach((d) => d.setAttribute('name', 'bar'))`)
   for (const n of all) {
     await focusNode(n.id)
     await press('Enter')

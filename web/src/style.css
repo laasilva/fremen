@@ -211,9 +211,6 @@ section {
   align-items: center;
   color: var(--ink-2);
 }
-.rest .fr-rows {
-  margin-top: var(--space-2);
-}
 
 /* Above the scan lines, at the canvas's top left: what went wrong, and what changed since the last visit. */
 .notes {
@@ -337,6 +334,11 @@ section {
 .fr-panel {
   overflow: auto;
 }
+.steps {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
 .fr-panel > * {
   flex: none;
 }
@@ -356,9 +358,25 @@ button.fr-row-title {
 button.fr-row-title:hover {
   text-decoration: underline;
 }
-.fr-row[aria-current] {
-  outline: 1px solid var(--ink);
-  outline-offset: var(--space-1);
+/* The title is the row's one key, and its area is the whole row. The arrow to GitHub stands above it. */
+.fr-row:has(button.fr-row-title) {
+  position: relative;
+}
+button.fr-row-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+button.fr-row-title:focus-visible {
+  outline: none;
+}
+button.fr-row-title:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.fr-row-out {
+  position: relative;
+  z-index: 1;
 }
 .fr-row-trouble .fr-ic {
   margin-right: var(--space-1);

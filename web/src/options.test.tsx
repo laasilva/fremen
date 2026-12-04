@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Activity, Spent, TreeNode } from '../../server/events.ts'
 import { nodeClass, NodeText } from './Canvas.tsx'
 import { follow } from './light.ts'
-import { NeedsList } from './Needs.tsx'
 import { FIRST, keepOptions, readOptions, type Options } from './options.ts'
 import { ViewKey } from './ViewKey.tsx'
 
@@ -126,9 +125,4 @@ describe('a compact node', () => {
     // The frame takes no option at all.
     expect(nodeClass.length).toBe(2)
   })
-})
-
-it('says so when nothing needs the owner', () => {
-  const html = renderToStaticMarkup(<NeedsList needs={[]} now={0} open={() => {}} />)
-  expect(html).toContain('Nothing needs you now.')
 })

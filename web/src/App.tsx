@@ -4,16 +4,17 @@ import { useDetail } from './AgentDetail.tsx'
 import { ago } from './ago.ts'
 import { useBarLists } from './bar.ts'
 import { Canvas } from './Canvas.tsx'
-import { agentsLeft, allNodes, holderOf, itemOf } from './holding.ts'
+import { ForYou, NeedsKey } from './ForYou.tsx'
+import { agentsLeft, allNodes, holderOf, itemOf, itemsOf } from './holding.ts'
 import { pendingOn } from './kinds.ts'
 import { Lamp } from './State.tsx'
 import { Mark, Out } from './Mark.tsx'
-import { NeedsList, SinceLine } from './Needs.tsx'
 import { useOptions } from './options.ts'
 import { Panel } from './Panel.tsx'
+import { SinceLine } from './Since.tsx'
 import { everyone, figure } from './Spending.tsx'
 import { shortName } from './standing.ts'
-import { gone, useSteps } from './steps.ts'
+import { CANVAS, gone, useSteps } from './steps.ts'
 import { useHub, useNow } from './useHub.ts'
 import { ViewKey } from './ViewKey.tsx'
 import { keepVisit, openPulls, readVisit, since } from './visit.ts'
@@ -26,26 +27,29 @@ export function App() {
   const [only, setOnly] = useState(false)
   const [view, steps] = useSteps()
   useBarLists()
-  useFocusBack(view.node)
+  useFocusBack(view.forYou ? KEY : view.node && `[data-node="${CSS.escape(view.node)}"]`)
   const [moveTo, setMoveTo] = useState<{ node: string } | null>(null)
-  const open = (item: string) => {
-    const holder = tree && holderOf(tree, item)
-    if (!holder) return
-    steps.go({ node: holder.id, item, inside: null })
-    setMoveTo({ node: holder.id })
+  /** The thing whose facts are open in "For you". The canvas rings what holds it, and has it in view. */
+  const item = view.forYou && view.inside?.what === 'facts' ? view.inside.id : null
+  const selected = item === null ? view.node : ((tree && holderOf(tree, item)?.id) ?? null)
+  const open = (id: string) => {
+    const holder = tree && holderOf(tree, id)
+    if (holder && holder.id !== selected) setMoveTo({ node: holder.id })
+    steps.go({ ...CANVAS, forYou: true, inside: { what: 'facts', id } })
   }
   const node = (tree && allNodes(tree).find((n) => n.id === view.node)) ?? null
   const agent = node?.type === 'agent' ? node : null
   const detail = useDetail(agent?.name ?? null, agent?.status ?? null, agent ? activity[agent.name] : undefined, now)
   const held = tree && node && pending && pendingOn(node, tree, pending, merged)
   // Its facts have nothing to show then, so the panel is one step out, where "Close" closes it.
-  const there = held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
+  const there = view.forYou
+    ? tree && new Set([...needs.map((n) => n.item), ...allNodes(tree).flatMap(itemsOf)])
+    : held && new Set([...held.pulls.map((p) => itemOf('pull', p)), ...held.issues.map((i) => i.id)])
   const stale = gone(view, there, hub?.sources ?? [])
   useEffect(() => {
     if (stale) steps.back()
   }, [stale, steps])
-  const place = needs.findIndex((n) => n.item === view.item)
-  const following = place >= 0 ? needs[place + 1] : undefined
+  const listed = view.forYou && view.inside === null
   return (
     <main className="fr" data-texture={options.lines}>
       {hub?.demo && <DemoStrip />}
@@ -58,11 +62,15 @@ export function App() {
           spent={spending && everyone(spending)}
           view={<ViewKey options={options} choose={choose} />}
         >
-          <NeedsList needs={needs} now={now} open={open} />
+          <NeedsKey
+            count={needs.length}
+            open={listed}
+            press={() => (listed ? steps.back() : steps.go({ ...CANVAS, forYou: true }))}
+          />
           <OnlyKey only={only} set={setOnly} />
         </TopBar>
         <div className="under">
-          <div className={`fr-canvas${node ? '' : ' fr-wide'}`}>
+          <div className={`fr-canvas${node || view.forYou ? '' : ' fr-wide'}`}>
             {tree && (
               <Canvas
                 tree={tree}
@@ -71,9 +79,9 @@ export function App() {
                 needs={needs}
                 activity={activity}
                 spending={spending}
-                selected={view.node}
+                selected={selected}
                 moveTo={moveTo}
-                select={(id) => steps.go({ node: id, item: null, inside: null })}
+                select={(id) => steps.go({ ...CANVAS, node: id })}
               />
             )}
             <div className="notes">
@@ -94,12 +102,22 @@ export function App() {
               detail={detail}
               issues={pending.issues}
               spending={spending}
-              item={view.item}
               inside={view.inside}
               now={now}
               open={(inside) => steps.go({ ...view, inside })}
               back={steps.back}
-              next={following ? () => open(following.item) : null}
+            />
+          )}
+          {tree && view.forYou && (
+            <ForYou
+              needs={needs}
+              tree={tree}
+              issues={pending?.issues ?? []}
+              readAt={hub?.sources.find((s) => s.id === 'github')?.lastReadAt ?? null}
+              now={now}
+              item={item}
+              open={open}
+              back={steps.back}
             />
           )}
         </div>
@@ -108,15 +126,17 @@ export function App() {
   )
 }
 
-/** A panel that closes gives the keyboard back to its node, or it would be nowhere. */
-function useFocusBack(node: string | null): void {
-  const before = useRef(node)
+const KEY = '[data-needs]'
+
+/** A panel that closes gives the keyboard back to what opened it, its node or the key, or it would be nowhere. */
+function useFocusBack(opener: string | null): void {
+  const before = useRef(opener)
   useEffect(() => {
-    const closed = node === null && before.current
-    before.current = node
+    const closed = opener === null && before.current
+    before.current = opener
     if (closed && document.activeElement === document.body)
-      document.querySelector<HTMLElement>(`[data-node="${CSS.escape(closed)}"]`)?.focus({ preventScroll: true })
-  }, [node])
+      document.querySelector<HTMLElement>(closed)?.focus({ preventScroll: true })
+  }, [opener])
 }
 
 /** The project an agent is drawn under, or null for one across all of them. */

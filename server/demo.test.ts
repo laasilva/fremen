@@ -112,7 +112,17 @@ it('has every state the drawings show', async () => {
   expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'idle', 'closed']))
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
-  expect(new Set((events.needs as Need[]).map((n) => n.rank))).toEqual(new Set([1, 2, 3, 4]))
+  const needs = events.needs as Need[]
+  expect(new Set(needs.map((n) => n.kind))).toEqual(new Set(['merge', 'decide', 'do']))
+  // A stack of three, one that waits for a draft, a release where titles choose it, and none elsewhere.
+  const merges = needs.flatMap((n) => (n.kind === 'merge' ? n : []))
+  expect(merges.some((n, i) => [0, 1, 2].every((d) => merges[i + d]?.depth === d && merges[i + d]?.pull.stands.can === (d === 0 ? 'now' : 'after')))).toBe(true)
+  expect(merges.some((n) => n.pull.stands.can === 'not yet' && n.pull.stands.waits[0]!.why === 'a draft')).toBe(true)
+  expect(merges.some((n) => n.pull.release?.cuts)).toBe(true)
+  expect(merges.some((n) => n.pull.release === null)).toBe(true)
+  const held = needs.flatMap((n) => (n.kind === 'decide' ? n.issue.holdsUp.length : []))
+  expect(held[0]).toBeGreaterThan(1)
+  expect(held.at(-1)).toBe(0)
   // One closed agent folds to a line, and another keeps its node.
   const closed = agents.filter((a) => a.status === 'closed')
   expect(closed.map((a) => a.summary!.state === 'none').toSorted()).toEqual([false, true])

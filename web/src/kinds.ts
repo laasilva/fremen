@@ -47,6 +47,20 @@ export function pendingOn(node: TreeNode, tree: TreeNode, pending: Pending, merg
   }
 }
 
+/** A pull request or an issue by its id: as the list for the owner has it, or else as the tree does. */
+export function itemIn(
+  id: string,
+  needs: Need[],
+  tree: TreeNode,
+  issues: OpenIssue[],
+): { pull: OpenPull } | { issue: AnyIssue } | null {
+  const held = allNodes(tree).map((n) => n.holds)
+  const pull = [...needs.flatMap((n) => (n.kind === 'merge' ? n.pull : [])), ...held.flatMap((h) => h.pulls)].find((p) => itemOf('pull', p) === id)
+  if (pull) return { pull }
+  const owner = [...needs.flatMap((n) => (n.kind === 'merge' ? [] : n.issue)), ...held.flatMap((h) => h.issues)].find((i) => itemOf('issue', i) === id)
+  return owner ? { issue: { id, owner, issue: issues.find((i) => itemOf('issue', i) === id) ?? null } } : null
+}
+
 /** The name of a state or a milestone that opens in place, and nowhere else is it made up. */
 export const keyOf = (kind: 'pulls' | 'issues' | 'milestone' | 'known' | 'turn', name: string) => `${kind}:${name}`
 const ON = '\n'
