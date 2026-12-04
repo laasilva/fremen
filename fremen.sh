@@ -4,10 +4,13 @@ set -u
 
 usage() {
   cat <<'END'
-./fremen.sh            install what is missing, build, start the hub and open its page
+./fremen.sh            install what is missing, build, start the hub and open its page, signed in
 ./fremen.sh --no-open  the same, without opening the page
+./fremen.sh open       open the running hub's page in a browser, signed in
+./fremen.sh forget     list the browsers signed in; forget NUMBER, or forget all, signs them out
 ./fremen.sh stop       stop the hub this script started
 ./fremen.sh demo       the hub on invented data, reading nothing of yours
+./fremen.sh demo open  open the demo's page, signed in
 ./fremen.sh demo stop  stop the demo
   --port=4748          with demo, another port
 END
@@ -22,9 +25,13 @@ open_page=yes
 action=start
 demo=no
 demo_port=4748
+which=""
 for argument in "$@"; do
   case $argument in
     stop) action=stop ;;
+    open) action=open ;;
+    forget) action=forget ;;
+    all | [0-9] | [0-9][0-9]) [ "$action" = forget ] || { usage >&2; exit 2; }; which=$argument ;;
     demo) demo=yes ;;
     --port=*) demo_port=${argument#--port=} ;;
     --no-open) open_page=no ;;
@@ -79,10 +86,12 @@ if [ "$action" = stop ]; then
 fi
 
 # A hub this script started is known by its record, whatever port the configuration names now.
-if pid=$(own_hub); then
-  die "Fremen is already running at http://127.0.0.1:$(sed -n 3p "$record"), and $stop_with stops it."
+if [ "$action" = start ]; then
+  if pid=$(own_hub); then
+    die "Fremen is already running at http://127.0.0.1:$(sed -n 3p "$record"), and $stop_with stops it."
+  fi
+  rm -f "$record"
 fi
-rm -f "$record"
 
 # 1. A Node for this system, new enough to run TypeScript by itself.
 case $(uname -s) in
@@ -138,6 +147,63 @@ if [ -z "$node" ]; then
 fi
 PATH=$(dirname "$node"):$PATH
 export PATH
+
+demo_flag=""
+[ "$demo" = yes ] && demo_flag="--demo=$demo_port"
+
+# Opens an address in this computer's browser. Fails when there is none to open from here.
+open_browser() {
+  if grep -qi microsoft /proc/version 2>/dev/null; then
+    # Windows needs a moment before it forwards a new port to WSL.
+    sleep 1
+    if command -v wslview >/dev/null; then
+      wslview "$1"
+    elif command -v explorer.exe >/dev/null; then
+      # explorer.exe says 1 when it has opened the address too, so only a missing one fails.
+      explorer.exe "$1" || true
+    else
+      /mnt/c/Windows/explorer.exe "$1" || true
+    fi
+  elif [ "$(uname -s)" = Darwin ]; then
+    open "$1"
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    xdg-open "$1"
+  else
+    return 1
+  fi
+}
+
+# The running hub's page, signed in: a one-time code from the hub's socket, after the "#" of the address,
+# so it is never sent in a request. It goes only to the browser's opener: never to this terminal.
+open_signed_in() {
+  local code="" said="" _
+  # The hub answers on its socket a moment after its port.
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    code=$("$node" server/signin/cli.ts $demo_flag open 2>/dev/null) && break
+    code=""
+    sleep 0.3
+  done
+  if [ -z "$code" ]; then
+    said=$("$node" server/signin/cli.ts $demo_flag open 2>&1 >/dev/null)
+    echo "${said:-The hub gave no code to open its page with.}" >&2
+    return 1
+  fi
+  if ! open_browser "http://127.0.0.1:$1/#open=$code" >/dev/null 2>&1; then
+    echo "No browser can be opened from here: run ./fremen.sh open from a terminal of the desktop." >&2
+    return 1
+  fi
+}
+
+# Opening and forgetting need the Node found above, and nothing that follows.
+if [ "$action" = open ]; then
+  own_hub >/dev/null || die "Fremen isn't running here: ./fremen.sh starts it and opens the page."
+  open_signed_in "$(sed -n 3p "$record")" || exit 1
+  exit 0
+fi
+if [ "$action" = forget ]; then
+  # shellcheck disable=SC2086 # no flag, or one word
+  exec "$node" server/signin/cli.ts $demo_flag forget $which
+fi
 npm=$(command -v npm)
 case $npm in
   '') die "The Node at $node has no npm beside it: install npm for this system and run this again." ;;
@@ -222,23 +288,6 @@ finish() {
 }
 trap 'finish; exit 0' INT TERM HUP
 
-open_browser() {
-  if grep -qi microsoft /proc/version 2>/dev/null; then
-    # Windows needs a moment before it forwards a new port to WSL.
-    sleep 1
-    if command -v wslview >/dev/null; then
-      wslview "$1"
-    elif command -v explorer.exe >/dev/null; then
-      explorer.exe "$1"
-    else
-      /mnt/c/Windows/explorer.exe "$1"
-    fi
-  elif [ "$(uname -s)" = Darwin ]; then
-    open "$1"
-  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
-    xdg-open "$1"
-  fi
-}
 
 if [ "$open_page" = yes ] && [ -n "$port" ]; then
   if "$node" -e '
@@ -250,7 +299,7 @@ if [ "$open_page" = yes ] && [ -n "$port" ]; then
       )
     tryAgain(50)
   ' "http://127.0.0.1:$port/"; then
-    open_browser "http://127.0.0.1:$port" >/dev/null 2>&1
+    open_signed_in "$port"
   fi
 fi
 

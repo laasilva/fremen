@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { follow } from './signin.ts'
 import type { Activities, HubState, MergedPull, Need, Pending, Spendings, TreeNode } from '../../server/events.ts'
 
 /** What the server last sent, and whether the stream is open now. */
@@ -24,18 +25,17 @@ export function useHub(): {
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
-    // The browser reconnects by itself when the server goes away and comes back.
-    const stream = new EventSource('/events')
-    stream.onopen = () => setConnected(true)
-    stream.onerror = () => setConnected(false)
-    stream.addEventListener('hub', (e) => setHub(JSON.parse(e.data) as HubState))
-    stream.addEventListener('tree', (e) => setTree(JSON.parse(e.data) as TreeNode))
-    stream.addEventListener('merged', (e) => setMerged(JSON.parse(e.data) as MergedPull[]))
-    stream.addEventListener('needs', (e) => setNeeds(JSON.parse(e.data) as Need[]))
-    stream.addEventListener('pending', (e) => setPending(JSON.parse(e.data) as Pending))
-    stream.addEventListener('activity', (e) => setActivity(JSON.parse(e.data) as Activities))
-    stream.addEventListener('spending', (e) => setSpending(JSON.parse(e.data) as Spendings))
-    return () => stream.close()
+    // It reconnects by itself when the server goes away and comes back, and stops when signed out.
+    const set: Record<string, (data: string) => void> = {
+      hub: (d) => setHub(JSON.parse(d) as HubState),
+      tree: (d) => setTree(JSON.parse(d) as TreeNode),
+      merged: (d) => setMerged(JSON.parse(d) as MergedPull[]),
+      needs: (d) => setNeeds(JSON.parse(d) as Need[]),
+      pending: (d) => setPending(JSON.parse(d) as Pending),
+      activity: (d) => setActivity(JSON.parse(d) as Activities),
+      spending: (d) => setSpending(JSON.parse(d) as Spendings),
+    }
+    return follow('/events', (event, data) => set[event]?.(data), setConnected)
   }, [])
 
   return { hub, tree, merged, needs, pending, activity, spending, connected }

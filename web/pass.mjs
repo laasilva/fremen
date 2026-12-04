@@ -3,7 +3,10 @@
  * mouse and key events, and the accessibility tree that browser computes.
  *
  *   ./fremen.sh demo --no-open
- *   node web/pass.mjs http://127.0.0.1:4748/ [the browser's program]
+ *   node web/pass.mjs "http://127.0.0.1:4748/#open=$(node server/signin/cli.ts --demo=4748 open)" [the browser's program]
+ *
+ * The address carries a one-time code, as `./fremen.sh demo open` gives the browser, so the pass signs in
+ * as a person does. The code works for a minute.
  *
  * It runs on a demo only, and says each thing it looked at. `npm test` has no browser and doesn't run it.
  * Chrome, Edge and other browsers on Chromium understand it. Firefox doesn't.
@@ -46,9 +49,13 @@ await new Promise((done) => (socket.onopen = done))
 let asked = 0
 const answers = new Map()
 const errors = []
+const refused = []
 socket.onmessage = ({ data }) => {
   const m = JSON.parse(data)
   if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
+  // What the content policy refused shows on the browser's console, and as an issue of the page.
+  if (m.method === 'Log.entryAdded' && /Content Security Policy/i.test(m.params.entry.text)) refused.push(m.params.entry.text)
+  if (m.method === 'Audits.issueAdded' && m.params.issue.code === 'ContentSecurityPolicyIssue') refused.push(JSON.stringify(m.params.issue.details))
   answers.get(m.id)?.(m.result ?? m.error)
 }
 const send = (method, params = {}) =>
@@ -155,6 +162,8 @@ async function accessible(where) {
 
 try {
   await send('Runtime.enable')
+  await send('Log.enable')
+  await send('Audits.enable')
   await send('Page.enable')
   await send('Accessibility.enable')
   await size(1400)
@@ -166,7 +175,13 @@ try {
   ` })
   await send('Page.navigate', { url })
   for (let i = 0; i < 60 && !(await page(`document.querySelectorAll('[data-node]').length > 5 && document.querySelectorAll('.fr-strip').length > 2`)); i++) await wait(250)
+  if (await page(`!!document.querySelector('.fr-signed-out')`)) throw new Error('The page is not signed in: give the pass an address with a fresh code.')
   if (!(await page(`/Invented data/.test(document.querySelector('.demo')?.textContent ?? '')`))) throw new Error('This is no demo. The pass runs on invented data only.')
+
+  console.log('\nThe sign-in')
+  check('the code left the address before anything else', await page(`location.hash + location.search`))
+  check('the browser keeps a token for this hub', !(await page(`/^[A-Za-z0-9_-]{43}$/.test(localStorage.getItem('fremen.token') ?? '')`)))
+  check('a request without it gets nothing of the hub', await page(`fetch('/agent?name=Tomas').then(async (r) => r.status === 401 && (await r.text()).startsWith('Run ./fremen.sh open') ? '' : r.status)`))
   await wait(1200)
   const all = await nodes()
 
@@ -513,11 +528,11 @@ try {
   const unanswered = await notices()
   check('a press on "On" asks once, and no answer is said', unanswered !== 'NoticesOffOnThe browser has given no answer. "On" asks it., Off, asked 1' && unanswered)
   await click(at.x, at.y)
-  const refused = await notices()
-  check('a second press asks again, and a refusal is said', refused !== "NoticesOffOnYour browser doesn't let this page show notices. Its settings for this page change that., Off, asked 2" && refused)
+  const denied = await notices()
+  check('a second press asks again, and a refusal is said', denied !== "NoticesOffOnYour browser doesn't let this page show notices. Its settings for this page change that., Off, asked 2" && denied)
   await option('Reset view')
   const still = await notices()
-  check('"Reset view" leaves them', still !== refused && still)
+  check('"Reset view" leaves them', still !== denied && still)
   await page(`document.querySelector('[aria-label="Notices"] button').click()`)
   await wait(300)
   const off = await notices()
@@ -583,6 +598,17 @@ try {
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
 
   check('the page threw nothing', errors)
+  check('the content policy refused nothing', refused)
+
+  console.log('\nSigned out')
+  await page(`localStorage.setItem('fremen.token', 'forgotten-or-never-given')`)
+  await send('Page.reload')
+  for (let i = 0; i < 40 && !(await page(`!!document.querySelector('.fr-signed-out')`)); i++) await wait(250)
+  check('a token the hub does not take shows only how to open it', await page(`(() => {
+    const words = document.body.innerText
+    if (!document.querySelector('.fr-signed-out')) return 'the page did not say it'
+    return /Tomas|Odile|Ines|Orchard|\\$\\d/.test(words) && words
+  })()`))
 } finally {
   await Promise.race([send('Browser.close'), wait(2000)])
   browser.kill()

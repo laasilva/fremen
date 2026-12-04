@@ -1,3 +1,4 @@
+import { ask } from './signin.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, AgentDetail, Known, OpenIssue, Reason, Status, Stopped, Turn } from '../../server/events.ts'
 import { doing, wrote } from './Activity.tsx'
@@ -19,7 +20,7 @@ export function useDetail(name: string | null, status: Status | null, activity: 
   useEffect(() => {
     if (name === null) return
     let wanted = true
-    fetch(`/agent?${new URLSearchParams({ name })}`)
+    ask(`/agent?${new URLSearchParams({ name })}`)
       .then((r) => (r.ok ? (r.json() as Promise<AgentDetail>) : null))
       .then((detail) => {
         if (wanted && detail) setGot({ name, detail })

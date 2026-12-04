@@ -462,3 +462,11 @@ button.fr-row-title:focus-visible::after {
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* A browser that isn't signed in sees one sentence, in the middle. */
+.fr-signed-out {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--ink);
+}
