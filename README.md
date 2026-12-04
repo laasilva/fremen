@@ -242,6 +242,10 @@ conflict. Any reader whose latest line asks for changes holds it back. A reposit
 - A pull request needs another when its base is that one's branch, when its description has a line
   `Needs first: #41, owner/name#70.`, or when it says `needs #N first`. The repository's main branch and a
   branch of a fork are never such a base.
+- `#41`, `PR #41` and `pull request #41` are the description's own repository. The line also takes
+  `name#70` for the repository of that name beside it; in a sentence only `owner/name#70` names another.
+- A line `Needs first:`, or a "needs … first" with a `#` in the same sentence, that isn't only such names
+  can't be read. Its row says "Can't tell what it needs first", and never "Can be merged".
 - Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
 - In a repository with `releases` in the configuration, it also says what its title would cut.
 

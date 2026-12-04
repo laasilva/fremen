@@ -35,6 +35,7 @@ export function canBeMerged(pull: OpenPull): string {
   if (stands.can === 'now') return 'Can be merged'
   if (stands.can === 'after') return `After ${stands.after.map((n) => nameIn(pull, n.name)).join(' and ')}`
   if (stands.can === 'not hers') return `Not yet: ${stands.why}`
+  if (stands.can === 'not known') return "Can't tell what it needs first"
   return `Not yet: waits for ${stands.waits.map((w) => `${nameIn(pull, w.name)}, ${w.why}`).join(', and ')}`
 }
 
@@ -51,6 +52,8 @@ export function whyMerged(pull: OpenPull): string {
     needs.map((n) => `${SAYS[n.from](nameIn(pull, n.name))}, and ${nameIn(pull, n.name)} is open.`).join(' ')
   if (stands.can === 'after') return all(stands.after)
   if (stands.can === 'not yet') return all(stands.waits)
+  if (stands.can === 'not known')
+    return `Its description ${stands.from === 'line' ? 'has a line "Needs first:"' : 'says it needs something first'} that the hub can't read as pull requests. Read it on GitHub before merging.`
   if (stands.can === 'not hers')
     return 'It is yours when it is out of draft and read, with no conflict and no check failed or pending.'
   const named = needsFirst.map((n) => nameIn(pull, n.name)).join(', ')

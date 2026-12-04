@@ -195,7 +195,7 @@ const pull: OpenPull = {
   checks: { state: 'passed', at, dated: 'check' },
   conflicts: false,
   changedSinceRead: false,
-  needsFirst: [],
+  needsFirst: [], unreadable: null,
   unreadSince: null,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: at,

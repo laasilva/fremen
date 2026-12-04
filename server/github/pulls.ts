@@ -122,28 +122,71 @@ function checksOf(commit: Commit | undefined): OpenPull['checks'] {
   }
 }
 
-const REF = /(?:([\w.-]+\/)?([\w.-]+))?#(\d+)/
-/** `#41` is of the text's own repository, and `example-api#70` of the one with that name beside it. */
-const refsIn = (text: string, repository: string) =>
-  [...text.matchAll(new RegExp(REF, 'g'))].map(([, owner, name, number]) =>
-    name ? `${owner ?? repository.replace(/[^/]*$/, '')}${name}#${number}` : `${repository}#${number}`,
-  )
-const LIST = new RegExp(
-  `\\bneeds\\s+(${REF.source}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${REF.source})*)\\s+first\\b`,
-  'gi',
-)
+/** What a text says must merge first, as `owner/name#N`, and whether it says more that can't be read so. */
+export type Named = { names: string[]; unreadable: boolean }
 
 /**
- * The pull requests a description names in `needs #N first`, as `owner/name#N`. Several can be named
- * at once, joined by commas and "and".
+ * One reference: `#41`, `PR #41` or `pull request #41` of the text's own repository, and `owner/name#70`.
+ * Where `beside` allows it, `example-api#70` is the repository of that name beside the text's own.
  */
-export function needsFirst(text: string, repository: string): string[] {
-  return [...new Set([...text.matchAll(LIST)].flatMap((m) => refsIn(m[1]!, repository)))]
+function nameOfRef(word: string, repository: string, beside: boolean): string | null {
+  const own = /^(?:(?:PR|pull request)\s*)?#(\d+)$/i.exec(word)
+  if (own) return `${repository}#${own[1]}`
+  const full = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(word)
+  if (full) return `${full[1]}#${full[2]}`
+  const near = beside && /^([\w.-]+)#(\d+)$/.exec(word)
+  return near ? `${repository.replace(/[^/]*$/, '')}${near[1]}#${near[2]}` : null
 }
 
+/** How much of a list, and of the words between "needs" and "first", is read. A longer one can't be read. */
+const LIST = 200
+/** How much of a description is looked through for "needs … first". */
+export const LOOKED = 16_384
+
+/** Several, joined by commas and "and". One that isn't a reference makes the whole list unreadable. */
+function listOf(text: string, repository: string, beside: boolean): Named {
+  if (text.length > LIST) return { names: [], unreadable: true }
+  const refs = text.trim().split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map((w) => nameOfRef(w, repository, beside))
+  return refs.every((r) => r !== null) ? { names: refs, unreadable: false } : { names: [], unreadable: true }
+}
+
+const both = (all: Named[]): Named => ({
+  names: [...new Set(all.flatMap((n) => n.names))],
+  unreadable: all.some((n) => n.unreadable),
+})
+
+/**
+ * The words between "needs" and the next "first" in one sentence, where they hold a "#": what is said so is
+ * never read as nothing. Each step looks at a part of fixed length, so the cost grows only with the text's.
+ */
+function said(text: string): string[] {
+  const found: string[] = []
+  for (const sentence of text.slice(0, LOOKED).split(/[.!?](?=\s|$)/)) {
+    for (const start of sentence.matchAll(/\bneeds\s/gi)) {
+      const from = start.index + start[0].length
+      const window = sentence.slice(from, from + LIST + 8)
+      const end = /\sfirst\b/i.exec(window)
+      const words = end && window.slice(0, end.index).trim()
+      if (words && words.includes('#')) found.push(words)
+    }
+  }
+  return found
+}
+
+/**
+ * The pull requests a description names in `needs #N first`. A name before "#" counts as a repository only as
+ * `owner/name#N`: in a sentence, "PR#41" is not a repository named PR.
+ */
+export const needsFirst = (text: string, repository: string): Named =>
+  both(said(text).map((words) => listOf(words, repository, false)))
+
 /** The pull requests named on a fixed line, `Needs first: #41, owner/name#70.` */
-export const needsLine = (text: Written, repository: string): string[] =>
-  fixedLines(text).flatMap((l) => (l.startsWith('Needs first:') ? refsIn(l, repository) : []))
+export const needsLine = (text: Written, repository: string): Named =>
+  both(
+    fixedLines(text).flatMap((l) =>
+      l.startsWith('Needs first:') ? listOf(l.slice('Needs first:'.length).replace(/\.$/, ''), repository, true) : [],
+    ),
+  )
 
 type RawOpen = RawRepository['open']['nodes'][number]
 
@@ -152,15 +195,19 @@ type RawOpen = RawRepository['open']['nodes'][number]
  * a fork can have any name, and the repository's own main branch can be proposed to another one, so
  * neither is one that others are stacked on.
  */
-function needsFirstOf(p: RawOpen, r: RawRepository): NeedsFirst[] {
+function needsFirstOf(p: RawOpen, r: RawRepository): Pick<ReadPull, 'needsFirst' | 'unreadable'> {
   const own = p.baseRefName === r.defaultBranchRef?.name
   const under = r.open.nodes.filter((o) => o !== p && !own && !o.isCrossRepository && o.headRefName === p.baseRefName)
+  const [line, words] = [needsLine(p, r.nameWithOwner), needsFirst(p.body, r.nameWithOwner)]
   const all: NeedsFirst[] = [
     ...under.map((o) => ({ name: `${r.nameWithOwner}#${o.number}`, from: 'base' as const })),
-    ...needsLine(p, r.nameWithOwner).map((name) => ({ name, from: 'line' as const })),
-    ...needsFirst(p.body, r.nameWithOwner).map((name) => ({ name, from: 'words' as const })),
+    ...line.names.map((name) => ({ name, from: 'line' as const })),
+    ...words.names.map((name) => ({ name, from: 'words' as const })),
   ]
-  return all.filter((n, i) => all.findIndex((o) => o.name.toLowerCase() === n.name.toLowerCase()) === i)
+  return {
+    needsFirst: all.filter((n, i) => all.findIndex((o) => o.name.toLowerCase() === n.name.toLowerCase()) === i),
+    unreadable: line.unreadable ? 'line' : words.unreadable ? 'words' : null,
+  }
 }
 
 export type RawPull = Written & { number: number; title: string; url: string }
@@ -262,7 +309,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
             size: { added: p.additions, removed: p.deletions, files: p.changedFiles },
             outOfDraftAt: p.isDraft ? null : (p.timelineItems.nodes[0]?.createdAt ?? p.createdAt),
-            needsFirst: needsFirstOf(p, r),
+            ...needsFirstOf(p, r),
             unreadSince: unreadSince(p, commit),
           }
         }),

@@ -39,7 +39,7 @@ const pull = (number: number): OpenPull => ({
   changedSinceRead: false,
   checks: { state: 'none', at: null, dated: 'check' },
   conflicts: false,
-  needsFirst: [],
+  needsFirst: [], unreadable: null,
   unreadSince: null,
   size: { added: 1, removed: 0, files: 1 },
   outOfDraftAt: null,
