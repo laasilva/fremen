@@ -117,6 +117,17 @@ built without hooks and says nothing it can't know.
   when that is what GitHub shows; never "ready" on a guess. Every figure from a source carries how
   fresh that source is.
 - It makes no network request except to GitHub through the `gh` sign-in already on the machine.
+- **Only a signed-in browser gets anything from it** (#86, merged 2026-12-04). A browser is signed
+  in by `./fremen.sh open`, keeps its token in its own storage and sends it as a header: there is
+  no cookie. The hub keeps only the hash of each token, in its state folder
+  (`$XDG_STATE_HOME/fremen`, or `~/.local/state/fremen`), which must be 0700 and its file 0600.
+  `./fremen.sh forget` lists the signed-in browsers and signs one or all of them out.
+- **The page's content policy stays exactly `default-src 'self'` with `base-uri 'none'`,
+  `form-action 'none'` and `frame-ancestors 'none'`,** and nothing under `web/src` uses
+  `innerHTML`, `dangerouslySetInnerHTML`, `insertAdjacentHTML`, `document.write`, `eval` or
+  `new Function`. The token is readable by any script that runs in the page, so the page runs no
+  script but its own. Tests hold both (`server/server.test.ts`, `web/src/signin.test.ts`); a
+  change that needs either loosened goes to the owner first.
 
 ## Where its facts come from
 
