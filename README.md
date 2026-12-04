@@ -50,9 +50,6 @@ your `PATH`, with `gh` signed in.
 By hand, the same is: `npm ci`, copy `fremen.config.example.json` to `fremen.config.json`, then
 `npm start`.
 
-The hub refuses other web pages. It can't refuse other programs on the same computer: any of them
-can read what the page shows.
-
 | In `fremen.config.json` | What it is |
 | --- | --- |
 | `port` | The port on 127.0.0.1, from 1024 to 65535 |
@@ -66,6 +63,36 @@ can read what the page shows.
 The lines the hub reads on GitHub, such as `Agent:` and `Read:`, count only when they were written by
 an owner, a member or a collaborator of the repository. Anyone can comment on a public repository, so a
 text by any other account stays listed, with no agent and no read.
+
+### Signing in
+
+The hub shows nothing to a browser that hasn't signed in. `./fremen.sh` opens the page signed in: it
+asks the running hub for a one-time code and puts it in the address it opens. The page takes the code
+out of the address at once, swaps it for a token of its own, and keeps the token in the browser. The
+code works once, for a minute, and is never printed.
+
+- `./fremen.sh open` opens the page signed in again, in the browser of this computer, while the hub
+  runs. Use it when the page says "Run ./fremen.sh open on the computer that runs the hub.": after
+  `forget`, or in a browser or profile that never signed in.
+- `./fremen.sh forget` lists the browsers signed in, with when each signed in and was last used.
+  `./fremen.sh forget 2` forgets the second, and `./fremen.sh forget all` every one. A forgotten
+  browser's page says so at its next request.
+- A browser not used for 30 days is forgotten by itself.
+- `./fremen.sh demo open` and `./fremen.sh demo forget` do the same for the demo, which keeps its own
+  sign-in.
+
+The hub keeps the signed-in browsers in `$XDG_STATE_HOME/fremen`, or `~/.local/state/fremen`, readable
+by you alone, and only as hashes. `./fremen.sh open` and `forget` reach the hub through a socket in the
+same folder.
+
+What it stops: any web page, and any other user of the computer, from reading or acting on the hub.
+What it doesn't stop:
+
+- Another program run by you. It can read the folder, or open the page as `./fremen.sh` does.
+- A program that takes the port while the hub is stopped. Your browser would then send it the token.
+  Start the hub again, and `./fremen.sh forget all` if you think that happened.
+- A program that can change what your browser runs. A security program that inspects web traffic may
+  rewrite the page's content policy, which keeps every script but the hub's own off the page.
 
 ### An agent's colour
 
@@ -289,8 +316,10 @@ only:
 
 ```bash
 ./fremen.sh demo --no-open
-node web/pass.mjs http://127.0.0.1:4748/
+node web/pass.mjs "http://127.0.0.1:4748/#open=$(node server/signin/cli.ts --demo=4748 open)"
 ```
+
+The pass signs in with the code, as a browser does, so run the second within a minute.
 
 With WSL and a browser on Windows, run the second with the Node of Windows, from a folder of Windows.
 
