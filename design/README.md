@@ -42,7 +42,7 @@ On 2026-12-02 the owner said the first build looked too simple and asked for a l
 
 Where the two differ in appearance, `look/` is right. Where they differ in what is said, this brief is right.
 
-`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent`, `run` or `stopped`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
+`look/esper.html` takes `?light=night` or `day`; `&direction=down` or `right`; `&density=full` or `compact`; `&texture=on` or `off`; `&show=screen`, `parts`, `panels`, `agent`, `run`, `stopped` or `acts`. It loads its three faces from the network, as a drawing may. The hub may not: see "Type" below.
 
 | Picture | What it shows |
 | --- | --- |
@@ -53,6 +53,8 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/agent-night.png`, `agent-daylight.png` | More about an agent: a working agent and an idle one. `?show=agent` |
 | `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
 | `look/renders/stopped-night.png`, `stopped-daylight.png` | A session stopped on the owner, and the plan's limits: the bar at four levels, two stopped nodes, the list, an agent's panel, and the limits opened. `?show=stopped` |
+| `look/renders/acts-night.png`, `acts-daylight.png` | The hub acts: the merge key and its sheet, the run with its keys, a reply, pause and go on, starting an agent, and how a key that acts looks. `?show=acts` |
+| `look/renders/phone-night.png`, `phone-daylight.png` | The hub on a phone: what it opens on, a pull request's facts, an agent's panel, the tree, pairing on the phone and on the computer, and the hub out of reach. `?show=phone` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -301,6 +303,8 @@ Until now the key walked her items one at a time. It now opens **"For you"** in 
 
 In this list no row carries the "for you" block: every row is hers, and the amber edge says it.
 
+**A row is one thing to press.** The title is its one key, and the key's area is the whole row: a press on any of its lines opens it. With the keyboard the frame goes round the row. The arrow that opens GitHub stays its own key, above the row. Going back with "‹ For you" puts her on the row she just left, brought into view, not on the row she opened first. "›" on the last item goes to the first, and "‹" on the first to the last. An item that stops being hers while its facts are open stays open and says "No longer for you".
+
 **Opening a row still shows where it belongs.** When a row's facts open, the canvas moves so that the item's agent, or its project, is in view, and that node is ringed. "‹" and "›" do the same when the node changes. The link back at the top is "‹ For you". At none, "Needs you" stays a plain key that opens to "Nothing needs you now."
 
 ### The merge run
@@ -310,9 +314,9 @@ She merges in sittings. A sitting needs the pull requests in the order they can 
 - **By repository,** the one with the oldest pull request for her first.
 - **Inside one, a stack from the bottom up.** A pull request that needs another first sits under it, set in, and says "After #41". Then the oldest out of draft first.
 - **Each row is numbered** in the order of the whole run.
-- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days".
+- **Each row says its size and its wait:** "+96 −12 in 4 files · out of draft 2 days". A wait on a row is in the page's clock words, without minutes once it passes an hour: "40 min", "4 h", "24 h", then "2 days". The facts keep the full words.
 - **Each row says where it stands,** in one of three ways: "Can be merged"; "After #41", when what it needs is hers and comes first in the list; "Not yet: waits for #20, a draft", when what it needs is not hers to merge. The first is in full ink, the other two in the second ink. No new colour.
-- **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release". The hub's configuration says which repositories those are and which first word cuts what.
+- **In a repository whose titles choose the release,** the row ends with what its title would cut: "cuts a patch release", or "cuts no release" when its first word cuts nothing. The hub's configuration says which repositories those are and which first word cuts what.
 - The heading counts both: "5 · 2 can go now".
 
 **How the hub knows what a pull request needs:** its base is another open pull request's branch, or its description has the fixed line `Needs first: #41.` under its `Agent:` line (the planner's proposal of 2026-12-03). It also still reads "needs #N first" anywhere in a description. Nothing else is inferred.
@@ -327,7 +331,8 @@ A decision's row says how long it has waited and how many open issues are blocke
 
 A draft with no reader's line at its last commit can't move while none of its readers has a session open, and only the owner opens a session. So that is hers: **one item for each closed reader, never one for each draft.** "Open Kei's session", then "Reads Bram's work · closed 2 days", then "2 drafts wait for a read: lantern-site#20, #22". It has no arrow to GitHub: there is nothing to open there.
 
-- The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does.
+- The closed reader's node says it too, in the amber block: "2 drafts wait for a read here". A closed agent with this keeps its node, as one with an open pull request does. **Its frame doesn't change for this:** a node's colour comes only from the agent's own pull requests, so a closed reader with none has a plain dashed frame, and the block says what waits. (The first drawing had it amber; that was wrong.)
+- Its facts are "State", "Reads" and the drafts that wait, each a row with its own arrow and how long it has had no read at its last commit.
 - It stops when the reader's session opens, or when the drafts get their line from another reader.
 - Among the things only she can do it sorts by how long its oldest waiting draft has been without a read. The row still says how long the session has been closed.
 - The hub learns who reads whose work from its roster: each agent has `readers`, the names who read its pull requests. An agent with none listed never raises this.
@@ -336,11 +341,12 @@ A draft with no reader's line at its last commit can't move while none of its re
 
 So that the page need not be watched, the browser shows a notice when something new is hers.
 
-- **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide".
-- **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing.
+- **One notice for one reading of GitHub.** One new thing: "Fremen: 1 new for you", and under it the kind and the title, "To merge: Print a recipe · orchard-app#42". Several: "Fremen: 3 new for you" and "2 to merge · 1 to decide", with "1 only you can do" for the third kind.
+- **It never fires** when the count goes down, for "Worth knowing", for what was already there when the page opened, or twice for one thing. "Twice" holds for as long as the page is open: a thing that leaves and comes back raises no second notice. The count and the tab's title still show it.
 - A press on it brings the page forward and opens "For you".
 - **Not while the page is in front and can be seen.** The count on the page and in the tab changes, and that is enough.
-- **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that."
+- **Off until she turns it on,** under "View": "Notices", off or on. The browser asks its own question then, once, and never when the page opens. If the browser refuses: "Your browser doesn't let this page show notices. Its settings for this page change that." If she closes the browser's question without an answer, nothing was refused, so the page says that instead: "The browser's question was closed without an answer. "On" asks again." The switch says "On" only when the browser lets the page.
+- **"Reset view" leaves "Notices" as it is,** or notices would stop without a word when she only wanted the look back. The order of the menu says so: the four options of the view, "Reset view", a line, then "Notices" with its sentence.
 - **The tab's title carries the count,** "(10) Fremen", whether notices are on or off, and "Fremen" alone at none.
 - A notice shows a pull request's or an issue's title, which is on GitHub. It never shows anything the page itself doesn't show.
 
@@ -380,6 +386,7 @@ A session is stopped on the owner in two cases, and the hub says which:
 - **In the agent's panel,** under "Now": the block, the tool's name, when it was asked, and, for a command, the agent's own one-line description of it under "Tomas says of the command", as the owner allowed for the panel. Then where to answer.
 - **A notice at once,** not at the next reading of GitHub: "Fremen: Tomas is stopped on you", "A permission, to run Bash". Once for each stop.
 - **It clears when the session's record moves again:** an answer, yes or no, or a new message. A session that closes stops counting.
+- **A plan waiting to be approved is the same case as a question,** from the same record: "Tomas has a plan to approve", and in the notice "A plan to approve". The plan's text never leaves the server. Any other tool whose only job is to wait for the owner is added by name, one at a time.
 
 **What the hub keeps from the hook:** that it is a permission, which session, and when. **Never:** the notice's sentence, the command, a question's words, or what a tool was given. A notice from a session outside the hub's folders is dropped.
 
@@ -393,6 +400,102 @@ Every agent draws on one account, so a limit reached stops all of them at once. 
 - **Plain until a limit is reached.** Near a limit the figure says so and nothing is wrong yet. At a limit: the triangle and the trouble colour, "The 5-hour limit is reached. Every agent is stopped until 14:10.", and one notice.
 - **How old.** The status line runs while a session works, so with every agent idle the figures age. Past ten minutes the bar says "read 25 min ago" after them.
 - **Without the status line** the bar says "Plan limits not read" and shows no figure. The hub can't know the size of the plan, so it guesses none.
+
+## The hub acts
+
+For issue #63, the third part of what the owner decided on 2026-12-03: a merge key, a reply to an agent, pause and go on, and starting an agent. It replaces "read-only". Drawn in `look/renders/acts-night.png` and `acts-daylight.png`.
+
+**Pause by a message is the owner's decision** (2026-12-03: "the message way"). Everything else here is the designer's proposal until she answers the issue's questions, and the decisions log marks which is which. None of it is built before the hub has a sign-in of its own.
+
+### What every act has in common
+
+1. **It is told first.** A press opens a sheet over the panel with one sentence that says what will happen, and nothing has happened yet.
+2. **The way out comes first.** The sheet has "Not now" and then the act, and it opens with the keyboard on "Not now". A sheet with a field to fill in opens in the field instead. Escape and a press outside leave it.
+3. **One press does one thing.** Nothing acts by itself, on a timer, or for several things at once, with one exception that says its number: "Pause all".
+4. **The page says what happened,** in words that stay until the next thing she does: done, or refused and why.
+5. **A key that acts looks different from a key that shows:** a double frame and a small mark before its word. No colour tells them apart, in either light.
+
+### The merge key
+
+- **Where:** in a pull request's facts, and in the merge run on each row that can be merged now. A row that comes after another gets its key when the one under it has merged.
+- **When it is there:** only when the pull request is out of draft, its checks passed at its last commit, it has no conflict, a reader's line names that same commit, and nothing it needs is open. Otherwise there is no key and one sentence says what is missing: "Can't be merged from here: it changed since Ines read it." The hub has no way around this. GitHub's own page still has.
+- **Its word is the method,** set for each repository in the hub's configuration: "Squash and merge" or "Merge".
+- **The sheet:** "Squash and merge #41 into main. Its title cuts a minor release." and under it "It is public and can't be taken back." The first sentence follows the method, "Squash and merge #41 into main." or "Merge #41 into main." The second follows the title: "Its title cuts a patch release.", "a minor release", "a major release", or "Its title cuts no release." In a repository where a title cuts nothing, the second sentence is left out.
+- **After:** "Merging #41…", then "Merged #41 into main at 10:44. It is under "Merged today"." If GitHub refuses, the row stays where it was and the page says "GitHub refused:" and GitHub's own reason.
+- **No key merges several.** One press, one merge.
+
+### A reply
+
+At the foot of an open agent's panel: "Send to Tomas", one field, and "Send". Under the field: "Arrives as a message from the hub, not as you typing in the session." It is the messaging between sessions on one machine, so the session sees it as a message from another program, and it can't answer a permission prompt.
+
+- **After sending:** "Sent to Tomas at 10:42. The words are in Tomas's session; the hub keeps no copy." The hub never shows the text of a prompt, and this is one.
+- **If it isn't taken:** "Could not be delivered: Tomas's session didn't take it. Nothing was sent." What she typed stays in the field.
+- **A closed agent** has no field: "Kei is closed. Nothing can be sent, and there is nothing to pause."
+
+### Pause, and go on
+
+The hub asks; it doesn't hold. "Pause" sends the agent fixed words, "The owner paused you: finish the step you are on, start nothing new, and wait.", and "Go on" sends "The owner says: go on." Because those words are the hub's and not hers, the panel shows them.
+
+- **The page never says "Paused".** It says what it knows: "Asked to pause at 10:42.", and then what the session did, "Idle since 10:43." or still working. The node carries "Asked to pause at 10:42" in plain words, with no colour, and its state stays what Claude Code reports.
+- **"Pause all" in the bar** asks every open agent, after a sheet that says how many: "Ask 6 agents to pause? Each finishes the step it is on." Then the bar says "Asked 6 to pause 10:42 · 4 idle · 2 still working" and has "Go on, all". An agent paused by itself keeps its own "Go on".
+- A pause is not kept across a restart of the hub as anything more than those words: nothing is enforced.
+
+### Starting an agent
+
+Drawn last and built last. On a closed agent's panel, "Start Kei", then a sheet: "Start Kei in lantern-site, in the background, with this first message.", with one field for that message. The sheet opens with the keyboard in the field, and "Start" stays off until the field has words. Only an agent of the roster that is closed, in its own folder.
+
+### What the hub does not do
+
+It doesn't answer a permission prompt: it shows that a session is stopped, and she answers in the session. It doesn't merge what the rules above leave out. It doesn't keep or show what she sent.
+
+## The hub on a phone
+
+For issue #64, the fourth part of what the owner decided on 2026-12-03. Drawn at 390 wide in `look/renders/phone-night.png` and `phone-daylight.png`.
+
+**All of this is the designer's proposal** until the owner answers the issue's questions, and the decisions log marks it so. Nothing here says how the phone connects to the hub: that is the issue's first question, and the planner's and the engineers' to make safe. Until it is decided and built, the hub listens on the computer only.
+
+### What it opens on, and why
+
+On a phone she comes to do one thing: see what waits and clear it. A tree of twelve nodes doesn't fit a phone. So the phone opens on "For you", the same list in the same order as on the computer, and the tree is behind a key, "Tree".
+
+- **The bar is two rows.** First the name, "Needs you 10", which opens the list, and "Tree". Then the day's figure and how long ago the phone heard from the hub.
+- **A row is one thing to press.** It opens its facts as the whole screen. The small mark that opens GitHub from a row on the computer isn't on the phone: "Open on GitHub" is a key in the facts.
+- **A panel is the whole screen, with one way back** to where she came from: "‹ For you" or "‹ Tree". It is the same panel in the same order, as one column that scrolls. Nothing is left out for the phone, and nothing is added.
+- **An act, if the phone may act,** is the computer's: the same key, the same sheet with "Not now" first, the same words after. The sheet stands at the foot of the screen, over the page.
+
+### Touch
+
+- Every key is at least 44 by 44, and a row is at least 44 tall.
+- Nothing depends on hovering. What the computer says in a hint when the mouse rests on something, the phone says in words on the screen or doesn't need.
+- A long title wraps and is never cut.
+- Words in a field are 16 pixels: under that, a phone's browser zooms the page when the field takes the keyboard.
+
+### The tree
+
+It opens at full size on the first agent that needs her, in compact nodes, whatever the view options on the computer say. One finger moves it, two zoom, and a press on a node opens its panel as the whole screen. "Fit" shows all of it, too small to read, to choose where to go. The readout says how many of the nodes are on the screen.
+
+### Pairing
+
+A phone proves it is hers with a code that the computer shows.
+
+- **On the computer,** under "View", then "Phones": "Show a code" shows six figures, on that screen only, once, for 5 minutes. Five wrong tries end the code.
+- **On the phone,** before pairing, the page shows nothing of the hub: no name of an agent, no count, no figure. It has one field, "Code", and "Pair".
+- **A wrong code:** "That isn't the code on the computer. 4 tries left before this code stops working."
+- **A code that ran out:** "That code ran out. The computer shows a new one, under "View", then "Phones"."
+- **Paired:** "Paired for 30 days, until 2 January. The computer lists this phone and can forget it."
+- **The computer lists the phones it knows,** each by what its browser says it is, the day it was paired, when it was last here and until when it is remembered, with "Forget". Forgetting is told first, like any act: "Forget "A phone, in Safari"? It has to be paired again with a new code."
+
+### What a paired phone may do
+
+It reads everything the computer's page shows, a conversation between agents included, since it is the same owner. It acts as the computer's page does, each act told first; until the page on the computer acts, the phone only reads. It never answers a permission prompt and never shows the text of a prompt.
+
+### When the hub can't be reached
+
+"Can't reach the hub. The computer may be off or asleep. Last heard at 10:42." and a key, "Try again". The list is taken away, not left as it was, and so is the count in the bar: a number the phone can't check isn't shown as if it were live. The page tries again by itself while it is open, and the bar says so.
+
+A phone the computer forgot is told: "This phone is no longer paired. Pair it again with a code from the computer."
+
+The phone keeps that it is paired, and until when. No list, no title and no conversation stays on it after the page closes.
 
 ## The panel
 
@@ -612,6 +715,8 @@ Started with no folder listed, the hub does not start: it says in the terminal w
 | #6 cost | The spending line on nodes, `project-panel.png`, and "Spending without a bill" |
 | #61 what waits for her | "What waits for her, in the order to do it": `look/renders/run-night.png`, `run-daylight.png`, and the part `Run` |
 | #62 stopped on her, and limits | "A session stopped on her, and the plan's limits": `look/renders/stopped-night.png`, `stopped-daylight.png`, and the parts `Stopped` and `Meter` |
+| #63 the hub acts | "The hub acts": `look/renders/acts-night.png`, `acts-daylight.png`, and the parts `Acts`, `ActKey` and `Sheet` |
+| #64 the hub on a phone | "The hub on a phone": `look/renders/phone-night.png`, `phone-daylight.png`, and the part `Phone` |
 
 ## Open
 

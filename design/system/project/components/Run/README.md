@@ -11,6 +11,8 @@ What waits for the owner, in the order to do it. Drawn for issue #61, the first 
 
 **To decide** is ordered by how many open issues each decision holds up, then by age. Each row says both, and keeps its `Recommendation:` line.
 
-**Only you can do** has one row for each closed reader, "Open Kei's session", with the drafts that wait for it. It has no arrow: there is nothing to open on GitHub.
+**Only you can do** has one row for each closed reader, "Open Kei's session", with the drafts that wait for it. It has no arrow: there is nothing to open on GitHub. The reader's node keeps its own colour: plain when it has no pull request of its own.
+
+**A row is one thing to press:** the title is its key and the whole row is the key's area. A wait on a row has no minutes past an hour: "4 h", "24 h", then "2 days".
 
 The second panel is one pull request of the run, with the four new facts and the rules of the order. The third is a project with something merged and not released: plain ink, never "for you". The fourth is the notice: its words, when it never fires, the line under "View", and the tab's title.

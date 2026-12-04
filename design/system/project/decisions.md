@@ -59,5 +59,25 @@ Who decided what about the look, newest last. **Owner** is the owner's own word.
 | L53 | 2026-12-03 | "Stopped on you" has two cases: a permission, known through a hook, and a question, known from the session's record without one. Finished and idle is not "stopped" and is never amber. | Design |
 | L54 | 2026-12-03 | "Stopped on you" is first in "For you" and on the node's words, raises its notice at once, and clears when the session's record moves. The hub keeps the kind, the session and the time from the hook, and never its sentence or the command. | Design |
 | L55 | 2026-12-03 | The plan's limits are plain figures in the bar, each with ten cells and when it starts again; the trouble colour only at a limit; their age shown past ten minutes; and with no status line, "not read" and no figure, since the hub can't know the plan's size. | Design |
+| L56 | 2026-12-03 | A plan waiting to be approved is "stopped on you", as a question is, from the same record. | Design |
+| L57 | 2026-12-03 | Pause and go on, by a message: "the message way". The hub asks the agent to finish its step and wait; it doesn't hold it. | Owner |
+| L58 | 2026-12-03 | So the page never says "Paused": it says when it asked and what the session did after. The fixed words the hub sends are shown, since they are the hub's. "Pause all" in the bar says how many it asks. | Design |
+| L59 | 2026-12-03 | Every act is told first in a sheet whose way out comes first and has the keyboard; one press does one thing; the page says what happened in words that stay. A key that acts has a double frame and a mark, and no colour of its own. | Proposed |
+| L60 | 2026-12-03 | The merge key is there only when a pull request is out of draft, passed its checks at its last commit, has no conflict, was read at that commit and needs nothing open; its word is the repository's method; no key merges several. | Proposed |
+| L61 | 2026-12-03 | A reply travels as a message between sessions and says so; after sending, the hub keeps and shows no copy. The hub never answers a permission prompt. | Proposed |
+| L62 | 2026-12-03 | Starting an agent is last: only a closed agent of the roster, in its own folder, in the background, with a first message. | Proposed |
+| L63 | 2026-12-03 | A phone opens on "For you", not on the tree, which is behind a key. Its bar is two rows. | Proposed |
+| L64 | 2026-12-03 | On a phone a panel is the whole screen with one way back, and is the same panel in the same order: nothing left out, nothing added. A row is one thing to press. | Proposed |
+| L65 | 2026-12-03 | Touch: every key at least 44 by 44, nothing depends on hovering, a long title wraps, and words in a field are 16 pixels. | Proposed |
+| L66 | 2026-12-03 | The tree on a phone opens at full size on the first agent that needs her, in compact nodes; "Fit" shows all of it. | Proposed |
+| L67 | 2026-12-03 | A phone is paired by a code of six figures that the computer shows once, for 5 minutes, ended by five wrong tries. It is remembered 30 days. The computer lists the phones it knows, each with "Forget". Before pairing the phone's page shows nothing of the hub. | Proposed |
+| L68 | 2026-12-03 | When the phone can't reach the hub it says so in one sentence with when it last heard, and takes the list and the count away. It keeps only that it is paired. | Proposed |
+| L69 | 2026-12-03 | A paired phone reads what the computer's page shows and acts as it does, each act told first. It never answers a permission prompt. | Proposed |
+| L70 | 2026-12-03 | In a list a row is one thing to press: the title is its key and the whole row its area, with the keyboard's frame round the row. Back from the facts lands on the row just left. Asked for on the read of #75. | Design |
+| L71 | 2026-12-03 | A wait on a row is in the page's clock words without minutes past an hour: "4 h", "24 h", then "2 days". The drawing said "1 day"; the page was right. | Design |
+| L72 | 2026-12-03 | "›" on the last item goes to the first. An item no longer hers stays open and says so. A first word that cuts nothing says "cuts no release". The coder's choices on #75, agreed. | Design |
+| L73 | 2026-12-03 | A closed reader's frame is plain unless its own pull requests colour it; the amber block carries the wait. Corrects the drawing of L49, following the owner's rule for a node's colour. | Design |
+| L74 | 2026-12-03 | "Reset view" leaves "Notices" as it is, and the menu's order says so: the four options, "Reset view", a line, "Notices". | Design |
+| L75 | 2026-12-03 | A browser question closed without an answer has its own sentence, not the refusal's. No second notice for a thing that leaves and comes back while the page is open. | Design |
 
-The next number is L56.
+The next number is L76.

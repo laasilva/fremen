@@ -17,6 +17,8 @@
     &show=run                     what waits for the owner, in the order to do it (issue #61): the list "Needs you"
                                   opens, one pull request of the run, what isn't released, and the notice
     &show=stopped                 a session stopped on the owner, and the plan's limits (issue #62)
+    &show=acts                    the hub acts (issue #63): a merge key, a reply, pause and go on, starting an agent
+    &show=phone                   the hub on a phone (issue #64): six screens at 390 wide, and pairing on the computer
   The tokens come from ../system/project/tokens.json through tokens.css (run ../system/build.py),
   the parts from ../system/project/components/bundle.css and bundle.js.
 -->
@@ -38,7 +40,11 @@
   document.documentElement.dataset.theme = q.get('light') === 'day' ? 'day' : 'night';
   if (q.get('texture') === 'off') document.documentElement.dataset.texture = 'off';
   var root = document.getElementById('root'), F = window.Fremen, A = F.demo.agents;
-  if (q.get('show') === 'stopped') {
+  if (q.get('show') === 'phone') {
+    root.innerHTML = F.Phone();
+  } else if (q.get('show') === 'acts') {
+    root.innerHTML = F.Acts();
+  } else if (q.get('show') === 'stopped') {
     root.innerHTML = F.Stopped();
   } else if (q.get('show') === 'run') {
     root.innerHTML = F.Run();
