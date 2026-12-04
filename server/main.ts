@@ -7,7 +7,12 @@ import { parsePulls } from './github/pulls.ts'
 import { parseUnreleased } from './github/unreleased.ts'
 import { Hub } from './hub.ts'
 import { poll, slowerOnceRead } from './poll.ts'
-import { start } from './server.ts'
+import { start, type SignIn } from './server.ts'
+import { Codes } from './signin/codes.ts'
+import { answering, hold } from './signin/control.ts'
+import { ensureFolder, SignInError, socketPath, stateFolder } from './signin/folder.ts'
+import { STARTING } from './signin/gate.ts'
+import { Sessions, WRITE_EVERY_MS } from './signin/sessions.ts'
 import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
 import { machine, type Sources } from './sources.ts'
@@ -35,10 +40,12 @@ try {
   const textOf = transcripts.text.bind(transcripts)
   let digests = new Map<string, Digest>()
   const folders = config.workspaceFolders.flatMap(bothNames)
+  const signIn: SignIn = { sessions: null, codes: new Codes() }
   const running = await start({
     port: config.port,
     hub,
     page,
+    signIn,
     conversation: (a, b) => conversation(names, hub.sessions(), digests, textOf, a, b),
     agent: (name) =>
       agentDetail(name, {
@@ -52,7 +59,29 @@ try {
         now: new Date(),
       }),
   })
-  console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it)`)
+  // Only once it has the port: a second start that finds it taken never touches the sign-in.
+  const folder = stateFolder(process.env, demoPort ? running.port : null)
+  ensureFolder(folder)
+  // The socket first, then the file: whoever holds the socket is the only one reading and writing it, so a
+  // ./fremen.sh forget that ends just before is never undone by an older copy.
+  let read: Sessions | null = null
+  const control = await hold(socketPath(folder), (asked) =>
+    read ? answering(read, signIn.codes)(asked) : { error: STARTING },
+  ).catch(async (error) => {
+    await running.close()
+    throw error
+  })
+  let sessions: Sessions
+  try {
+    sessions = read = Sessions.load(folder)
+  } catch (error) {
+    await control.close()
+    await running.close()
+    throw error
+  }
+  signIn.sessions = sessions
+  const keep = setInterval(() => sessions.flush(), WRITE_EVERY_MS / 4)
+  console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it). ./fremen.sh open opens it in a browser.`)
 
   const polls = [
     poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
@@ -104,7 +133,9 @@ try {
     if (stopping) return
     stopping = true
     for (const stopPolling of polls) stopPolling()
-    void Promise.all([running.close(), transcripts.stop().catch(() => {})])
+    clearInterval(keep)
+    sessions.flush(true)
+    void Promise.all([running.close(), control.close(), transcripts.stop().catch(() => {})])
       .then(end)
       .finally(() => process.exit(0))
   }
@@ -113,7 +144,7 @@ try {
 } catch (error) {
   await sources?.end()
   const code = (error as NodeJS.ErrnoException).code
-  if (error instanceof ConfigError) console.error(error.message)
+  if (error instanceof ConfigError || error instanceof SignInError) console.error(error.message)
   else if (code === 'EADDRINUSE')
     console.error('The port in fremen.config.json is already in use: stop what uses it, or choose another.')
   else if (code === 'ENOENT') console.error("The page isn't built yet: start Fremen with npm start.")

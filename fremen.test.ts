@@ -142,6 +142,38 @@ describe('a hub it started', () => {
     }
   })
 
+  it('is opened signed in by "open", with the code given to the browser only, and forgotten by "forget"', async () => {
+    await begin()
+    // A browser opener that notes what it was given, under each name the script may use.
+    for (const opener of ['explorer.exe', 'xdg-open', 'open']) program(opener, `echo "$1" >> "${root}/opened"`)
+    const opened = () => readFileSync(join(root, 'opened'), 'utf8').trim().split('\n')
+    const withDisplay = (...args: string[]) =>
+      spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: { ...env(), DISPLAY: ':0' }, encoding: 'utf8', timeout: 20_000 })
+    const said = withDisplay('open')
+    expect([said.status, said.stderr]).toEqual([0, ''])
+    const [address] = opened()
+    const code = new RegExp(`^http://127\\.0\\.0\\.1:${port}/#open=([A-Za-z0-9_-]{22})$`).exec(address!)?.[1]
+    expect(code).toBeDefined()
+    for (const text of [said.stdout, said.stderr, output]) expect(text).not.toContain(code)
+    const send = () => fetch(`http://127.0.0.1:${port}/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+    const first = await send()
+    expect(first.status).toBe(200)
+    const { token } = (await first.json()) as { token: string }
+    expect((await fetch(`http://127.0.0.1:${port}/agent?name=Nobody`, { headers: { Authorization: `Bearer ${token}` } })).status).toBe(404)
+    expect((await send()).status).toBe(401)
+    expect(run('forget').stdout).toMatch(/^1  signed in .*, last used /)
+    expect(run('forget', '1').stdout).toBe('Forgot browser 1.\n')
+    expect((await fetch(`http://127.0.0.1:${port}/agent?name=Nobody`, { headers: { Authorization: `Bearer ${token}` } })).status).toBe(401)
+    expect(run('forget').stdout).toBe('No browser is signed in.\n')
+  })
+
+  it('says it is not running when there is nothing to open', () => {
+    realNode()
+    const { status, stderr } = run('open')
+    expect(status).toBe(1)
+    expect(stderr).toContain("Fremen isn't running here")
+  })
+
   it('is stopped by "stop", and nothing else is', async () => {
     await begin()
     const bystander = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'])

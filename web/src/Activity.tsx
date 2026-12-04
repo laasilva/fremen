@@ -1,3 +1,4 @@
+import { ask } from './signin.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Activity, Said, Status } from '../../server/events.ts'
 import { clock, dateOf, roughly, roughlyAgo, timeOf } from './ago.ts'
@@ -186,7 +187,7 @@ export function Conversation({ a, b, count, now }: { a: string; b: string; count
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     let wanted = true
-    fetch(`/conversation?${new URLSearchParams({ a, b })}`)
+    ask(`/conversation?${new URLSearchParams({ a, b })}`)
       .then((r) => (r.ok ? (r.json() as Promise<Said[]>) : Promise.reject(new Error())))
       .then(
         (messages) => {

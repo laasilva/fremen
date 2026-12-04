@@ -60,12 +60,30 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
   let talk: Said[] = []
   const details: Record<string, AgentDetail> = {}
   const events: Partial<ServerEvents> = {}
+  // Signed in as fremen.sh does it: a code from the hub's socket, spent on /sign-in for a token.
+  let token = ''
+  const signIn = async () => {
+    for (let i = 0; i < 100 && !token; i++) {
+      const code = await new Promise<string>((resolve) => {
+        const cli = spawn(process.execPath, [join(root, 'server', 'signin', 'cli.ts'), `--demo=${port}`, 'open'], { env: { HOME: home, PATH: '' } })
+        let out = ''
+        cli.stdout.on('data', (d) => (out += d))
+        cli.on('close', () => resolve(out.trim()))
+      })
+      if (code) {
+        const answer = await fetch(`http://127.0.0.1:${port}/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+        token = ((await answer.json()) as { token: string }).token
+      } else await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+  }
   const ready = () =>
     (events.hub?.sources.every((s) => s.lastReadAt !== null) && events.activity && Object.keys(events.activity).length > 0) ?? false
   try {
+    await signIn()
+    const signed = { Authorization: `Bearer ${token}` }
     for (let i = 0; i < 100 && !ready(); i++) {
       await new Promise<void>((resolve) => {
-        const request = get({ host: '127.0.0.1', port, path: '/events' }, (res) => {
+        const request = get({ host: '127.0.0.1', port, path: '/events', headers: signed }, (res) => {
           let text = ''
           res.on('data', (d) => (text += d))
           setTimeout(() => {
@@ -79,9 +97,9 @@ async function run(signals: NodeJS.Signals[] = ['SIGTERM']): Promise<{
         request.on('error', () => setTimeout(resolve, 100))
       })
     }
-    talk = (await (await fetch(`http://127.0.0.1:${port}/conversation?a=Odile&b=Tomas`)).json()) as Said[]
+    talk = (await (await fetch(`http://127.0.0.1:${port}/conversation?a=Odile&b=Tomas`, { headers: signed })).json()) as Said[]
     for (const name of ['Tomas', 'Odile', 'Kei'])
-      details[name] = (await (await fetch(`http://127.0.0.1:${port}/agent?name=${name}`)).json()) as AgentDetail
+      details[name] = (await (await fetch(`http://127.0.0.1:${port}/agent?name=${name}`, { headers: signed })).json()) as AgentDetail
   } finally {
     for (const signal of signals) child.kill(signal)
     await closed

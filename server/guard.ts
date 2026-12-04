@@ -1,11 +1,13 @@
 import type { IncomingMessage } from 'node:http'
 
+/** The names the hub answers to, each with its port. A list, so another can be added on purpose. */
+export const ownHosts = (port: number) => [`127.0.0.1:${port}`, `localhost:${port}`]
+
 /**
  * Any web page a person opens can try to reach a local server, so a request is answered only when
  * it names this server and doesn't come from another page. Returns why it is refused, or null.
  */
-export function refusal(request: IncomingMessage, port: number): string | null {
-  const own = [`127.0.0.1:${port}`, `localhost:${port}`]
+export function refusal(request: IncomingMessage, own: string[]): string | null {
   const { host, origin } = request.headers
 
   // A name that merely resolves to 127.0.0.1 (DNS rebinding) arrives with its own Host.
