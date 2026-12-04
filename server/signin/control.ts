@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { chmodSync, linkSync, lstatSync, rmSync } from 'node:fs'
+import { chmodSync, linkSync, lstatSync, readdirSync, rmSync } from 'node:fs'
 import { connect, createServer, type Server } from 'node:net'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { SignInError, wrongWith } from './folder.ts'
 
 /** What `./fremen.sh` asks the hub over its socket. */
@@ -42,6 +42,25 @@ const answers = (path: string) =>
     socket.on('error', () => resolve(false))
   })
 
+/** The private name a socket is made under before it is linked to the path: a dot and seven hex digits. */
+const PRIVATE = /^\.[0-9a-f]{7}$/
+const privateName = () => `.${randomBytes(4).toString('hex').slice(0, 7)}`
+
+/**
+ * Removes the private names a crash left in the folder: the hub's own naming, sockets only, this user's
+ * only, and never through a link. Called only by whoever holds the path, so a process that is starting at
+ * the same moment loses nothing it could have won: its link would be refused anyway.
+ */
+function removeLeftovers(folder: string, keep: string): void {
+  const uid = process.getuid?.() ?? null
+  for (const name of readdirSync(folder)) {
+    if (name === keep || !PRIVATE.test(name)) continue
+    const found = lstatSync(join(folder, name), { throwIfNoEntry: false })
+    if (!found?.isSocket() || (uid !== null && found.uid !== uid)) continue
+    rmSync(join(folder, name), { force: true })
+  }
+}
+
 /** The file at a path, as one file: the same device and inode. */
 const fileAt = (path: string) => {
   const found = lstatSync(path, { throwIfNoEntry: false })
@@ -81,7 +100,7 @@ export async function hold(path: string, answer: (asked: Asked) => Answer): Prom
     })
   })
   // As short as "hub.sock", so it fits wherever the path does.
-  const own = join(dirname(path), `.${randomBytes(4).toString('hex').slice(0, 7)}`)
+  const own = join(dirname(path), privateName())
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(own, resolve)
@@ -93,7 +112,10 @@ export async function hold(path: string, answer: (asked: Asked) => Answer): Prom
       linkSync(own, path)
       return true
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'EEXIST') return false
+      // The holder of the path removed this private name as a leftover: it holds the sign-in.
+      if (code === 'ENOENT') throw new SignInError(HELD)
       throw error
     }
   }
@@ -111,6 +133,7 @@ export async function hold(path: string, answer: (asked: Asked) => Answer): Prom
     throw error
   }
   rmSync(own, { force: true })
+  removeLeftovers(dirname(path), basename(own))
   const mine = fileAt(path)
   return {
     close: () =>
