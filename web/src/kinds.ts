@@ -1,4 +1,4 @@
-import type { MergedPull, Need, OpenIssue, OpenPull, OwnerIssue, Pending, TreeNode } from '../../server/events.ts'
+import type { ClosedReader, MergedPull, Need, OpenIssue, OpenPull, OwnerIssue, Pending, TreeNode } from '../../server/events.ts'
 import { allNodes, itemOf, type Part } from './holding.ts'
 
 /**
@@ -47,17 +47,19 @@ export function pendingOn(node: TreeNode, tree: TreeNode, pending: Pending, merg
   }
 }
 
-/** A pull request or an issue by its id: as the list for the owner has it, or else as the tree does. */
+/** One thing by its id: as the list for the owner has it, or else as the tree does. */
 export function itemIn(
   id: string,
   needs: Need[],
   tree: TreeNode,
   issues: OpenIssue[],
-): { pull: OpenPull } | { issue: AnyIssue } | null {
+): { pull: OpenPull } | { issue: AnyIssue } | { reader: ClosedReader } | null {
+  const reader = needs.find((n) => n.item === id && n.kind === 'open')
+  if (reader?.kind === 'open') return { reader: reader.reader }
   const held = allNodes(tree).map((n) => n.holds)
   const pull = [...needs.flatMap((n) => (n.kind === 'merge' ? n.pull : [])), ...held.flatMap((h) => h.pulls)].find((p) => itemOf('pull', p) === id)
   if (pull) return { pull }
-  const owner = [...needs.flatMap((n) => (n.kind === 'merge' ? [] : n.issue)), ...held.flatMap((h) => h.issues)].find((i) => itemOf('issue', i) === id)
+  const owner = [...needs.flatMap((n) => ('issue' in n ? n.issue : [])), ...held.flatMap((h) => h.issues)].find((i) => itemOf('issue', i) === id)
   return owner ? { issue: { id, owner, issue: issues.find((i) => itemOf('issue', i) === id) ?? null } } : null
 }
 

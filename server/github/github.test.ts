@@ -345,6 +345,29 @@ describe('the size of a pull request, and since when it is out of draft', () => 
   })
 })
 
+describe('since when no reader\'s line is about the last commit', () => {
+  const since = (nodes: object[], commit: object = { oid: 'abc1234'.padEnd(40, '0'), committedDate: day(4) }) =>
+    one({ comments: { nodes }, commits: { nodes: [{ commit: { statusCheckRollup: null, ...commit } }] } }).unreadSince
+  const line = (by: string, rest: string, n: number) => comment(`Agent: ${by}\nRead: ${rest}.`, n)
+
+  it('is since it was opened with no line, and none by its own author counts', () => {
+    expect(since([])).toBe(day(1))
+    expect(since([line('Grace', 'can leave draft at abc1234', 5)])).toBe(day(1))
+  })
+
+  it('is not at all when one is, whatever it says and whoever else has an older one', () => {
+    expect(since([line('Ada', 'changes asked at abc1234', 5)])).toBeNull()
+    expect(since([line('Ada', 'changes asked at ffff999', 2), line('Alan', 'can leave draft at abc1234', 5)])).toBeNull()
+    expect(since([line('Ada', 'can leave draft', 5)])).toBeNull()
+  })
+
+  it('is since the commit that came after, or since the line when the commit has an older date', () => {
+    expect(since([line('Ada', 'changes asked at ffff999', 2)])).toBe(day(4))
+    expect(since([line('Ada', 'can leave draft', 3)])).toBe(day(4))
+    expect(since([line('Ada', 'changes asked at ffff999', 6)])).toBe(day(6))
+  })
+})
+
 describe('what is asked', () => {
   it('is one request that names every repository itself', () => {
     const query = buildQuery(['a/b', 'c/d'])
@@ -418,6 +441,25 @@ describe('the hub', () => {
     const elsewhere = new Hub({ ...config, repositories: [{ name: APP, project: 'New' }] })
     await elsewhere.refreshPulls(async () => parse(answer([raw({ body: '' })])))
     expect(elsewhere.tree().children.map((c) => c.id)).toEqual(['project:Example', 'project:New'])
+  })
+
+  it('asks for a closed reader until a session of theirs opens, without another look at GitHub', async () => {
+    const roster = [...config.roster, { name: 'Kei', role: 'Coder', project: null, plans: false }]
+    const hub = new Hub({ ...config, roster: roster.map((a) => (a.name === 'Grace' ? { ...a, readers: ['Kei'] } : a)) })
+    const session = { id: '1', pid: 1, name: 'Kei', folder: '/work/example', status: 'idle', statusSince: null, startedAt: null, desktopId: null }
+    const sent: string[] = []
+    hub.subscribe((event, data) => void (event === 'needs' && sent.push(JSON.stringify(data))))
+    const toRead = () => JSON.stringify(hub.tree()).includes('toRead')
+
+    await hub.refreshPulls(async () => parse(answer([raw()])))
+    expect(hub.needs()).toEqual([])
+    await hub.refreshSessions(async () => [])
+    expect(hub.needs()).toMatchObject([{ kind: 'open', item: 'reader:Kei', reader: { of: ['Grace'], drafts: [{ name: `${APP}#7` }] } }])
+    expect(toRead()).toBe(true)
+    await hub.refreshSessions(async () => [session])
+    expect(hub.needs()).toEqual([])
+    expect(toRead()).toBe(false)
+    expect(sent).toHaveLength(2)
   })
 
   it('keeps the last reading when GitHub is unreachable, and says so', async () => {

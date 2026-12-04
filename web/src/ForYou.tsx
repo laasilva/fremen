@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import type { Need, OpenIssue, OpenPull, OwnerIssue, TreeNode } from '../../server/events.ts'
+import type { ClosedReader, Need, OpenIssue, OpenPull, OwnerIssue, TreeNode } from '../../server/events.ts'
 import { ago, roughly } from './ago.ts'
 import { Heading } from './Heading.tsx'
 import { IssueFacts } from './IssueFacts.tsx'
 import { faceOf, itemIn } from './kinds.ts'
 import { Out } from './Mark.tsx'
+import { closedFor, ReaderFacts, titleOf, waits } from './ReaderFacts.tsx'
 import { PullFacts } from './PullFacts.tsx'
 import { canBeMerged, shortName, sizeOf } from './standing.ts'
 import { usePanel } from './usePanel.ts'
@@ -18,7 +19,8 @@ export const NeedsKey = ({ count, open, press }: { count: number; open: boolean;
 
 type RowProps = {
   item: string
-  of: { title: string; url: string }
+  /** Without an address there is nothing to open on GitHub. */
+  of: { title: string; url?: string }
   facts: string
   stands: string
   /** It can't be done now, or it holds nothing up. */
@@ -41,7 +43,7 @@ const Row = ({ item, of, facts, stands, wait, order, depth, open, children }: Ro
       <span className={`fr-row-state${wait ? ' wait' : ''}`}>{stands}</span>
       {children}
     </div>
-    <Out url={of.url} title={of.title} />
+    {of.url && <Out url={of.url} title={of.title} />}
   </li>
 )
 
@@ -95,30 +97,45 @@ function ToMerge({ needs, now, open }: ListProps) {
   )
 }
 
-function Asked({ needs, now, open, kind, name }: ListProps & { kind: 'decide' | 'do'; name: string }) {
-  const asked = needs.flatMap((n) => (n.kind === kind ? n : []))
+const ReaderRow = ({ item, reader, now, open }: { item: string; reader: ClosedReader; now: number; open: ListProps['open'] }) => (
+  <Row
+    item={item}
+    of={{ title: titleOf(reader) }}
+    facts={`Reads ${reader.of.map((a) => `${a}'s`).join(' and ')} work · ${closedFor(reader, now)}`}
+    stands={waits(reader)}
+    wait={false}
+    open={open}
+  />
+)
+
+function Asked({ needs, now, open, kinds, name }: ListProps & { kinds: Need['kind'][]; name: string }) {
+  const asked = needs.flatMap((n) => (n.kind !== 'merge' && kinds.includes(n.kind) ? n : []))
   if (asked.length === 0) return null
   return (
     <section>
       <Heading count={asked.length}>{name}</Heading>
       <ol className="fr-rows" aria-label={name}>
-        {asked.map(({ item, issue }) => (
-          <Row
-            key={item}
-            item={item}
-            of={issue}
-            facts={`${shortName(issue)} · waiting ${roughly(issue.openedAt, now)}`}
-            stands={holdsUp(issue)}
-            wait={issue.holdsUp.length === 0}
-            open={open}
-          >
-            {issue.recommendations.map((line) => (
-              <span key={line} className="fr-row-note">
-                {line}
-              </span>
-            ))}
-          </Row>
-        ))}
+        {asked.map((n) =>
+          n.kind === 'open' ? (
+            <ReaderRow key={n.item} item={n.item} reader={n.reader} now={now} open={open} />
+          ) : (
+            <Row
+              key={n.item}
+              item={n.item}
+              of={n.issue}
+              facts={`${shortName(n.issue)} · waiting ${roughly(n.issue.openedAt, now)}`}
+              stands={holdsUp(n.issue)}
+              wait={n.issue.holdsUp.length === 0}
+              open={open}
+            >
+              {n.issue.recommendations.map((line) => (
+                <span key={line} className="fr-row-note">
+                  {line}
+                </span>
+              ))}
+            </Row>
+          ),
+        )}
       </ol>
     </section>
   )
@@ -149,7 +166,7 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
       onto(next)
       open(next)
     }
-    const title = 'pull' in found ? found.pull.title : faceOf(found.issue).title
+    const title = 'pull' in found ? found.pull.title : 'issue' in found ? faceOf(found.issue).title : titleOf(found.reader)
     return (
       <aside ref={panel} className="fr-panel" aria-label={title}>
         <div className="fr-between">
@@ -172,7 +189,9 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
             )}
           </div>
         </div>
-        {'pull' in found ? <PullFacts pull={found.pull} now={now} /> : <IssueFacts issue={found.issue} now={now} />}
+        {'pull' in found && <PullFacts pull={found.pull} now={now} />}
+        {'issue' in found && <IssueFacts issue={found.issue} now={now} />}
+        {'reader' in found && <ReaderFacts reader={found.reader} now={now} />}
       </aside>
     )
   }
@@ -203,8 +222,8 @@ export function ForYou({ needs, tree, issues, readAt, now, item, open, back }: P
         </span>
       </p>
       <ToMerge {...list} />
-      <Asked {...list} kind="decide" name="To decide" />
-      <Asked {...list} kind="do" name="Only you can do" />
+      <Asked {...list} kinds={['decide']} name="To decide" />
+      <Asked {...list} kinds={['do', 'open']} name="Only you can do" />
     </aside>
   )
 }

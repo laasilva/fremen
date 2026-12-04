@@ -1,5 +1,5 @@
 import type { Agent, Repository } from './config.ts'
-import type { Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, TreeNode } from './events.ts'
+import type { ClosedReader, Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, TreeNode } from './events.ts'
 import { shownFolder, type OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
@@ -9,6 +9,8 @@ export type FromGitHub = {
   issues: OwnerIssue[]
   /** What else is open in a repository. It gives the repository's project a node, and nothing more. */
   others?: { repository: string }[]
+  /** The closed agents that drafts wait for. */
+  readers?: ClosedReader[]
 }
 const NOTHING: FromGitHub = { open: [], merged: [], issues: [] }
 
@@ -94,6 +96,7 @@ export function buildTree(
       .map((s) => sessionInfo(s, null))
     const pulls = github.open.filter((p) => p.agent === agent.name)
     const merged = github.merged.filter((p) => p.agent === agent.name)
+    const toRead = github.readers?.find((r) => r.name === agent.name)?.drafts
     return {
       id: `agent:${agent.name}`,
       type: 'agent',
@@ -103,7 +106,13 @@ export function buildTree(
       // A closed one's is when it was last known to be open, if anything recorded that.
       since: own[0] ? own[0].since : sessions ? (lastOpen.get(agent.name) ?? null) : null,
       summary: summarise(pulls, merged),
-      holds: { sessions: own, pulls, merged, issues: github.issues.filter((i) => i.agent === agent.name) },
+      holds: {
+        sessions: own,
+        pulls,
+        merged,
+        issues: github.issues.filter((i) => i.agent === agent.name),
+        ...(toRead && { toRead }),
+      },
       children: [],
     }
   }

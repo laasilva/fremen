@@ -5,9 +5,10 @@ const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? on
 export const itemOf = (kind: 'pull' | 'issue', p: { repository: string; number: number }) =>
   `${kind}:${p.repository}#${p.number}`
 
-export const itemsOf = ({ holds }: TreeNode): string[] => [
+export const itemsOf = ({ name, holds }: TreeNode): string[] => [
   ...holds.pulls.map((p) => itemOf('pull', p)),
   ...holds.issues.map((i) => itemOf('issue', i)),
+  ...(holds.toRead ? [`reader:${name}`] : []),
 ]
 
 export const allNodes = (node: TreeNode): TreeNode[] => [node, ...node.children.flatMap(allNodes)]
@@ -78,8 +79,16 @@ export function groupParts(node: TreeNode): Part[] {
   ])
 }
 
-export const partsOf = (node: TreeNode, needs: number): Part[] =>
-  node.summary ? summaryParts(node.summary, needs, node.holds.issues.length) : groupParts(node)
+/** The drafts that wait for a closed reader are one thing for the owner, and say so in words of their own. */
+export function partsOf(node: TreeNode, needs: number): Part[] {
+  const { summary, holds } = node
+  if (!summary) return groupParts(node)
+  const drafts = holds.toRead?.length ?? 0
+  return some([
+    ...summaryParts(summary, needs - (drafts > 0 ? 1 : 0), holds.issues.length),
+    drafts > 0 && { text: `${drafts} ${drafts === 1 ? 'draft waits' : 'drafts wait'} for a read here`, forYou: true },
+  ])
+}
 
 /** The last two folders, the part that tells two sessions apart. A short path is shown whole. */
 export function shortFolder(path: string): string {

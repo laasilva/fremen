@@ -196,6 +196,7 @@ const pull: OpenPull = {
   conflicts: false,
   changedSinceRead: false,
   needsFirst: [],
+  unreadSince: null,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: at,
   stands: { can: 'not hers', why: 'not read yet' },

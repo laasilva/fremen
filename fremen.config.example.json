@@ -15,7 +15,7 @@
   "owner": ["the owner"],
   "roster": [
     { "name": "Ada", "role": "Planner", "plans": true },
-    { "name": "Grace", "role": "Coder", "project": "Example" },
+    { "name": "Grace", "role": "Coder", "project": "Example", "readers": ["Edsger"] },
     { "name": "Edsger", "role": "Operations" }
   ]
 }
