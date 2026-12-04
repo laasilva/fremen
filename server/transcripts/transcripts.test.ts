@@ -181,6 +181,57 @@ it('keeps the strip of today when an older line comes after it', async () => {
   expect((await see([session('a', 'Ada')])).shown.Ada!.strip).toEqual([120])
 })
 
+describe('a session stopped on the owner', () => {
+  const ask = (minute: number) =>
+    call('q1', 'AskUserQuestion', minute, {
+      questions: [{ question: 'SECRET question', header: 'SECRET', multiSelect: false, options: [{ label: 'SECRET choice', description: 'SECRET' }] }],
+    })
+
+  it('is a record that ends with a question and nothing after it, with the tool and when, and never its words', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + ask(4))
+    const { shown } = await see([session('a', 'Ada', { status: 'idle' })])
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+    expect(JSON.stringify(shown)).not.toContain('SECRET')
+  })
+  it('is a plan to approve', async () => {
+    writeFileSync(path('a'), typed(1) + call('p1', 'ExitPlanMode', 4, { plan: 'SECRET plan' }))
+    const { shown } = await see([session('a', 'Ada')])
+    expect(shown.Ada!.stopped).toEqual({ on: 'plan', tool: 'ExitPlanMode', since: at(4) })
+    expect(JSON.stringify(shown)).not.toContain('SECRET')
+  })
+  it.each([
+    ['an answer', () => result('q1', 6, 'SECRET answer')],
+    ['a new message', () => typed(6)],
+  ])('clears with %s', async (_, after) => {
+    writeFileSync(path('a'), typed(1) + ask(4) + after())
+    expect((await see([session('a', 'Ada')])).shown.Ada!.stopped).toBeNull()
+  })
+  it('stays while a message from another agent waits, and other lines that are not work come', async () => {
+    const waits = line({
+      parentUuid: null,
+      type: 'attachment',
+      timestamp: at(6),
+      attachment: { type: 'queued_command', prompt: 'SECRET prompt', origin: { kind: 'peer', name: 'Grace', msg_id: uuid(7), body: 'SECRET body' } },
+    })
+    const queue = line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(7) })
+    writeFileSync(path('a'), typed(1) + ask(4) + waits + queue)
+    const { shown } = await see([session('a', 'Ada')])
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+  })
+  it('is never an idle session that finished, nor any other tool left running', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4))
+    writeFileSync(path('b'), typed(1) + call('t3', 'Read', 2) + result('t3', 3))
+    const { shown } = await see([session('a', 'Ada', { status: 'idle' }), session('b', 'Grace', { status: 'idle' })])
+    expect([shown.Ada!.stopped, shown.Grace!.stopped]).toEqual([null, null])
+  })
+  it('is the longest wait of an agent with two sessions', async () => {
+    writeFileSync(path('a'), typed(1) + ask(9))
+    writeFileSync(path('b'), typed(1) + call('q2', 'AskUserQuestion', 5))
+    const { shown } = await see([session('a', 'Ada'), session('b', 'Ada', { pid: 2 })])
+    expect(shown.Ada!.stopped?.since).toBe(at(5))
+  })
+})
+
 describe('when an agent was last open', () => {
   const day = (n: number, hour = 10) => new Date(2030, 0, n, hour)
   const ada = (change: object = {}) => ({ id: 'a', owner: 'Ada', since: null, ...change })

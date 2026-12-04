@@ -1,5 +1,5 @@
 import type { Repository } from './config.ts'
-import type { ClosedReader, Need, NeedsFirst, OpenPull, OwnerIssue, Stands } from './events.ts'
+import type { ClosedReader, Need, NeedsFirst, OpenPull, OwnerIssue, Stands, Stopped } from './events.ts'
 import type { ReadPull } from './github/pulls.ts'
 
 type Ref = { repository: string; number: number }
@@ -9,6 +9,8 @@ const keyOf = (r: Ref) => nameOf(r).toLowerCase()
 export const pullId = (p: Ref) => `pull:${nameOf(p)}`
 export const issueId = (i: Ref) => `issue:${nameOf(i)}`
 export const readerId = (r: { name: string }) => `reader:${r.name}`
+/** Each stop is a thing of its own: the next question of the same agent is new. */
+export const stoppedId = (agent: string, s: Stopped) => `stopped:${agent}@${s.since}`
 
 /**
  * Why it isn't the owner's turn to merge, or null when it is: out of draft, with `Read: can leave draft.`
@@ -128,7 +130,12 @@ function inOrder(pulls: OpenPull[], stack: Stack): { pull: OpenPull; depth: 0 | 
  * last; what to decide, by how much each holds up and then the oldest; and what only the owner can do, the oldest
  * first. A closed reader is as old as the longest that a draft has waited for a read.
  */
-export function needsOf(pulls: OpenPull[], issues: OwnerIssue[], readers: ClosedReader[] = []): Need[] {
+export function needsOf(
+  pulls: OpenPull[],
+  issues: OwnerIssue[],
+  readers: ClosedReader[] = [],
+  stopped: { agent: string; project: string | null; stopped: Stopped }[] = [],
+): Need[] {
   const stack = stackOf(pulls)
   const hers = pulls.filter(canMerge)
   const ask = (kind: 'decide' | 'do', issue: OwnerIssue): Need => ({ kind, item: issueId(issue), issue })
@@ -138,6 +145,8 @@ export function needsOf(pulls: OpenPull[], issues: OwnerIssue[], readers: Closed
     ...readers.map((reader) => ({ since: reader.drafts[0]!.since, need: { kind: 'open' as const, item: readerId(reader), reader } })),
   ]
   return [
+    // An agent does nothing until she answers, so these come first, the longest wait first.
+    ...byTime(stopped, (s) => s.stopped.since).map((s): Need => ({ kind: 'stopped', item: stoppedId(s.agent, s.stopped), ...s })),
     ...repositoriesOf(hers, stack)
       .flatMap((r) => inOrder(hers.filter((p) => p.repository === r), stack))
       .map(({ pull, depth }): Need => ({ kind: 'merge', item: pullId(pull), pull, depth })),

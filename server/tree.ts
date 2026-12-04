@@ -1,5 +1,5 @@
 import type { Agent, Repository } from './config.ts'
-import type { ClosedReader, Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, TreeNode, Unreleased } from './events.ts'
+import type { ClosedReader, Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, Stopped, TreeNode, Unreleased } from './events.ts'
 import { shownFolder, type OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
@@ -11,6 +11,8 @@ export type FromGitHub = {
   others?: { repository: string }[]
   /** The closed agents that drafts wait for. */
   readers?: ClosedReader[]
+  /** The agents that wait for the owner's answer. */
+  stopped?: { agent: string; stopped: Stopped }[]
   /** What the repositories that release by hand have not released. */
   unreleased?: Unreleased[]
 }
@@ -67,7 +69,8 @@ const strangerNode = (s: OpenSession, folders: string[]): TreeNode => {
   }
 }
 
-const holdsAnything = (n: TreeNode) => Object.values(n.holds).some((held) => held.length > 0)
+const holdsAnything = (n: TreeNode) =>
+  Object.values(n.holds).some((held) => (Array.isArray(held) ? held.length > 0 : held != null))
 
 /**
  * The planner, then the agents of no project, then the projects and their agents, from the roster.
@@ -99,6 +102,7 @@ export function buildTree(
     const pulls = github.open.filter((p) => p.agent === agent.name)
     const merged = github.merged.filter((p) => p.agent === agent.name)
     const toRead = github.readers?.find((r) => r.name === agent.name)?.drafts
+    const stopped = own.length > 0 ? github.stopped?.find((s) => s.agent === agent.name)?.stopped : undefined
     return {
       id: `agent:${agent.name}`,
       type: 'agent',
@@ -114,6 +118,7 @@ export function buildTree(
         merged,
         issues: github.issues.filter((i) => i.agent === agent.name),
         ...(toRead && { toRead }),
+        ...(stopped && { stopped }),
       },
       children: [],
     }

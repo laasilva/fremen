@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Need, Source } from '../../server/events.ts'
+import { needsOf } from '../../server/needs.ts'
 import { ask, News, permission, readOnce, standing, tabTitle, tell, wordsOf } from './notices.ts'
 import { FIRST } from './options.ts'
 import { ViewKey } from './ViewKey.tsx'
@@ -49,9 +50,10 @@ describe('what is new', () => {
     [false, [source('github', null), source('sessions', null)]],
     [false, [source('github', 'then'), source('sessions', null)]],
     [false, [source('github', null, 'No answer.'), source('sessions', 'then')]],
-    [true, [source('github', 'then'), source('sessions', 'then')]],
-    // It can't be read, so no closed reader is coming. One repository that can't be read stops no notice.
-    [true, [source('github', 'then', 'One is missing.'), source('sessions', null, 'No answer.')]],
+    [false, [source('github', 'then'), source('sessions', 'then'), source('activity', null)]],
+    [true, [source('github', 'then'), source('sessions', 'then'), source('activity', 'then')]],
+    // It can't be read, so no closed reader or stop is coming. One repository that can't be read stops no notice.
+    [true, [source('github', 'then', 'One is missing.'), source('sessions', null, 'No answer.'), source('activity', null, 'No.')]],
     [false, []],
   ])('counts from when GitHub and the sessions were read: %s', (read, sources) => expect(readOnce(sources)).toBe(read))
 })
@@ -64,6 +66,23 @@ describe('the words of a notice', () => {
     [reader(2), "Only you: Open Kei's session: 2 drafts wait for a read"],
     [reader(1), "Only you: Open Kei's session: 1 draft waits for a read"],
   ])('are the kind and the title of one thing: %#', (need, body) => expect(wordsOf([need])).toEqual({ title: 'Fremen: 1 new for you', body }))
+  it('tell a second question of the same agent as new, after the first was answered', () => {
+    const asked = (minute: number) =>
+      needsOf([], [], [], [{ agent: 'Odile', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion', since: `2030-01-02T10:${minute}:00.000Z` } }])
+    const news = new News()
+    news.take([], true)
+    expect(news.take(asked(10), true)).toHaveLength(1)
+    expect(news.take(asked(10), true)).toEqual([])
+    expect(news.take([], true)).toEqual([])
+    expect(news.take(asked(20), true)).toHaveLength(1)
+  })
+  it('say who is stopped on her, and on what, for one', () => {
+    const stop = (on: 'question' | 'plan') =>
+      ({ kind: 'stopped', item: `stopped:Odile@${on}`, agent: 'Odile', project: 'Orchard', stopped: { on, tool: 'AskUserQuestion', since: 'then' } }) as Need
+    expect(wordsOf([stop('question')])).toEqual({ title: 'Fremen: Odile is stopped on you', body: 'A question' })
+    expect(wordsOf([stop('plan')])).toEqual({ title: 'Fremen: Odile is stopped on you', body: 'A plan to approve' })
+    expect(wordsOf([stop('question'), merge(1)])).toEqual({ title: 'Fremen: 2 new for you', body: '1 stopped on you · 1 to merge' })
+  })
   it('are the counts of several', () => {
     expect(wordsOf([merge(1), merge(2), asked('decide', 3)])).toEqual({ title: 'Fremen: 3 new for you', body: '2 to merge · 1 to decide' })
     expect(wordsOf([asked('do', 3), reader(1)]).body).toBe('2 only you can do')

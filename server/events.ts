@@ -147,8 +147,16 @@ export type Need =
   /** `depth` is how far it is set in under the ones it comes after. */
   | { kind: 'merge'; item: string; pull: OpenPull; depth: 0 | 1 | 2 }
   | { kind: 'decide' | 'do'; item: string; issue: OwnerIssue }
+  /** An agent waits for the owner's answer in its session. `item` is `stopped:`, the name and when it asked. */
+  | { kind: 'stopped'; item: string; agent: string; project: string | null; stopped: Stopped }
   /** Only the owner can open a session. `item` is `reader:` and the agent's name. */
   | { kind: 'open'; item: string; reader: ClosedReader }
+
+/**
+ * A session waits for the owner: its record ends with a call to a tool whose only job is to ask her, and
+ * nothing after it. `tool` is that tool's name. What it asked never leaves the server.
+ */
+export type Stopped = { on: 'question' | 'plan'; tool: string; since: string }
 
 /** A draft with no reader's line about its last commit. `name` is `owner/name#N`. */
 export type Unread = { name: string; title: string; url: string; since: string }
@@ -221,6 +229,8 @@ export type Holds = {
   issues: OwnerIssue[]
   /** A closed agent's only, and left out when no draft waits for its read. */
   toRead?: Unread[]
+  /** An agent's only, and left out while it waits for nobody. */
+  stopped?: Stopped
   /** A project's only, or that of the repositories with none. Left out where no repository releases by hand. */
   unreleased?: Unreleased[]
 }
@@ -272,6 +282,8 @@ export type Activity = {
   lastWrote: { to: string; at: string; back: boolean } | null
   /** Messages to or from a session the roster doesn't know now. Only counted. */
   others: number
+  /** The session that has waited longest for the owner's answer, of the agent's open ones. */
+  stopped?: Stopped | null
 }
 
 /** By the name of the roster's agent. */

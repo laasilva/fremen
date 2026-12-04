@@ -1,4 +1,4 @@
-import type { Activities, Activity, Said } from '../events.ts'
+import type { Activities, Activity, Said, Stopped } from '../events.ts'
 import type { OpenSession } from '../sessions/read.ts'
 import { dayOf, type Digest, type MessageAt } from './digest.ts'
 import { oneLine } from './line.ts'
@@ -92,6 +92,26 @@ function lastWrote(all: Recorded[], name: string): Activity['lastWrote'] {
   return { to, at, back: cameBack(all, name, to, at) }
 }
 
+/**
+ * The tools that only ask the owner, by name. Any other is added one at a time, by the designer's word.
+ * What they were given stays in the record: only the name is read.
+ */
+export const WAITS: Record<string, Stopped['on']> = { AskUserQuestion: 'question', ExitPlanMode: 'plan' }
+
+/**
+ * A session's record ends with a call to one of them, with no end and no work after it. An answer, a new
+ * message from her, or any other line of the conversation clears it. A message from another agent that
+ * waits in the queue doesn't: the session still waits for her. An idle session counts too.
+ */
+export function stoppedIn(digest: Digest): Stopped | null {
+  const call = digest.calls.at(-1)
+  const on = call && WAITS[call.name]
+  // The latest turn's last line of work; an older record without turns has only its last line.
+  const worked = digest.turns?.at(-1)?.lastAt ?? digest.last ?? call?.at ?? ''
+  if (!call || !on || call.end !== null || worked > call.at) return null
+  return { on, tool: call.name, since: call.at }
+}
+
 /** What the page may see of each agent of the roster. */
 export async function activities(
   names: Set<string>,
@@ -142,6 +162,7 @@ export async function activities(
       exchanges: exchanges.toSorted((a, b) => b.at.localeCompare(a.at)),
       lastWrote: lastWrote(all, name),
       others: all.filter((r) => r.owner === name && r.other === null).length,
+      stopped: mine.flatMap((d) => stoppedIn(d) ?? []).toSorted((a, b) => a.since.localeCompare(b.since))[0] ?? null,
     } satisfies Activity
   }
   return result

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Activity, AgentDetail, Known, OpenIssue, Reason, Status, Turn } from '../../server/events.ts'
+import type { Activity, AgentDetail, Known, OpenIssue, Reason, Status, Stopped, Turn } from '../../server/events.ts'
 import { doing, wrote } from './Activity.tsx'
 import { ago, clock, duration } from './ago.ts'
 import { Heading } from './Heading.tsx'
@@ -7,6 +7,7 @@ import { keyOf } from './kinds.ts'
 import { Part, type Rows } from './PendingKinds.tsx'
 import { shortName } from './standing.ts'
 import { stateWords } from './State.tsx'
+import { StopBlock } from './StoppedFacts.tsx'
 
 /**
  * What the panel asks for when it opens, and again when the agent did something or a minute has passed.
@@ -99,11 +100,22 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
   const runs = activity?.calls.find((c) => c.end === null)
   const running = turn?.calls.find((c) => c.end === null && c.at === runs?.at && c.name === runs.name)
   const idle = wrote(status, activity, now)
-  const does = idle ? null : doing(activity, now)
-  if (!detail?.reply && !idle && !does && !turn) return null
+  const does = idle || activity?.stopped ? null : doing(activity, now)
+  const stopped = activity?.stopped
+  if (!detail?.reply && !idle && !does && !turn && !stopped) return null
   return (
     <section>
       <Heading>Now</Heading>
+      {stopped && (
+        <>
+          <StopBlock stopped={stopped} now={now} />
+          <p>
+            Asked with <span className="fr-mono">{stopped.tool}</span> at {clock(stopped.since, now)}. What it asked
+            stays in its session.
+          </p>
+          <p>Answer in its session.</p>
+        </>
+      )}
       {detail?.reply && (
         <div className="fr-own">
           <span className="fr-label">Its last reply, first line</span>
@@ -182,16 +194,17 @@ export type Talk = (other: string, opens?: string) => void
 
 const OPEN_CALLS = 4
 
-/** The tool calls by turn: the last four of the latest, and the rest closed. */
-export function Turns({ turns: [latest, before], rows }: { turns: Turn[]; rows: Rows }) {
+/** The tool calls by turn: the last four of the latest, and the rest closed. The call a stop is on has no answer, not a run. */
+export function Turns({ turns: [latest, before], rows, stopped = null }: { turns: Turn[]; rows: Rows; stopped?: Stopped | null }) {
   if (!latest) return null
   const { now } = rows
+  const waits = (c: Turn['calls'][number]) => !!stopped && c.name === stopped.tool && c.at === stopped.since
   const list = (some: Turn['calls'], name: string) => (
     <ul className="fr-rows calls" aria-label={`Tool calls, ${name}`}>
       {some.map((c) => (
         <li key={c.id} className="fr-call">
           <span className="fr-mono whole">{c.name}</span>
-          <span className="fr-mono fr-dim">{c.end ? ago(c.at, now) : `running ${duration(c.at, now)}`}</span>
+          <span className="fr-mono fr-dim">{c.end ? ago(c.at, now) : waits(c) ? `no answer for ${duration(c.at, now)}` : `running ${duration(c.at, now)}`}</span>
           {c.words && <q>{c.words}</q>}
         </li>
       ))}

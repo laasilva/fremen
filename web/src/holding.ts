@@ -1,4 +1,6 @@
 import type { Need, Summary, TreeNode, Unreleased } from '../../server/events.ts'
+import { stoppedId } from '../../server/needs.ts'
+import { roughly } from './ago.ts'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -6,6 +8,7 @@ export const itemOf = (kind: 'pull' | 'issue', p: { repository: string; number: 
   `${kind}:${p.repository}#${p.number}`
 
 export const itemsOf = ({ name, holds }: TreeNode): string[] => [
+  ...(holds.stopped ? [stoppedId(name, holds.stopped)] : []),
   ...holds.pulls.map((p) => itemOf('pull', p)),
   ...holds.issues.map((i) => itemOf('issue', i)),
   ...(holds.toRead ? [`reader:${name}`] : []),
@@ -87,12 +90,15 @@ export function groupParts(node: TreeNode): Part[] {
 }
 
 /** The drafts that wait for a closed reader are one thing for the owner, and say so in words of their own. */
-export function partsOf(node: TreeNode, needs: number): Part[] {
+export function partsOf(node: TreeNode, needs: number, now = Date.now()): Part[] {
   const { summary, holds } = node
   if (!summary) return groupParts(node)
   const drafts = holds.toRead?.length ?? 0
+  const { stopped } = holds
   return some([
-    ...summaryParts(summary, needs - (drafts > 0 ? 1 : 0), holds.issues.length),
+    // An agent does nothing until she answers, so it comes first.
+    !!stopped && { text: `Stopped on you · ${roughly(stopped.since, now)}`, forYou: true },
+    ...summaryParts(summary, needs - (drafts > 0 ? 1 : 0) - (stopped ? 1 : 0), holds.issues.length),
     drafts > 0 && { text: `${drafts} ${drafts === 1 ? 'draft waits' : 'drafts wait'} for a read here`, forYou: true },
   ])
 }

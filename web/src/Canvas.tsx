@@ -76,9 +76,10 @@ export function NodeText({ node, needs, activity, spent, now, shows = 'full' }: 
     )
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
   const last = wrote(node.status, activity, now)
-  const [before, tool, after] = doing(activity, now) ?? ['', '', '']
+  const { stopped } = node.holds
+  const [before, tool, after] = stopped ? ['Asked with ', stopped.tool, ''] : (doing(activity, now) ?? ['', '', ''])
   const line = [sessions, before].filter(Boolean).join(' · ')
-  const parts = partsOf(node, needs)
+  const parts = partsOf(node, needs, now)
   return (
     <>
       <div className="fr-node-top">
