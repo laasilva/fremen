@@ -89,7 +89,8 @@ What it stops: any web page, and any other user of the computer, from reading or
 but for the one case below about the code. What it doesn't stop:
 
 - Another user of the computer who reads the code while it is opened. The code is in the address given
-  to the program that opens your browser, and to the browser itself when that starts it. On Linux every
+  to the program that opens your browser (PowerShell or `rundll32` on WSL, `open` on macOS,
+  `xdg-open` on Linux), and to the browser itself when that starts it. On Linux every
   user can read a program's arguments, unless `/proc` is mounted with `hidepid=2`; on macOS, `ps` shows
   them. Such a user could spend the code before your browser does, within its minute. If the page then
   asks to be opened again, `./fremen.sh forget` lists the browsers signed in, and `forget all` signs
@@ -99,6 +100,25 @@ but for the one case below about the code. What it doesn't stop:
   Start the hub again, and `./fremen.sh forget all` if you think that happened.
 - A program that can change what your browser runs. A security program that inspects web traffic may
   rewrite the page's content policy, which keeps every script but the hub's own off the page.
+
+#### When no page opens
+
+`./fremen.sh` can't tell whether a page opened, so after opening it says what to do if none did. On
+Windows with WSL, it asks Windows' PowerShell to open the address (`Start-Process`), or failing that
+Windows' own handler of addresses (`rundll32 url.dll,FileProtocolHandler`). Both are given the whole
+address, the part after `#` too, which is where the code is. It never uses `explorer.exe`, which opens a
+folder for an address it can't read.
+
+Run `./fremen.sh open` again first: each run gives a new code, and the one before stops working. If
+no page opens still, sign in by hand, within a minute:
+
+1. In this folder, while the hub runs, run `node server/signin/cli.ts open`, with the Node that
+   `./fremen.sh` uses. Add `--demo=4748` for the demo. It prints a one-time code.
+2. In your browser, open `http://127.0.0.1:4747/#open=` followed by the code, with your port in
+   place of 4747 if `fremen.config.json` has another.
+
+This way shows the code in your terminal, where `./fremen.sh` never puts it. It works once and for a
+minute only.
 
 ### An agent's colour
 
