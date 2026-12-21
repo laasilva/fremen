@@ -151,7 +151,6 @@ export PATH
 demo_flag=""
 [ "$demo" = yes ] && demo_flag="--demo=$demo_port"
 
-# Opens an address in this computer's browser. Fails when there is none to open from here.
 # Opens an address in the browser of Windows, keeping all of it, the part after "#" too. Never through
 # explorer.exe, which opens a folder for an address it can't read and says 1 either way.
 open_on_windows() {
@@ -164,6 +163,7 @@ open_on_windows() {
   command -v rundll32.exe >/dev/null && rundll32.exe url.dll,FileProtocolHandler "$1"
 }
 
+# Opens an address in this computer's browser. Fails when there is none to open from here.
 open_browser() {
   if [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; then
     # Windows needs a moment before it forwards a new port to WSL.
