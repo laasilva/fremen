@@ -610,7 +610,7 @@ try {
     return /Tomas|Odile|Ines|Orchard|\\$\\d/.test(words) && words
   })()`))
   check('the token is gone from the browser', await page(`localStorage.getItem('fremen.token')`))
-  for (const width of [1600, 390, 320]) {
+  for (const width of [1280, 390, 360, 320]) {
     await size(width, 700)
     await wait(200)
     check(`at ${width} wide, a space under the wordmark, room at the sides, and the command on one line`, await page(`(() => {
@@ -625,6 +625,62 @@ try {
       const command = document.querySelector('.fr-signed-out code')
       if (command.getClientRects().length !== 1) wrong.push('the command breaks')
       if (getComputedStyle(command).color !== getComputedStyle(command.parentElement).color) wrong.push('the command has its own ink')
+      return wrong
+    })()`))
+  }
+  /** The words of each line of the page's two paragraphs, as the browser broke them. */
+  const LINES = `[...document.querySelectorAll('.fr-signed-out p')].map((p) => {
+    const lines = []
+    const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+    while (walk.nextNode()) {
+      for (const { 0: word, index } of walk.currentNode.data.matchAll(/\\S+/g)) {
+        const range = document.createRange()
+        range.setStart(walk.currentNode, index)
+        range.setEnd(walk.currentNode, index + word.length)
+        const r = range.getBoundingClientRect()
+        const middle = (r.top + r.bottom) / 2
+        const line = lines.at(-1)
+        // The command's face sits a little higher or lower than the words beside it.
+        if (line && Math.abs(line.middle - middle) < r.height / 2) line.words.push(word)
+        else lines.push({ middle, words: [word] })
+      }
+    }
+    return lines.map((l) => l.words.join(' '))
+  })`
+  // With no light chosen, this page takes the computer's as it loads.
+  const signedOutIn = async (light) => {
+    await media(light)
+    await send('Page.reload')
+    await wait(300)
+    for (let i = 0; i < 40 && !(await page(`!!document.querySelector('.fr-signed-out')`)); i++) await wait(100)
+    await page(`document.fonts.ready.then(() => true)`)
+  }
+  const QUIET = ['It opens this page signed in.', 'That opening works once, within a minute.']
+  for (const [light, theme] of [['dark', 'night'], ['light', 'day']]) {
+    await signedOutIn(light)
+    check(`${light}: the page is in that light, so that this looks at the right thing`, (await page(`document.documentElement.dataset.theme`)) !== theme)
+    for (const width of [1280, 390, 360, 320]) {
+      await size(width, 700)
+      await wait(200)
+      const [first, quiet] = await page(LINES)
+      console.log(`       ${light}, ${width}: ${[...first, ...quiet].join(' / ')}`)
+      check(`${light}, ${width} wide: no line holds one word alone`, [...first, ...quiet].filter((l) => !l.includes(' ')))
+      if (width >= 360) check(`${light}, ${width} wide: the quieter line is two, a sentence each`, quiet.join('|') !== QUIET.join('|') && quiet)
+    }
+  }
+  await page(`document.querySelectorAll('.fr-signed-out, .fr-signed-out *').forEach((e) => (e.dataset.size = parseFloat(getComputedStyle(e).fontSize)));
+    document.querySelectorAll('[data-size]').forEach((e) => { e.style.fontSize = 2 * e.dataset.size + 'px'; e.style.lineHeight = 1.4 })`)
+  for (const width of [1280, 390, 360, 320]) {
+    await size(width, 700)
+    await wait(200)
+    check(`${width} wide, the text at 200%: nothing is cut, and nothing scrolls sideways`, await page(`(() => {
+      const wrong = []
+      if (document.documentElement.scrollWidth > innerWidth) wrong.push('the page is ' + document.documentElement.scrollWidth + ' wide')
+      for (const e of document.querySelectorAll('.fr-signed-out, .fr-signed-out *')) {
+        const r = e.getBoundingClientRect()
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) wrong.push(e.tagName + ' ' + [r.left, r.right, r.top, r.bottom].map(Math.round))
+        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') wrong.push(e.tagName + ' cuts ' + e.scrollWidth + ' in ' + e.clientWidth)
+      }
       return wrong
     })()`))
   }

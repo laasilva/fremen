@@ -474,9 +474,15 @@ button.fr-row-title:focus-visible::after {
 .fr-signed-out .fr-wordmark {
   margin-bottom: var(--space-4);
 }
-/* The panel's measure, so the words don't run wide when the type is made larger. */
+/* A measure of its own, so the words don't run wide when the type is made larger, and lines of like
+   length, so none holds one word alone. */
 .fr-signed-out p {
-  max-width: var(--panel-width);
+  max-width: var(--measure);
+  text-wrap: balance;
+}
+/* Each of the quieter sentences starts a line. */
+.fr-signed-out .quiet span {
+  display: block;
 }
 /* The one thing to type, as typed, and never broken across lines. */
 .fr-signed-out .fr-mono {
