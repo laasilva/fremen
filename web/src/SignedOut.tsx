@@ -16,7 +16,9 @@ export const SignedOut = () => (
       <code className="fr-mono">{COMMAND}</code>
       {after}
     </p>
-    <p className="quiet">It opens this page signed in. That opening works once, within a minute.</p>
+    <p className="quiet">
+      <span>It opens this page signed in.</span> <span>That opening works once, within a minute.</span>
+    </p>
   </main>
 )
 
