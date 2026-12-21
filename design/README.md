@@ -710,6 +710,17 @@ When GitHub stops answering, the bar says so in red with the time, and a strip u
 
 Started with no folder listed, the hub does not start: it says in the terminal what to add and where. So the page of `first-run.png` cannot appear as drawn. The nearest state is a hub with a folder and nothing open: the planner and the agents are folded lines under their groups, and "Needs you 0" is a plain key.
 
+## Signed out
+
+For issue #93, from the read of #88. Since the sign-in (#86) a browser that hasn't signed in gets one page, and nothing of the hub is on it: no bar, no key, no count and no name of an agent or a project.
+
+- **What it holds,** centred on the glass: the wordmark; 16 points under it, "Run ./fremen.sh open on the computer that runs the hub." in the ink; and under that, in the second ink, "It opens this page signed in. That opening works once, within a minute."
+- **The command is set as typed,** in the mono face, on one line that never breaks. It is the one thing on the page to act on.
+- **The sentences keep `measure`,** 360 points, and 16 points from each side of a narrow window. `measure` is a token of its own: the page borrowed the side panel's width, and the panel's width is the panel's to change.
+- **No line holds one word alone.** The first sentence's lines are balanced. In the quieter line each sentence starts a line, so from 360 points wide it is two lines of one sentence each. As first built, "minute." stood alone on every screen from 390 points wide, and "hub." at 360.
+- **It says nothing about what went wrong.** When the command opens no page (#91), the terminal says what to do next, since that is where the person is looking. The page cannot know, and a third sentence would make the first two slower to read.
+- **Both lights.** The page takes the light the hub's switch last chose in this browser, and the computer's when none was chosen. It has no switch of its own, since it has no bar.
+
 ## Sizes and themes
 
 - **Wide screen:** the tree at 100% with the panel beside it.
