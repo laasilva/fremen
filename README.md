@@ -107,16 +107,17 @@ but for the one case below about the code. What it doesn't stop:
 Windows with WSL, it asks Windows' PowerShell to open the address (`Start-Process`), or failing that
 Windows' own handler of addresses (`rundll32 url.dll,FileProtocolHandler`). Both are given the whole
 address, the part after `#` too, which is where the code is. It never uses `explorer.exe`, which opens a
-folder for an address it can't read.
+folder for an address it can't read. A WSL set not to put Windows' programs on the `PATH` has neither, so
+there the script says no browser can be opened, and you sign in by hand.
 
 Run `./fremen.sh open` again first: each run gives a new code, and the one before stops working. If
 no page opens still, sign in by hand, within a minute:
 
 1. In this folder, while the hub runs, run `node server/signin/cli.ts open`, with the Node that
    `./fremen.sh` uses. Add `--demo=4748` for the demo. It prints a one-time code.
-2. In a new tab of your browser, open `http://127.0.0.1:4747/#open=` followed by the code, with your
-   port in place of 4747 if `fremen.config.json` has another. It has to be a new tab: one that already
-   shows Fremen doesn't load the page again, so it never reads the code.
+2. In a new tab of your browser, open `http://127.0.0.1:4747/#open=` followed by the code. The
+   port is 4748 for the demo, or yours if `fremen.config.json` has another. It has to be a new tab: one
+   that already shows Fremen doesn't load the page again, so it never reads the code.
 
 This way shows the code in your terminal, where `./fremen.sh` never puts it. It works once and for a
 minute only.
