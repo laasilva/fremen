@@ -144,15 +144,16 @@ describe('a hub it started', () => {
 
   it('is opened signed in by "open", with the code given to the browser only, and forgotten by "forget"', async () => {
     await begin()
-    // A browser opener that notes what it was given, under each name the script may use.
-    for (const opener of ['explorer.exe', 'xdg-open', 'open']) program(opener, `echo "$1" >> "${root}/opened"`)
+    // A browser opener that notes what it was given, under each name the script may use: this test runs
+    // on WSL and elsewhere alike.
+    for (const opener of ['powershell.exe', 'xdg-open', 'open']) program(opener, `for a; do last=$a; done; echo "$last" >> "${root}/opened"`)
     const opened = () => readFileSync(join(root, 'opened'), 'utf8').trim().split('\n')
     const withDisplay = (...args: string[]) =>
       spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: { ...env(), DISPLAY: ':0' }, encoding: 'utf8', timeout: 20_000 })
     const said = withDisplay('open')
     expect([said.status, said.stderr]).toEqual([0, ''])
     const [address] = opened()
-    const code = new RegExp(`^http://127\\.0\\.0\\.1:${port}/#open=([A-Za-z0-9_-]{22})$`).exec(address!)?.[1]
+    const code = new RegExp(`http://127\\.0\\.0\\.1:${port}/#open=([A-Za-z0-9_-]{22})`).exec(address!)?.[1]
     expect(code).toBeDefined()
     for (const text of [said.stdout, said.stderr, output]) expect(text).not.toContain(code)
     const send = () => fetch(`http://127.0.0.1:${port}/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
@@ -165,6 +166,53 @@ describe('a hub it started', () => {
     expect(run('forget', '1').stdout).toBe('Forgot browser 1.\n')
     expect((await fetch(`http://127.0.0.1:${port}/agent?name=Nobody`, { headers: { Authorization: `Bearer ${token}` } })).status).toBe(401)
     expect(run('forget').stdout).toBe('No browser is signed in.\n')
+  })
+
+  describe('on WSL', () => {
+    const onWsl = (...args: string[]) =>
+      spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: { ...env(), WSL_DISTRO_NAME: 'Test' }, encoding: 'utf8', timeout: 20_000 })
+    /** What each stand-in Windows program was given, one call to a line. */
+    const given = () => (existsSync(join(root, 'given')) ? readFileSync(join(root, 'given'), 'utf8').trim().split('\n') : [])
+    const note = (name: string, then = 'exit 0') => program(name, `echo "${name} $*" >> "${root}/given"; ${then}`)
+    const codeIn = (text: string) => new RegExp(`http://127\\.0\\.0\\.1:${port}/#open=([A-Za-z0-9_-]{22})`).exec(text)?.[1]
+    const NEXT = 'If no Fremen page opened, run ./fremen.sh open again, or see "When no page opens" in the README.\n'
+
+    it("opens the whole address with Windows' Start-Process, never explorer.exe, and says the next step", async () => {
+      await begin()
+      for (const name of ['powershell.exe', 'rundll32.exe', 'explorer.exe', 'wslview']) note(name)
+      const said = onWsl('open')
+      expect([said.status, said.stdout, said.stderr]).toEqual([0, NEXT, ''])
+      const [call, ...more] = given()
+      expect(more).toEqual([])
+      expect(call).toMatch(new RegExp(`^powershell\\.exe -NoProfile -NonInteractive -Command try \\{ Start-Process 'http://127\\.0\\.0\\.1:${port}/#open=[A-Za-z0-9_-]{22}' -ErrorAction Stop \\} catch \\{ exit 1 \\}$`))
+      const code = codeIn(call!)!
+      for (const text of [said.stdout, said.stderr, output]) expect(text).not.toContain(code)
+      const answer = await fetch(`http://127.0.0.1:${port}/sign-in`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+      expect(answer.status).toBe(200)
+    })
+
+    it("falls back to Windows' own handler of addresses when PowerShell fails, and never explorer.exe", async () => {
+      await begin()
+      note('powershell.exe', 'echo "Start-Process: the address $*" >&2; exit 1')
+      for (const name of ['rundll32.exe', 'explorer.exe']) note(name)
+      const said = onWsl('open')
+      expect([said.status, said.stdout, said.stderr]).toEqual([0, NEXT, ''])
+      const calls = given()
+      expect(calls).toHaveLength(2)
+      expect(calls[1]).toMatch(new RegExp(`^rundll32\\.exe url\\.dll,FileProtocolHandler http://127\\.0\\.0\\.1:${port}/#open=[A-Za-z0-9_-]{22}$`))
+      // What PowerShell said held the address: none of it reaches the terminal.
+      expect(said.stdout + said.stderr).not.toContain(codeIn(calls[0]!)!)
+    })
+
+    it('says so when there is no Windows program to open with, and gives explorer.exe nothing', async () => {
+      await begin()
+      note('explorer.exe')
+      const said = onWsl('open')
+      expect(said.status).toBe(1)
+      expect(said.stderr).toContain('No browser can be opened from here')
+      expect(said.stderr).toContain('"When no page opens"')
+      expect(given()).toEqual([])
+    })
   })
 
   it('says it is not running when there is nothing to open', () => {
