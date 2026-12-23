@@ -5,11 +5,14 @@ import { releaseFields } from './unreleased.ts'
 /** The label on an issue that waits for the owner. */
 export const OWNER_LABEL = 'needs: owner'
 
-/** A commit's checks. The run says when it was made, and whether it was for a pull request. */
+/**
+ * A commit's checks. The run says when it was made, and whether it was for a pull request. A pull request that is
+ * opened again keeps the runs it had at the same commit, so there can be many; a hundred cost what twenty do.
+ */
 const CHECKS = `statusCheckRollup {
         state
-        contexts(first: 20) { nodes {
-          ... on CheckRun { databaseId conclusion startedAt completedAt checkSuite { workflowRun { event createdAt } } }
+        contexts(first: 100) { totalCount nodes {
+          ... on CheckRun { name databaseId conclusion startedAt completedAt checkSuite { workflowRun { event createdAt workflow { databaseId } } } }
           ... on StatusContext { state createdAt }
         } }
       }`

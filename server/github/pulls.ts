@@ -95,6 +95,7 @@ type Commit = {
   statusCheckRollup: {
     state: string
     contexts: {
+      totalCount?: number
       /** Only a status has a `state`. A check run is unfinished while it has no `completedAt`. */
       nodes: (RawCheck & { state?: string })[]
     }
@@ -189,6 +190,9 @@ export const needsLine = (text: Written, repository: string): Named =>
 
 type RawOpen = RawRepository['open']['nodes'][number]
 
+/** With some left out, which run of a check is its newest isn't known. */
+const hasAllChecks = (commit: Commit | undefined) =>
+  (commit?.statusCheckRollup?.contexts.totalCount ?? 0) <= checksIn(commit).length
 const checksIn = (commit: Commit | undefined): RawCheck[] => commit?.statusCheckRollup?.contexts.nodes ?? []
 
 /** The main branch by its name. Another one's name is a pull request's own business. */
@@ -311,7 +315,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             read,
             changedSinceRead: changedSince(read, commit),
             checks: checksOf(commit),
-            tested: testedOf(checksIn(commit), baseOf(p, r), p.baseRef?.target),
+            tested: hasAllChecks(commit) ? testedOf(checksIn(commit), baseOf(p, r), p.baseRef?.target) : null,
             conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
             size: { added: p.additions, removed: p.deletions, files: p.changedFiles },
             outOfDraftAt: p.isDraft ? null : (p.timelineItems.nodes[0]?.createdAt ?? p.createdAt),

@@ -191,10 +191,10 @@ export type MergedPull = {
   mergedAt: string
 }
 
-/** A repository where a merge releases nothing by itself, and what merged since its last release. */
 /** A repository's main branch, with the checks at its newest commit. */
 export type MainBranch = { repository: string; name: string; checks: OpenPull['checks'] }
 
+/** A repository where a merge releases nothing by itself, and what merged since its last release. */
 export type Unreleased = {
   repository: string
   /** Null when it has none yet, and then nothing is listed. */

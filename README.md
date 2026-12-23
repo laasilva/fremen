@@ -326,11 +326,11 @@ branch last moved, and GitHub saying there is no conflict. Any reader whose late
 - Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
 - Two pull requests can each pass on an older main and break it together, so one whose checks ran before main
   got its newest commit is not here: its facts say "Not yet: its checks ran before main moved". It comes back
-  after a run made since has passed. Running a job of the old run again doesn't count, since that tests the old
+  after a run made since has passed: the newest run of each check counts. Running a job of the old run again doesn't count, since that tests the old
   main again: close and reopen the pull request, or take main into it.
 - Right after main moved, a new run can still test the old one, and no time shows it. For a pull request that
   would be here, the hub reads the line of the run's log that names what it tested, once for each run: one
-  request more, or up to three. Where there is no such line, the facts say that only the two times are known.
+  request more, or up to three. A log that couldn't be read is asked for again, five times at most. Where there is no such line, the facts say that only the two times are known.
 - Where no check is of a run for the pull request, such as a secret scanner's alone, main moving holds nothing back,
   since such a check says the same before and after. The facts say "No check here tests it together with main."
 - In a repository with `releases` in the configuration, it also says what its title would cut.

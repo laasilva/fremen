@@ -14,7 +14,7 @@ export type Sources = {
   sessions: Readers
   github: () => Promise<string>
   /** The log of one job of a run. */
-  log: (repository: string, job: number) => Promise<string>
+  log: (repository: string, job: number) => Promise<string | null>
   /** Every open issue, which costs more and is asked less often. */
   issues: (repositories: string[]) => Promise<string>
   githubEveryMs: number

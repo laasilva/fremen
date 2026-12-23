@@ -17,6 +17,8 @@ const check = (made: number, began = made, change: object = {}) => ({
   databaseId: 1, conclusion: 'SUCCESS', startedAt: at(began), completedAt: at(began + 1),
   checkSuite: { workflowRun: { event: 'pull_request', createdAt: at(made) } }, ...change,
 })
+const named = (name: string, made: number, workflow = 1, change: object = {}) =>
+  check(made, made, { name, checkSuite: { workflowRun: { event: 'pull_request', createdAt: at(made), workflow: { databaseId: workflow } } }, ...change })
 const other = (began: number) => check(began, began, { checkSuite: { workflowRun: null } })
 const pushed = (made: number) => check(made, made, { checkSuite: { workflowRun: { event: 'push', createdAt: at(made) } } })
 const rollup = (state: string, nodes: object[]) => ({ state, contexts: { nodes } })
@@ -58,7 +60,10 @@ describe('checks from before the base branch moved', () => {
   it.each([
     ['a run made since', [check(13)], { can: 'now' }],
     ['one job run again of a run made before', [check(10, 14)], OLD],
-    ['one of two runs made since', [check(13), check(10)], OLD],
+    ['one check run again, as after the pull request is opened again', [named('test', 13), named('test', 10)], { can: 'now' }],
+    ['the same in the other order', [named('test', 10), named('test', 13)], { can: 'now' }],
+    ['one of two checks run since', [named('test', 13), named('lint', 10)], OLD],
+    ['one of two jobs of one name, in two workflows', [named('test', 13), named('test', 10, 2)], OLD],
     ["a run made since, beside another program's check from before", [check(13), other(10)], { can: 'now' }],
     ['a run made before, and one for the push alone since', [check(10), pushed(13)], OLD],
     ["only another program's check, from before", [other(10)], { can: 'now' }],
@@ -72,15 +77,21 @@ describe('checks from before the base branch moved', () => {
     expect(read(answer([])).open[0]!.tested).toBeNull()
   })
 
+  it("aren't told when GitHub left some out", () => {
+    const some = JSON.parse(answer([check(10)]))
+    some.data.r0.open.nodes[0].commits.nodes[0].commit.statusCheckRollup.contexts.totalCount = 101
+    expect(read(JSON.stringify(some)).open[0]!.tested).toBeNull()
+  })
+
   it("doesn't name a branch that isn't the main one", () => {
     expect(stands(read(answer([check(10)], { base: 'a-branch-of-theirs' })))).toMatchObject({ why: 'its checks ran before its base moved' })
   })
 })
 
 describe("the commit that a run's log says it tested", () => {
-  const proved = async (checks: object[], logs: Record<number, string>) => {
+  const proved = async (checks: object[], logs: Record<number, string | null>) => {
     const asked: number[] = []
-    const proofs = new Proofs(async (repository, job) => (expect(repository).toBe(APP), asked.push(job), logs[job] ?? ''))
+    const proofs = new Proofs(async (repository, job) => (expect(repository).toBe(APP), asked.push(job), job in logs ? logs[job]! : ''))
     const look = async () => stands(await proofs.check(read(answer(checks))))
     return { look, proofs, asked }
   }
@@ -94,7 +105,7 @@ describe("the commit that a run's log says it tested", () => {
   })
 
   it('is looked for in the shortest jobs first, and the times stand where none has it', async () => {
-    const jobs = [check(13, 13, { databaseId: 1, completedAt: at(18) }), check(13, 13, { databaseId: 2 }), check(13, 13, { databaseId: 3, completedAt: at(15) })]
+    const jobs = [named('a', 13, 1, { completedAt: at(18) }), named('b', 13, 1, { databaseId: 2 }), named('c', 13, 1, { databaseId: 3, completedAt: at(15) })]
     const found = await proved(jobs, { 3: line(NOW), 1: line(BEFORE) })
     expect(await found.look()).toEqual({ can: 'now' })
     expect(found.asked).toEqual([2, 3])
@@ -102,6 +113,26 @@ describe("the commit that a run's log says it tested", () => {
     expect(await none.look()).toEqual({ can: 'now' })
     await none.look()
     expect(none.asked).toEqual([1])
+  })
+
+  it('is that of the newest run, though an older one is shorter', async () => {
+    const checks = [named('test', 10, 1, { databaseId: 1 }), named('test', 13, 1, { databaseId: 2, completedAt: at(18) })]
+    const { look, asked } = await proved(checks, { 1: line(BEFORE), 2: line(NOW) })
+    expect(await look()).toEqual({ can: 'now' })
+    expect(asked).toEqual([2])
+  })
+
+  it('is asked for again after a failure, and not for ever', async () => {
+    const logs: Record<number, string | null> = { 1: null }
+    const later = await proved([check(13)], logs)
+    expect(await later.look()).toEqual({ can: 'now' })
+    logs[1] = line(BEFORE)
+    expect(await later.look()).toEqual(OLD)
+    await later.look()
+    expect(later.asked).toEqual([1, 1])
+    const gone = await proved([check(13)], { 1: null })
+    for (let i = 0; i < 8; i++) await gone.look()
+    expect(gone.asked).toHaveLength(5)
   })
 
   it("isn't read where it would change nothing", async () => {
