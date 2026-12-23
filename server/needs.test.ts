@@ -242,3 +242,8 @@ describe('the release a title cuts', () => {
     expect(withStanding([pull(1)], [{ name: APP, project: null, releases: null }])[0]!.release).toBeNull()
   })
 })
+
+it('puts the longest stop first, and one with no time last', () => {
+  const stop = (agent: string, since: string | null) => ({ agent, project: null, stopped: { on: 'screen' as const, tool: null, since, call: null } })
+  expect(needsOf([], [], [], [stop('Ada', null), stop('Alan', day(2)), stop('Grace', day(1))]).map(line)).toEqual(['stopped Grace', 'stopped Alan', 'stopped Ada'])
+})

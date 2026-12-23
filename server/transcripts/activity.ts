@@ -120,14 +120,15 @@ const WAITING_FOR: Record<string, Stopped['on']> = {
   'dialog open': 'screen',
 }
 
-/** A helper of the session can be the one that asks, and its tool is in no record that the hub reads. */
+/** A helper that the session waits for can be the one that asks, and then its call isn't the one named. */
 const HELPERS = new Set(['Agent', 'Task'])
 
 /**
  * What a session is stopped on, once, from its record or from its status. The record comes first: it has
- * the tool that asks, and Claude Code can put a question to the owner as a permission.
+ * the tool that asks, and Claude Code can put a question to the owner as a permission. With a helper at work
+ * (`helped`) no tool is named for a permission: Claude Code shows a background helper's in the session itself.
  */
-export function stopOf(session: OpenSession, digest: Digest | undefined): Stopped | null {
+export function stopOf(session: OpenSession, digest: Digest | undefined, helped = false): Stopped | null {
   const asked = digest ? stoppedIn(digest) : null
   if (asked || session.status !== 'waiting') return asked
   const on = WAITING_FOR[session.waitingFor ?? ''] ?? 'unknown'
@@ -137,9 +138,39 @@ export function stopOf(session: OpenSession, digest: Digest | undefined): Stoppe
   const turn = digest?.turns?.at(-1)?.startedAt ?? ''
   const open = (digest?.calls ?? []).filter((c) => c.end === null && c.at >= turn)
   const names = new Set(open.map((c) => c.name))
-  const tool = names.size === 1 && !HELPERS.has(open[0]!.name) ? open[0]!.name : null
+  const tool = !helped && names.size === 1 && !HELPERS.has(open[0]!.name) ? open[0]!.name : null
   const call = tool && open.length === 1 ? open[0]!.at : null
   return { on, tool, since: since ?? call, call }
+}
+
+/**
+ * The record and the status are read apart, so two looks at one stop can have another time for it. This keeps
+ * the time it was first seen with, which is what makes a stop itself: a second one would be a second notice.
+ */
+export class Stops {
+  readonly #last = new Map<string, { session: string; call: string | null; waiting: number | null; since: string | null }>()
+
+  /** What `name` is stopped on at this look, or null. */
+  same(name: string, found: { session: OpenSession; stopped: Stopped } | null): Stopped | null {
+    const before = this.#last.get(name)
+    if (!found) {
+      this.#last.delete(name)
+      return null
+    }
+    const { session, stopped } = found
+    const waiting = session.status === 'waiting' ? session.statusSince : null
+    // Another call, or a wait that began anew, is the next stop. One that this look doesn't have says nothing.
+    const other = <T>(a: T | null, b: T | null) => a !== null && b !== null && a !== b
+    const one = before?.session === session.id && !other(before.call, stopped.call) && !other(before.waiting, waiting)
+    const since = one ? before.since : stopped.since
+    this.#last.set(name, {
+      session: session.id,
+      call: stopped.call ?? (one ? before.call : null),
+      waiting: waiting ?? (one ? before.waiting : null),
+      since,
+    })
+    return { ...stopped, since }
+  }
 }
 
 /** After every time there is. */
@@ -155,13 +186,20 @@ export async function activities(
   digests: Map<string, Digest>,
   textOf: TextOf,
   now = new Date(),
+  stops = new Stops(),
+  /** The sessions with a helper at work. */
+  helped: Set<string> = new Set(),
 ): Promise<Activities> {
   const all = recorded(names, sessions, digests)
   const result: Activities = {}
   for (const name of names) {
     const own = sessions.filter((s) => s.name === name)
     const mine = own.flatMap((s) => digests.get(s.id) ?? [])
-    const stopped = own.flatMap((s) => stopOf(s, digests.get(s.id)) ?? []).toSorted(byWait)[0] ?? null
+    const found = own.flatMap((session) => {
+      const stopped = stopOf(session, digests.get(session.id), helped.has(session.id))
+      return stopped ? { session, stopped } : []
+    })
+    const stopped = stops.same(name, found.toSorted((a, b) => byWait(a.stopped, b.stopped))[0] ?? null)
     // A session can wait before it has a record, on its first screen.
     if (mine.length === 0 && !stopped) continue
     const idle = new Set(own.filter((s) => s.status === 'idle').map((s) => s.id))

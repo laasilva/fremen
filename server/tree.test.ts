@@ -170,6 +170,14 @@ describe('the tree', () => {
     expect(grace.holds.sessions.map((s) => s.id)).toEqual(['2', '1'])
   })
 
+  it('takes a session that works before one that waits, and one that waits before an idle one', () => {
+    const status = (...of: string[]) =>
+      buildTree(config.roster, of.map((s, i) => open(`${i}`, 'Grace', s))).children[0]!.children[0]!.status
+    expect(status('waiting', 'busy')).toBe('busy')
+    expect(status('idle', 'waiting')).toBe('waiting')
+    expect(status('later', 'waiting')).toBe('waiting')
+  })
+
   it('gives an issue for the owner to the agent its first line names, once, and else to its project', () => {
     const issues = [{ ...issue(1), agent: 'Grace' }, { ...issue(2), agent: 'Nobody' }, issue(3)]
     const tree = buildTree(config.roster, [], github([], [], issues), [{ name: 'example-org/example-app', project: 'Example' }])

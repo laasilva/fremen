@@ -16,7 +16,7 @@ import { Sessions, WRITE_EVERY_MS } from './signin/sessions.ts'
 import { spendings } from './spending.ts'
 import { bothNames, readSessions } from './sessions/read.ts'
 import { machine, type Sources } from './sources.ts'
-import { activities, conversation } from './transcripts/activity.ts'
+import { Stops, activities, conversation } from './transcripts/activity.ts'
 import { agentDetail } from './transcripts/detail.ts'
 import type { Digest } from './transcripts/digest.ts'
 import { Transcripts } from './transcripts/follow.ts'
@@ -39,6 +39,7 @@ try {
   const transcripts = new Transcripts(sources.transcripts, sources.record)
   const textOf = transcripts.text.bind(transcripts)
   let digests = new Map<string, Digest>()
+  const stops = new Stops()
   const folders = config.workspaceFolders.flatMap(bothNames)
   const signIn: SignIn = { sessions: null, codes: new Codes() }
   const running = await start({
@@ -101,7 +102,7 @@ try {
             if (owner)
               contexts.set(owner, Math.max(contexts.get(owner) ?? 0, digests.get(id)?.context ?? 0))
           return {
-            activity: await activities(names, sessions, digests, textOf),
+            activity: await activities(names, sessions, digests, textOf, now, stops, transcripts.helped()),
             spending: spendings(names, transcripts.used(), contexts, config.prices),
             lastOpen: transcripts.lastOpen(),
           }

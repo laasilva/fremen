@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenSession } from '../sessions/read.ts'
-import { activities, conversation } from './activity.ts'
+import { Stops, activities, conversation } from './activity.ts'
 import { spendings } from '../spending.ts'
 import { Transcripts } from './follow.ts'
 
@@ -77,7 +77,7 @@ const session = (id: string, name: string | null, change: Partial<OpenSession> =
   ...change,
 })
 const names = new Set(['Ada', 'Grace', 'Alan'])
-const see = async (sessions: OpenSession[], follower = new Transcripts(home, record)) => {
+const see = async (sessions: OpenSession[], follower = new Transcripts(home, record), stops = new Stops()) => {
   const digests = await follower.read(
     sessions.map((s) => ({ id: s.id, owner: s.name })),
     now,
@@ -85,7 +85,7 @@ const see = async (sessions: OpenSession[], follower = new Transcripts(home, rec
   await follower.save(now)
   const text = follower.text.bind(follower)
   return {
-    shown: await activities(names, sessions, digests, text, now),
+    shown: await activities(names, sessions, digests, text, now, stops, follower.helped()),
     talk: (a: string, b: string) => conversation(names, sessions, digests, text, a, b),
   }
 }
@@ -278,6 +278,50 @@ describe('a session that Claude Code says is waiting', () => {
     const fromRecord = (await see([session('a', 'Ada')])).shown.Ada!.stopped
     expect(await stopOf(waits(waitingFor))).toEqual(fromRecord)
     expect(fromRecord).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
+  })
+  it('names no tool while a background helper is in the middle of a call, since the prompt can be its own', async () => {
+    const helpers = join(home, 'projects', 'example', 'a', 'subagents')
+    mkdirSync(helpers, { recursive: true })
+    writeFileSync(path('a'), typed(1) + call('h1', 'Agent', 2) + result('h1', 3) + call('t1', 'Bash', 4))
+    const aside = (text: string) => text.replaceAll('"type"', '"isSidechain":true,"type"')
+    writeFileSync(join(helpers, 'h.jsonl'), aside(call('t2', 'Edit', 4)))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool: null, since: at(5), call: null })
+    writeFileSync(join(helpers, 'h.jsonl'), aside(call('t2', 'Edit', 4) + result('t2', 4)))
+    expect((await stopOf(waits('permission prompt')))?.tool).toBe('Bash')
+  })
+  describe('at the next look', () => {
+    const asks = (id: string, minute: number) => call(id, 'AskUserQuestion', minute)
+    const looks = () => {
+      const stops = new Stops()
+      const follower = new Transcripts(home, record)
+      return async (text: string, own: OpenSession) => {
+        writeFileSync(path('a'), text)
+        return (await see([own], follower, stops)).shown.Ada!.stopped?.since
+      }
+    }
+    it.each(['input needed', 'permission prompt'])('is the same stop when it was answered and the status, "%s", is one reading old', async (waitingFor) => {
+      const look = looks()
+      const asked = typed(1) + asks('q1', 4)
+      expect(await look(asked, waits(waitingFor))).toBe(at(4))
+      expect(await look(asked + result('q1', 6), waits(waitingFor))).toBe(at(4))
+      expect(await look(asked + result('q1', 6), session('a', 'Ada'))).toBeUndefined()
+    })
+    it.each(['input needed', 'permission prompt'])('is the same stop when the status, "%s", was read before the record had the question', async (waitingFor) => {
+      const look = looks()
+      expect(await look(typed(1), waits(waitingFor))).toBe(at(5))
+      expect(await look(typed(1) + asks('q1', 4), waits(waitingFor))).toBe(at(5))
+    })
+    it('is another stop with another call, another wait, or after work', async () => {
+      const look = looks()
+      const first = typed(1) + asks('q1', 4)
+      const second = first + result('q1', 6) + asks('q2', 7)
+      expect(await look(first, waits('input needed'))).toBe(at(4))
+      expect(await look(second, waits('input needed'))).toBe(at(7))
+      const after = second + result('q2', 8)
+      expect(await look(after, waits('input needed', { statusSince: Date.parse(at(9)) }))).toBe(at(9))
+      expect(await look(after, session('a', 'Ada'))).toBeUndefined()
+      expect(await look(after, waits('input needed', { statusSince: null }))).toBeNull()
+    })
   })
   it('clears when the status changes, though its tool runs on', async () => {
     writeFileSync(path('a'), wants('Bash'))
