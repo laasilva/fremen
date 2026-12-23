@@ -4,6 +4,7 @@ import { demo, DEMO_PORT } from './demo.ts'
 import { readPage } from './files.ts'
 import { parseIssues } from './github/issues.ts'
 import { parsePulls } from './github/pulls.ts'
+import { Proofs } from './github/tested.ts'
 import { parseUnreleased } from './github/unreleased.ts'
 import { Hub } from './hub.ts'
 import { poll, slowerOnceRead } from './poll.ts'
@@ -32,7 +33,7 @@ try {
   sources = demoPort
     ? await demo(Number(demoPort[1] ?? DEMO_PORT))
     : machine(process.cwd())
-  const { config, sessions: readers, github, issues, githubEveryMs, end } = sources
+  const { config, sessions: readers, github, log, issues, githubEveryMs, end } = sources
   const page = readPage(fileURLToPath(new URL('../web/dist', import.meta.url)))
   const hub = new Hub(config, sources.demo)
   const names = new Set(config.roster.map((a) => a.name))
@@ -110,13 +111,14 @@ try {
     ),
   ]
   const repositories = config.repositories.map((r) => r.name)
+  const proofs = new Proofs(log)
   if (repositories.length > 0)
     polls.push(
       poll(
         () =>
           hub.refreshPulls(async () => {
             const answer = await github()
-            const pulls = parsePulls(answer, repositories)
+            const pulls = await proofs.check(parsePulls(answer, repositories))
             const { unreleased, problem } = parseUnreleased(answer, config.repositories)
             return { ...pulls, unreleased, problem: [pulls.problem, problem].filter(Boolean).join(' ') || null }
           }),

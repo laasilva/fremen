@@ -1,6 +1,6 @@
-import type { Need, Summary, TreeNode, Unreleased } from '../../server/events.ts'
+import type { MainBranch, Need, Summary, TreeNode, Unreleased } from '../../server/events.ts'
 import { stoppedId } from '../../server/needs.ts'
-import { roughly } from './ago.ts'
+import { dateOf, roughly, timeOf } from './ago.ts'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -68,8 +68,33 @@ export const noAuthor = ({ holds }: TreeNode) =>
 export const mergedSince = (all: Unreleased[]) =>
   `${all.reduce((n, u) => n + u.merged.length, 0)}${all.some((u) => u.cut) ? '+' : ''} merged`
 
+/** A main branch that is red stops everybody. */
+export const isRed = (m: MainBranch) => m.checks.state === 'failed'
+
+/** "main: checks passed at 17:12", with the repository's name where the project has several. */
+export function mainWords({ repository, name, checks: { state, at } }: MainBranch, several: boolean, now: number): string {
+  const of = `${several ? `${repository.split('/').at(-1)} ` : ''}${name}: `
+  if (state === 'none') return `${of}no checks yet`
+  if (state === 'pending') return `${of}checks running`
+  const day = at && dateOf(at, now)
+  return `${of}checks ${state}${at ? `${day ? ` on ${day},` : ''} at ${timeOf(at)}` : ''}`
+}
+
+/** On the node: the one there is, or each that is red, or how many are how. */
+function mainParts(mains: MainBranch[], now: number): Part[] {
+  const several = mains.length > 1
+  const red = mains.filter(isRed)
+  if (red.length > 0) return red.map((m) => ({ text: mainWords(m, several, now), mark: 'trouble' }))
+  if (!several) return mains.map((m) => ({ text: mainWords(m, false, now) }))
+  const how = (state: MainBranch['checks']['state'], word: string) => {
+    const n = mains.filter((m) => m.checks.state === state).length
+    return n > 0 ? [`${n} ${word}`] : []
+  }
+  return [{ text: `${mains.length} main branches: ${[...how('passed', 'passed'), ...how('pending', 'running'), ...how('none', 'with no checks yet')].join(', ')}` }]
+}
+
 /** A project's or a group's second line: its agents, and what its own panel lists. */
-export function groupParts(node: TreeNode): Part[] {
+export function groupParts(node: TreeNode, now = Date.now()): Part[] {
   const { children, holds } = node
   const decisions = holds.issues.filter((i) => i.decides).length
   const things = holds.issues.length - decisions
@@ -86,13 +111,14 @@ export function groupParts(node: TreeNode): Part[] {
     holds.unreleased?.some((u) => u.merged.length > 0) === true && {
       text: `${mergedSince(holds.unreleased)}, not released`,
     },
+    ...mainParts(holds.mains ?? [], now),
   ])
 }
 
 /** The drafts that wait for a closed reader are one thing for the owner, and say so in words of their own. */
 export function partsOf(node: TreeNode, needs: number, now = Date.now()): Part[] {
   const { summary, holds } = node
-  if (!summary) return groupParts(node)
+  if (!summary) return groupParts(node, now)
   const drafts = holds.toRead?.length ?? 0
   const { stopped } = holds
   return some([

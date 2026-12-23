@@ -23,7 +23,7 @@ import type {
   TreeNode,
 } from '../../server/events.ts'
 import { doing, quietSince, Strip, wrote } from './Activity.tsx'
-import { partsOf, shortFolder, type Part } from './holding.ts'
+import { isRed, partsOf, shortFolder, type Part } from './holding.ts'
 import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode } from './layout.ts'
 import { still } from './light.ts'
 import { ForYou, Mark } from './Mark.tsx'
@@ -135,12 +135,13 @@ const Select = createContext<{
 
 const STATUS = { trouble: 'bad', pending: 'pend', merged: 'ok', none: '' }
 
-/** The frame and the ground, from where its pull requests stand. A closed one is dashed. */
+/** The frame and the ground, from where its pull requests stand, or from a project's red main branch. A closed one is dashed. */
 export const nodeClass = (node: TreeNode, selected: boolean) =>
   [
     folded(node) ? 'fr-fold' : 'fr-node',
     'static',
     node.summary && STATUS[node.summary.state],
+    node.holds.mains?.some(isRed) && 'bad',
     (node.type === 'project' || node.type === 'group') && 'fr-group',
     node.status === 'closed' && !folded(node) && 'closed',
     selected && 'selected',

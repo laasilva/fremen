@@ -21,7 +21,7 @@ const pull = (number: number, change: Partial<OpenPull> = {}): OpenPull => ({
   openedAt: at(1),
   read: { by: 'Ines', verdict: 'can leave draft', at: at(8), commit: '3f2a91c' },
   changedSinceRead: false,
-  checks: { state: 'passed', at: at(8), dated: 'check' },
+  checks: { state: 'passed', at: at(8), dated: 'check' }, tested: null,
   conflicts: false,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: at(7),
@@ -212,6 +212,16 @@ describe('the facts of one of them', () => {
     [{ can: 'not hers', why: 'a draft' }, 'Not yet: a draft It is yours when it is out of draft and read'],
   ] as [Stands, string][])('say whether it can be merged, and from what: %#', (stands, words) => {
     expect(plain(renderToStaticMarkup(<PullFacts pull={pull(1, { stands })} now={now} />))).toContain(`Can merge ${words}`)
+  })
+
+  it('say what its checks ran on, and how that is known', () => {
+    const tested = { base: 'main', startedAt: at(2), movedAt: at(1), old: true, by: 'times' as const }
+    const facts = (change: object) =>
+      plain(renderToStaticMarkup(<PullFacts pull={pull(1, { tested: { ...tested, ...change } })} now={now} />))
+    expect(facts({})).toMatch(/At its last commit\. They started .+ ago, and main last moved .+ ago\. Read/)
+    expect(facts({ old: false })).toMatch(/main last moved .+ ago\. Fremen compared the two times only\./)
+    expect(facts({ by: 'log' })).toContain("The run's log says they tested an older main.")
+    expect(facts({ by: 'log', old: false })).toContain("The run's log says they tested main as it is now.")
   })
 
   it('name what it needs where the hub cannot see whether that is open', () => {

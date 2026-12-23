@@ -23,6 +23,15 @@ export function checks({ checks: { state, at, dated } }: OpenPull, now: number, 
   return at ? `${word} ${ago(at, now)}` : `${word}, no date recorded`
 }
 
+/** What the checks ran on, beside the base branch as it is now. */
+export function testedOn({ tested }: OpenPull, now: number): string {
+  if (!tested) return ''
+  const { base, startedAt, movedAt, old, by } = tested
+  if (by === 'log') return old ? ` The run's log says they tested an older ${base === 'its base' ? 'base' : base}.` : ` The run's log says they tested ${base} as it is now.`
+  const times = ` They started ${duration(startedAt, now)} ago, and ${base} last moved ${duration(movedAt, now)} ago.`
+  return old ? times : `${times} Fremen compared the two times only.`
+}
+
 export const shortName = (p: { repository: string; number: number }) =>
   `${p.repository.split('/')[1]}#${p.number}`
 
@@ -56,7 +65,7 @@ export function whyMerged(pull: OpenPull): string {
   if (stands.can === 'not known')
     return `Its description ${stands.from === 'line' ? 'has a line "Needs first:"' : 'says it needs something first'} that the hub can't read as pull requests. Read it on GitHub before merging.`
   if (stands.can === 'not hers')
-    return 'It is yours when it is out of draft and read, with no conflict and no check failed or pending.'
+    return 'It is yours when it is out of draft and read, with no conflict, no check failed or pending, and none from before its base moved.'
   const named = needsFirst.map((n) => nameIn(pull, n.name)).join(', ')
   return `Out of draft, read, ${pull.checks.state === 'none' ? 'no checks' : 'checks passed'}, no conflict, and nothing it needs is open${named && ` where the hub looks: ${named}`}.`
 }

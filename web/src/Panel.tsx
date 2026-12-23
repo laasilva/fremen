@@ -4,6 +4,7 @@ import { ActivitySection, Conversation } from './Activity.tsx'
 import { About, NowSection, SessionRows, Turns, WorthKnowing, type Talk } from './AgentDetail.tsx'
 import { roughly, roughlyAgo } from './ago.ts'
 import { Heading } from './Heading.tsx'
+import { MainsSection } from './Mains.tsx'
 import { groupParts, itemOf, shortFolder } from './holding.ts'
 import { IssueFacts } from './IssueFacts.tsx'
 import { faceOf, openedOn, toggled, type pendingOn } from './kinds.ts'
@@ -28,6 +29,7 @@ export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: num
       </span>
       <span className="fr-row-facts">
         {!failed && `${checks(pull, now, roughly)} · `}
+        {!pull.draft && pull.checks.state === 'passed' && pull.tested?.old && `ran before ${pull.tested.base} moved · `}
         opened {roughlyAgo(pull.openedAt, now)}
         {pull.conflicts === null && ' · Conflicts not known yet'}
       </span>
@@ -172,6 +174,7 @@ export function Panel(props: Props) {
         <p className="fr-dim">No pull requests open or merged today</p>
       )}
       {node.type !== 'agent' && node.children.length > 0 && <p>{headOf(node)}</p>}
+      {node.holds.mains && <MainsSection mains={node.holds.mains} now={now} />}
       <PullsSection pulls={pulls} needs={needs} roster={roster} rows={rows} />
       <IssuesSection issues={issues} roster={roster} rows={rows} readAt={issuesReadAt} />
       {merged.length > 0 && (
