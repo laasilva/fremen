@@ -15,7 +15,8 @@ export const stoppedId = (agent: string, s: Stopped) => `stopped:${agent}@${s.si
 /**
  * Why it isn't the owner's turn to merge, or null when it is: out of draft, with `Read: can leave draft.`
  * on what is there now and no reader still asking for changes, no failed or pending check, and GitHub
- * saying there is no conflict. A repository with no checks has none to wait for.
+ * saying there is no conflict. Checks from before its base moved say nothing of the two together. A repository
+ * with no checks has none to wait for.
  */
 function whyNot(p: ReadPull): string | null {
   if (p.draft) return 'a draft'
@@ -24,6 +25,7 @@ function whyNot(p: ReadPull): string | null {
   if (p.read.verdict === 'changes asked') return 'with changes asked'
   if (p.changedSinceRead) return 'changed since it was read'
   if (p.checks.state === 'pending') return 'with its checks pending'
+  if (p.tested?.old) return `its checks ran before ${p.tested.base} moved`
   return p.conflicts === null ? 'with its conflicts not known yet' : null
 }
 

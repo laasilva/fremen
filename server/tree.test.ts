@@ -38,7 +38,7 @@ const pull = (number: number): OpenPull => ({
   openedAt: '2030-01-01T10:00:00Z',
   read: null,
   changedSinceRead: false,
-  checks: { state: 'none', at: null, dated: 'check' },
+  checks: { state: 'none', at: null, dated: 'check' }, tested: null,
   conflicts: false,
   needsFirst: [], unreadable: null,
   unreadSince: null,

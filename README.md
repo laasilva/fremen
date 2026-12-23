@@ -76,7 +76,7 @@ code works once, for a minute, and is never printed.
   `forget`, or in a browser or profile that never signed in.
 - `./fremen.sh forget` lists the browsers signed in, with when each signed in and was last used.
   `./fremen.sh forget 2` forgets the second, and `./fremen.sh forget all` every one. A forgotten
-  browser's page says so at its next request.
+  browser is cut off at once: a page it has open gets nothing more and says that it is signed out.
 - A browser not used for 30 days is forgotten by itself.
 - `./fremen.sh demo open` and `./fremen.sh demo forget` do the same for the demo, which keeps its own
   sign-in.
@@ -131,6 +131,10 @@ It comes from the agent's open pull requests and those merged today, the first t
 - **Green, a check in a circle:** none is open and at least one merged today, since midnight on this
   machine.
 - **No highlight:** none of these. One closed without merging doesn't count.
+
+A project's node says how the checks at the newest commit of its main branch ended, such as "main: checks passed at
+17:12", and its panel says it for each of its repositories. A failed one makes the node red
+and comes first in its words.
 
 What waits for you is solid amber with a diamond, on a node of any colour. An amber outline with a
 clock waits on someone else. The colours were chosen to be told apart without red and green:
@@ -192,7 +196,7 @@ agents.
 - **Tokens** are the fact: what the API counted for each answer, each answer once, helpers included.
   "In" counts the cache.
 - **Money is an estimate,** and every figure says so. It is those tokens at the prices in `prices`,
-  in US dollars for a million tokens. The example has the list prices of 2026-12-02, from
+  in US dollars for a million tokens. The example has the list prices of 2026-12-23, from
   <https://platform.claude.com/docs/en/about-claude/pricing>. Change them, and their `date`, when the
   list changes. Without `prices` the page shows tokens only. With a model that has no price, the sum
   in money is left out, and the panel names the model.
@@ -315,8 +319,8 @@ counted once:
   such a session as it did before: a tool that runs.
 
 **To merge** has the pull requests that are out of draft, with a reader's `Read: can leave draft.` on the last
-commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no
-conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
+commit (named on the line, or else newer than it), no check failed or pending, none from before its base
+branch last moved, and GitHub saying there is no conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
 
 - They are in the order they can be merged: by repository, the one with the oldest first; inside one, a stack
   from the bottom up, and then the one that left draft first. A repository comes after another that it needs.
@@ -330,6 +334,15 @@ conflict. Any reader whose latest line asks for changes holds it back. A reposit
 - Two cases are read as nothing, and the row can say "Can be merged": "needs … first" after the first 16,384
   characters of a description, and "needs" and "first" more than about 200 characters apart.
 - Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
+- Two pull requests can each pass on an older main and break it together, so one whose checks ran before main
+  got its newest commit is not here: its facts say "Not yet: its checks ran before main moved". It comes back
+  after a run made since has passed: the newest run of each check counts. Running a job of the old run again doesn't count, since that tests the old
+  main again: close and reopen the pull request, or take main into it.
+- Right after main moved, a new run can still test the old one, and no time shows it. For a pull request that
+  would be here, the hub reads the line of the run's log that names what it tested, once for each run: one
+  request more, or up to three. A log that couldn't be read is asked for again, five times at most. Where there is no such line, the facts say that only the two times are known.
+- Where no check is of a run for the pull request, such as a secret scanner's alone, main moving holds nothing back,
+  since such a check says the same before and after. The facts say "No check here tests it together with main."
 - In a repository with `releases` in the configuration, it also says what its title would cut.
 
 **To decide** has the issues labelled `needs: owner` with a "Decide first" section. The ones that hold up the most

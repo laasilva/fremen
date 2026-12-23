@@ -154,7 +154,10 @@ export async function start({
       })
     }
 
-    if (!sessions.check(tokenOf(request))) return say(401, UNSIGNED)
+    // Cut off, not ended: a forgotten browser gets nothing more, not even what waits to be sent.
+    const over = sessions.hold(tokenOf(request), () => response.destroy())
+    if (!over) return say(401, UNSIGNED)
+    response.on('close', over)
 
     const route = routes[path]
     if (!route) return say(404, 'Not found.')
@@ -166,7 +169,15 @@ export async function start({
     server.once('error', reject)
     server.listen(port, ADDRESS, resolve)
   })
-  const beat = setInterval(() => hub.publish(), everyMs)
+  const beat = setInterval(() => {
+    // First, so that a sign-in that has run out gets no more.
+    try {
+      signIn.sessions?.expire()
+    } catch (error) {
+      console.error(`Fremen couldn't write its sign-ins: ${(error as Error).message}`)
+    }
+    hub.publish()
+  }, everyMs)
 
   return {
     server,

@@ -70,6 +70,16 @@ export type OpenPull = {
     at: string | null
     dated: 'check' | 'commit'
   }
+  /**
+   * Whether the checks ran before the base branch got its newest commit (`old`), so that nothing says the two
+   * work together. `by` is how it is known: by comparing the two times, or by the run's own log, which names the
+   * commit it tested. With no run for the pull request it is by `nothing`: no check tests the two together, so
+   * there is nothing to be old. `base` is the main branch's name, or "its base". Null with no check, or no time.
+   */
+  tested:
+    | { base: string; startedAt: string; movedAt: string; old: boolean; by: 'times' | 'log' }
+    | { base: string; old: false; by: 'nothing' }
+    | null
   /** Null while GitHub has not worked it out, often right after a merge. */
   conflicts: boolean | null
   /**
@@ -190,6 +200,9 @@ export type MergedPull = {
   mergedAt: string
 }
 
+/** A repository's main branch, with the checks at its newest commit. */
+export type MainBranch = { repository: string; name: string; checks: OpenPull['checks'] }
+
 /** A repository where a merge releases nothing by itself, and what merged since its last release. */
 export type Unreleased = {
   repository: string
@@ -243,6 +256,8 @@ export type Holds = {
   stopped?: Stopped
   /** A project's only, or that of the repositories with none. Left out where no repository releases by hand. */
   unreleased?: Unreleased[]
+  /** A project's only, one for each of its repositories. */
+  mains?: MainBranch[]
 }
 
 /**

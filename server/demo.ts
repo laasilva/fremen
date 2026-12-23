@@ -17,6 +17,7 @@ const APP = 'example-org/orchard-app'
 const SITE = 'example-org/lantern-site'
 const FOLDER = '/demo/work'
 const HEAD = '3f2a91c'.padEnd(40, '0')
+const MAIN = 'd4c3b2a1'.repeat(5)
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 
@@ -62,12 +63,16 @@ type Pull = {
   on?: number
   /** Its own line says it. */
   needs?: number
+  /** Its checks ran before main moved. */
+  old?: boolean
 }
 
 /** What GitHub would answer, in the shape `gh` prints it. */
 function github(start: number): string {
   const ago = (ms: number) => new Date(start - ms).toISOString()
   const read = (by: string): Pull['reads'] => [[by, 'can leave draft', '3f2a91c']]
+  // Before the checks of all but one began, though some merged later: the owner's list needs some to merge.
+  const MOVED = { oid: MAIN, committedDate: ago(6 * 60 * MINUTE) }
   const open = (repository: string, first: number, pulls: Pull[]) =>
     pulls.map((p, i) => ({
       number: first + i,
@@ -79,6 +84,7 @@ function github(start: number): string {
       authorAssociation: 'OWNER',
       mergeable: p.mergeable ?? 'MERGEABLE',
       baseRefName: p.on ? `branch-${p.on}` : 'main',
+      baseRef: { target: p.on ? { oid: HEAD, committedDate: ago(DAY) } : MOVED },
       headRefName: `branch-${first + i}`,
       isCrossRepository: false,
       additions: p.size?.[0] ?? 24,
@@ -103,8 +109,8 @@ function github(start: number): string {
                 contexts: {
                   nodes: [
                     p.checks === 'PENDING'
-                      ? { startedAt: ago(20 * MINUTE), completedAt: null }
-                      : { startedAt: ago(5 * 60 * MINUTE), completedAt: ago(4 * 60 * MINUTE) },
+                      ? { ...run(p, first + i), startedAt: ago(20 * MINUTE), completedAt: null }
+                      : { ...run(p, first + i), startedAt: ago(5 * 60 * MINUTE), completedAt: ago(4 * 60 * MINUTE) },
                   ],
                 },
               },
@@ -113,6 +119,16 @@ function github(start: number): string {
         ],
       },
     }))
+  const run = (p: Pull, number: number) => ({
+    databaseId: number,
+    conclusion: 'SUCCESS',
+    checkSuite: { workflowRun: { event: 'pull_request', createdAt: ago((p.old ? 7 : 5) * 60 * MINUTE) } },
+  })
+  /** The main branch, with its own checks. */
+  const main = (state: 'SUCCESS' | 'FAILURE', minutes: number) => ({
+    name: 'main',
+    target: { ...MOVED, statusCheckRollup: { state, contexts: { nodes: [{ startedAt: ago((minutes + 6) * MINUTE), completedAt: ago(minutes * MINUTE) }] } } },
+  })
   /** `days` ago, or else a minute ago but never yesterday. */
   const merged = (repository: string, pulls: [number, string, string, days?: number][]) =>
     pulls.map(([number, agent, title, days]) => {
@@ -149,7 +165,7 @@ function github(start: number): string {
   ) => ({
     ...more,
     nameWithOwner,
-    defaultBranchRef: { name: 'main' },
+    defaultBranchRef: nameWithOwner === APP ? main('FAILURE', 40) : main('SUCCESS', 350),
     open: { totalCount: nodes.length, nodes },
     merged: { totalCount: done.length, nodes: done },
     issues: { totalCount: issues.length, nodes: issues },
@@ -226,6 +242,7 @@ function github(start: number): string {
           { agent: 'Bram', title: 'An archive page', reads: read('Kei'), left: 1, on: 17, size: [388, 120, 14] },
           { agent: 'Bram', title: 'Old articles are kept apart', draft: true, days: 3 },
           { agent: 'Bram', title: 'Articles can be shared with a note', draft: true, days: 1 },
+          { agent: 'Bram', title: 'The archive has a search box', reads: read('Kei'), old: true },
         ]),
         // Released by hand: four merged since v2.3.0, and the one it was made from.
         merged(SITE, [
@@ -493,6 +510,8 @@ export async function demo(port: number, now = Date.now()): Promise<Sources> {
       if (++asked % 3 === 0) throw new Error("GitHub didn't answer in 30 seconds.")
       return answer
     },
+    // One run's log says what it tested. The others' can't be read, so only their times are compared.
+    log: async (_, job) => (job === 41 ? `HEAD is now at 3f2a91c Merge ${HEAD} into ${MAIN}` : ''),
     issues: async () => openIssues(now),
     githubEveryMs: GITHUB_EVERY_MS,
     transcripts: home,

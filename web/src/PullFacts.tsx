@@ -3,7 +3,7 @@ import type { OpenPull } from '../../server/events.ts'
 import { ago } from './ago.ts'
 import { Fact } from './IssueFacts.tsx'
 import { Trouble } from './Panel.tsx'
-import { canBeMerged, checks, shortName, sizeOf, whyMerged } from './standing.ts'
+import { canBeMerged, checks, shortName, sizeOf, testedOn, whyMerged } from './standing.ts'
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -24,7 +24,7 @@ export function PullFacts({ pull, now }: { pull: OpenPull; now: number }) {
     ['Can merge', canBeMerged(pull), whyMerged(pull)],
     ['Size', sizeOf(pull)],
     ['Out of draft', pull.outOfDraftAt ? ago(pull.outOfDraftAt, now) : 'No, it is a draft'],
-    ['Checks', pull.checks.state === 'failed' ? <Trouble>{ran}</Trouble> : ran, pull.checks.state === 'none' ? undefined : 'At its last commit.'],
+    ['Checks', pull.checks.state === 'failed' ? <Trouble>{ran}</Trouble> : ran, pull.checks.state === 'none' ? undefined : `At its last commit.${testedOn(pull, now)}`],
   ]
   if (pull.conflicts !== false) lines.push(['Conflicts', pull.conflicts ? <Trouble>Yes</Trouble> : 'Not known yet'])
   lines.push(['Read', read, since])

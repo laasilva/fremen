@@ -1,5 +1,5 @@
 import type { Agent, Repository } from './config.ts'
-import type { ClosedReader, Holds, MergedPull, OpenPull, OwnerIssue, SessionInfo, Stopped, TreeNode, Unreleased } from './events.ts'
+import type { ClosedReader, Holds, MainBranch, MergedPull, OpenPull, OwnerIssue, SessionInfo, Stopped, TreeNode, Unreleased } from './events.ts'
 import { busiest, shownFolder, statusOf, type OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
@@ -15,6 +15,7 @@ export type FromGitHub = {
   stopped?: { agent: string; stopped: Stopped }[]
   /** What the repositories that release by hand have not released. */
   unreleased?: Unreleased[]
+  mains?: MainBranch[]
 }
 const NOTHING: FromGitHub = { open: [], merged: [], issues: [] }
 
@@ -126,19 +127,23 @@ export function buildTree(
   const looseMerged = unclaimed(github.merged)
   const looseIssues = unclaimed(github.issues)
   const heldBy = (project: string | null): Partial<Holds> => {
+    const mains = project === null ? [] : (github.mains?.filter((m) => projectFor(m) === project) ?? [])
     const unreleased = github.unreleased?.filter((u) => projectFor(u) === project) ?? []
     return {
       pulls: loose.filter((p) => projectFor(p) === project),
       merged: looseMerged.filter((p) => projectFor(p) === project),
       issues: looseIssues.filter((i) => projectFor(i) === project),
       ...(unreleased.length > 0 && { unreleased }),
+      ...(mains.length > 0 && { mains }),
     }
   }
 
   const plain = github.others ?? []
+  // A main branch says something on a project's node, and makes one of its own only when it is red.
+  const red = (github.mains ?? []).filter((m) => m.checks.state === 'failed')
   const names = new Set([
     ...others.flatMap((a) => a.project ?? []),
-    ...[...loose, ...looseMerged, ...github.issues, ...plain, ...(github.unreleased ?? [])].flatMap((p) => projectFor(p) ?? []),
+    ...[...loose, ...looseMerged, ...github.issues, ...plain, ...(github.unreleased ?? []), ...red].flatMap((p) => projectFor(p) ?? []),
   ])
   const projects = [...names].map((project) =>
     branch(

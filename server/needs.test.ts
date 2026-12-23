@@ -18,7 +18,7 @@ const pull = (number: number, change: Partial<ReadPull> = {}): ReadPull => ({
   openedAt: day(number),
   read: { by: 'Ada', verdict: 'can leave draft', at: '2030-02-01T10:00:00Z', commit: null },
   changedSinceRead: false,
-  checks: { state: 'passed', at: null, dated: 'check' },
+  checks: { state: 'passed', at: null, dated: 'check' }, tested: null,
   conflicts: false,
   size: { added: 96, removed: 12, files: 4 },
   outOfDraftAt: day(number),

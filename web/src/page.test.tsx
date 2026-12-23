@@ -16,7 +16,7 @@ import { IssuesSection } from './PendingKinds.tsx'
 import { PullFacts } from './PullFacts.tsx'
 import { ReaderFacts } from './ReaderFacts.tsx'
 import { UnreleasedSection } from './Unreleased.tsx'
-import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
+import { everyone, figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
 const later = (s: number) => Date.parse(at) + s * 1000
@@ -194,7 +194,7 @@ const pull: OpenPull = {
   draft: false,
   openedAt: at,
   read: null,
-  checks: { state: 'passed', at, dated: 'check' },
+  checks: { state: 'passed', at, dated: 'check' }, tested: null,
   conflicts: false,
   changedSinceRead: false,
   needsFirst: [], unreadable: null,
@@ -584,6 +584,13 @@ describe('a pull request', () => {
     )
   })
 
+  it('says that its checks ran before main moved, once it is out of draft', () => {
+    const tested = { base: 'main', startedAt: at, movedAt: at, old: true, by: 'times' as const }
+    expect(text({ tested })).toContain('Checks passed 1 min ago, before main moved · opened')
+    expect(text({ tested: { ...tested, old: false } })).not.toContain('before main')
+    expect(text({ tested, draft: true })).not.toContain('before main')
+  })
+
   it('has a title of its own size, as a sentence', () => {
     const html = renderToStaticMarkup(<PullFacts pull={pull} now={later(0)} />)
     expect(html).toContain('<h3 class="fr-item-title">Scale a recipe</h3>')
@@ -804,6 +811,21 @@ describe('spending', () => {
     expect(total([day(1, 1, 2), day(1, 1, null)]).cost).toBeNull()
     expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
     expect(html(project, { pricesFrom: null })).toContain('has no prices')
+  })
+
+  it('gives a day with a model that has no price no sum in money, for everyone too, and names the model', () => {
+    const agents = { ...spending.agents, Alan: { week: [...quiet, day(0, 0, 0), day(1e6, 0, null)], context: null } }
+    const change = { agents, unpriced: ['model-b'] }
+    expect(figure(everyone({ ...spending, ...change }))).toBe('4.1M tokens')
+    const text = html(project, change)
+    expect(text).toContain('<p class="fr-mono">4.1M tokens</p>')
+    expect(text).toContain('The last seven days: 5.1M tokens.')
+    expect(text).toContain('No price for model-b, so no sum in money includes it.')
+    // Grace's own day has all its prices.
+    expect(text.match(/est\. \$[\d.]+/g)).toEqual(['est. $9.80'])
+    // His quiet days did cost nothing. Today has no money anywhere.
+    expect(html(node('Alan'), change).match(/\$[\d.]+/g)!.every((m) => m === '$0.00')).toBe(true)
+    expect(html(node('Alan'), change)).toContain('<div class="fr-big">1.0M</div>')
   })
 })
 
