@@ -194,7 +194,7 @@ const pull: OpenPull = {
   draft: false,
   openedAt: at,
   read: null,
-  checks: { state: 'passed', at, dated: 'check' },
+  checks: { state: 'passed', at, dated: 'check' }, tested: null,
   conflicts: false,
   changedSinceRead: false,
   needsFirst: [], unreadable: null,
@@ -570,6 +570,13 @@ describe('a pull request', () => {
     expect(text({ checks: { state: 'pending', at, dated: 'commit' } }, 13 * 86400)).toContain(
       'Checks pending, last commit 13 days ago',
     )
+  })
+
+  it('says that its checks ran before main moved, once it is out of draft', () => {
+    const tested = { base: 'main', startedAt: at, movedAt: at, old: true, by: 'times' as const }
+    expect(text({ tested })).toContain('Checks passed 1 min ago, before main moved · opened')
+    expect(text({ tested: { ...tested, old: false } })).not.toContain('before main')
+    expect(text({ tested, draft: true })).not.toContain('before main')
   })
 
   it('has a title of its own size, as a sentence', () => {

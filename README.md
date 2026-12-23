@@ -132,6 +132,10 @@ It comes from the agent's open pull requests and those merged today, the first t
   machine.
 - **No highlight:** none of these. One closed without merging doesn't count.
 
+A project's node says how the checks at the newest commit of its main branch ended, such as "main: checks passed at
+17:12", and its panel says it for each of its repositories. A failed one makes the node red
+and comes first in its words.
+
 What waits for you is solid amber with a diamond, on a node of any colour. An amber outline with a
 clock waits on someone else. The colours were chosen to be told apart without red and green:
 `design/README.md` has the measurements.
@@ -305,8 +309,8 @@ plan to approve, and nothing after it. The row says "Ines asked a question", whe
 - Without a hook, a session waiting for your yes to a tool is not known, and looks like a tool that runs.
 
 **To merge** has the pull requests that are out of draft, with a reader's `Read: can leave draft.` on the last
-commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no
-conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
+commit (named on the line, or else newer than it), no check failed or pending, none from before its base
+branch last moved, and GitHub saying there is no conflict. Any reader whose latest line asks for changes holds it back. A repository with no checks still counts.
 
 - They are in the order they can be merged: by repository, the one with the oldest first; inside one, a stack
   from the bottom up, and then the one that left draft first. A repository comes after another that it needs.
@@ -320,6 +324,15 @@ conflict. Any reader whose latest line asks for changes holds it back. A reposit
 - Two cases are read as nothing, and the row can say "Can be merged": "needs … first" after the first 16,384
   characters of a description, and "needs" and "first" more than about 200 characters apart.
 - Each row says "Can be merged", "After #41" when that one is yours too, or "Not yet: waits for #20, a draft".
+- Two pull requests can each pass on an older main and break it together, so one whose checks ran before main
+  got its newest commit is not here: its facts say "Not yet: its checks ran before main moved". It comes back
+  after a run made since has passed: the newest run of each check counts. Running a job of the old run again doesn't count, since that tests the old
+  main again: close and reopen the pull request, or take main into it.
+- Right after main moved, a new run can still test the old one, and no time shows it. For a pull request that
+  would be here, the hub reads the line of the run's log that names what it tested, once for each run: one
+  request more, or up to three. A log that couldn't be read is asked for again, five times at most. Where there is no such line, the facts say that only the two times are known.
+- Where no check is of a run for the pull request, such as a secret scanner's alone, main moving holds nothing back,
+  since such a check says the same before and after. The facts say "No check here tests it together with main."
 - In a repository with `releases` in the configuration, it also says what its title would cut.
 
 **To decide** has the issues labelled `needs: owner` with a "Decide first" section. The ones that hold up the most

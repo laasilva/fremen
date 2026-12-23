@@ -1,5 +1,6 @@
-import type { MergedPull, NeedsFirst, OpenPull, OwnerIssue, ReadLine, Unreleased } from '../events.ts'
+import type { MainBranch, MergedPull, NeedsFirst, OpenPull, OwnerIssue, ReadLine, Unreleased } from '../events.ts'
 import { startOfDay } from './query.ts'
+import { jobsOf, testedOf, type RawCheck, type Tip, type ToProve } from './tested.ts'
 
 /** An open pull request as GitHub lists it. What the others and the configuration say of it comes after. */
 export type ReadPull = Omit<OpenPull, 'stands' | 'release'>
@@ -9,6 +10,9 @@ export type Pulls = {
   merged: MergedPull[]
   issues: OwnerIssue[]
   unreleased?: Unreleased[]
+  mains?: MainBranch[]
+  /** Those whose run's log can say what it tested. */
+  toProve?: ToProve[]
   /** What the reading leaves out, in one sentence, or null when it is whole. */
   problem: string | null
 }
@@ -91,13 +95,9 @@ type Commit = {
   statusCheckRollup: {
     state: string
     contexts: {
-      nodes: {
-        startedAt?: string | null
-        completedAt?: string | null
-        createdAt?: string | null
-        /** Only a status has one. A check run is unfinished while it has no `completedAt`. */
-        state?: string
-      }[]
+      totalCount?: number
+      /** Only a status has a `state`. A check run is unfinished while it has no `completedAt`. */
+      nodes: (RawCheck & { state?: string })[]
     }
   } | null
 }
@@ -190,6 +190,14 @@ export const needsLine = (text: Written, repository: string): Named =>
 
 type RawOpen = RawRepository['open']['nodes'][number]
 
+/** With some left out, which run of a check is its newest isn't known. */
+const hasAllChecks = (commit: Commit | undefined) =>
+  (commit?.statusCheckRollup?.contexts.totalCount ?? 0) <= checksIn(commit).length
+const checksIn = (commit: Commit | undefined): RawCheck[] => commit?.statusCheckRollup?.contexts.nodes ?? []
+
+/** The main branch by its name. Another one's name is a pull request's own business. */
+const baseOf = (p: RawOpen, r: RawRepository) => (p.baseRefName === r.defaultBranchRef?.name ? p.baseRefName : 'its base')
+
 /**
  * What a pull request needs first, each once, with the first of the three places that says it. A branch of
  * a fork can have any name, and the repository's own main branch can be proposed to another one, so
@@ -216,7 +224,7 @@ export const refOf = (i: IssueRef) => `${i.repository.nameWithOwner}#${i.number}
 
 type RawRepository = {
   nameWithOwner: string
-  defaultBranchRef: { name: string } | null
+  defaultBranchRef: { name: string; target?: Commit | null } | null
   open: {
     totalCount: number
     nodes: (RawPull & {
@@ -224,6 +232,7 @@ type RawRepository = {
       createdAt: string
       mergeable: string
       baseRefName: string
+      baseRef?: { target: Tip } | null
       headRefName: string
       isCrossRepository: boolean
       additions: number
@@ -306,6 +315,7 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
             read,
             changedSinceRead: changedSince(read, commit),
             checks: checksOf(commit),
+            tested: hasAllChecks(commit) ? testedOf(checksIn(commit), baseOf(p, r), p.baseRef?.target) : null,
             conflicts: p.mergeable === 'UNKNOWN' ? null : p.mergeable === 'CONFLICTING',
             size: { added: p.additions, removed: p.deletions, files: p.changedFiles },
             outOfDraftAt: p.isDraft ? null : (p.timelineItems.nodes[0]?.createdAt ?? p.createdAt),
@@ -315,6 +325,15 @@ export function parsePulls(json: string, repositories: string[], now = new Date(
         }),
       )
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
+    mains: read.flatMap(({ nameWithOwner: repository, defaultBranchRef: main }) =>
+      main?.target ? { repository, name: main.name, checks: checksOf(main.target) } : [],
+    ),
+    toProve: read.flatMap((r) =>
+      r.open.nodes.flatMap((p) => {
+        const [jobs, tip] = [jobsOf(checksIn(p.commits.nodes[0]?.commit)), p.baseRef?.target.oid]
+        return jobs.length > 0 && tip ? { url: p.url, repository: r.nameWithOwner, jobs, tip } : []
+      }),
+    ),
     issues: read
       .flatMap((r) => r.issues.nodes.map((i) => ownerIssue(r.nameWithOwner, i)))
       .toSorted((a, b) => a.openedAt.localeCompare(b.openedAt)),
