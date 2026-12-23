@@ -1,6 +1,6 @@
 The hub acts: a merge key, a reply, pause and go on, and starting an agent. Drawn for issue #63.
 
-Pause by a message is the owner's decision. The rest is proposed until she answers the issue's questions.
+What each act does and when its key is there are the owner's decisions. The sheet, the look of the key and the words are design. A refused merge says "Failed to merge", with GitHub's own sentence under it when there is one.
 
 **Every act** is told first in a `Sheet`, does one thing for one press, and is followed by words that stay. The key that starts it is an `ActKey`.
 

@@ -54,7 +54,7 @@ Where the two differ in appearance, `look/` is right. Where they differ in what 
 | `look/renders/run-night.png`, `run-daylight.png` | What waits for the owner, in the order to do it: the list "Needs you" opens, one pull request of the run, what isn't released, and the notice. `?show=run` |
 | `look/renders/stopped-night.png`, `stopped-daylight.png` | A session stopped on the owner, and the plan's limits: the bar at four levels, two stopped nodes, the list, an agent's panel, and the limits opened. `?show=stopped` |
 | `look/renders/acts-night.png`, `acts-daylight.png` | The hub acts: the merge key and its sheet, the run with its keys, a reply, pause and go on, starting an agent, and how a key that acts looks. `?show=acts` |
-| `look/renders/phone-night.png`, `phone-daylight.png` | The hub on a phone: what it opens on, a pull request's facts, an agent's panel, the tree, pairing on the phone and on the computer, and the hub out of reach. `?show=phone` |
+| `look/renders/phone-night.png`, `phone-daylight.png` | The hub on a phone: what it opens on, a pull request's facts, an agent's panel, the tree, pairing, coming back to the page, the hub out of reach, and the panel "Phones" on the computer, off and on. `?show=phone` |
 | `look/renders/tree-right.png` | A view option: the tree reading to the right |
 | `look/renders/tree-compact.png` | A view option: compact nodes |
 
@@ -374,7 +374,7 @@ It is not amber and it is not in "For you": nothing waits. It says what a releas
 
 ## A session stopped on her, and the plan's limits
 
-For issue #62, the second part of what the owner decided on 2026-12-03. Drawn in `look/renders/stopped-night.png` and `stopped-daylight.png`. Both things come from Claude Code only through a setting on the machine, which is the owner's to allow and to type; the page says what it shows without it.
+For issue #62, the second part of what the owner decided on 2026-12-03. Drawn in `look/renders/stopped-night.png` and `stopped-daylight.png`. Both things come from Claude Code only through a setting on the machine, which is the owner's to type; the page says what it shows without it. **The owner said yes to both settings on 2026-12-23,** as the issue recommends them: the hook for the permission notice only, and the status line once a test shows that the desktop app runs one.
 
 ### Stopped on you
 
@@ -404,14 +404,14 @@ Every agent draws on one account, so a limit reached stops all of them at once. 
 
 - **In the bar,** before today's spending: "5 h", ten cells, "62%", "again 14:10"; then "Week", ten cells, "31%". The figures are a key that opens "Plan limits" in the panel: both limits with when each starts again, how old the figures are and which session they came from, and "One account: every agent here draws on the same limits."
 - **Plain until a limit is reached.** Near a limit the figure says so and nothing is wrong yet. At a limit: the triangle and the trouble colour, "The 5-hour limit is reached. Every agent is stopped until 14:10.", and one notice.
-- **How old.** The status line runs while a session works, so with every agent idle the figures age. Past ten minutes the bar says "read 25 min ago" after them.
-- **Without the status line** the bar says "Plan limits not read" and shows no figure. The hub can't know the size of the plan, so it guesses none.
+- **How old.** An idle session shows them too (the owner, 2026-12-23: "idle should show status as well"): the last figures it was given, with their age. Past ten minutes the bar says "read 25 min ago" after them. The status line can run again on a timer while a session is idle, but nothing read so far says that it then gets new figures. So the age counts from the last time the figures came with an answer, and a run of the timer doesn't start it again. The build tests this.
+- **Without the status line,** or before any open session has had its first answer, the bar says "Plan limits not read" and shows no figure. The hub can't know the size of the plan, so it guesses none.
 
 ## The hub acts
 
 For issue #63, the third part of what the owner decided on 2026-12-03: a merge key, a reply to an agent, pause and go on, and starting an agent. It replaces "read-only". Drawn in `look/renders/acts-night.png` and `acts-daylight.png`.
 
-**Pause by a message is the owner's decision** (2026-12-03: "the message way"). Everything else here is the designer's proposal until she answers the issue's questions, and the decisions log marks which is which. None of it is built before the hub has a sign-in of its own.
+**What the acts do is the owner's decision:** pause by a message (2026-12-03: "the message way"), and the issue's other seven questions as recommended (2026-12-23: "for all 7 questions, I agree with the recommendations"). The sheet, the look of a key and the words are design, and the decisions log marks which is which. It needed the hub to have a sign-in of its own first, which it has since #86.
 
 ### What every act has in common
 
@@ -427,7 +427,7 @@ For issue #63, the third part of what the owner decided on 2026-12-03: a merge k
 - **When it is there:** only when the pull request is out of draft, its checks passed at its last commit, it has no conflict, a reader's line names that same commit, and nothing it needs is open. Otherwise there is no key and one sentence says what is missing: "Can't be merged from here: it changed since Ines read it." The hub has no way around this. GitHub's own page still has.
 - **Its word is the method,** set for each repository in the hub's configuration: "Squash and merge" or "Merge".
 - **The sheet:** "Squash and merge #41 into main. Its title cuts a minor release." and under it "It is public and can't be taken back." The first sentence follows the method, "Squash and merge #41 into main." or "Merge #41 into main." The second follows the title: "Its title cuts a patch release.", "a minor release", "a major release", or "Its title cuts no release." In a repository where a title cuts nothing, the second sentence is left out.
-- **After:** "Merging #41…", then "Merged #41 into main at 10:44. It is under "Merged today"." If GitHub refuses, the row stays where it was and the page says "GitHub refused:" and GitHub's own reason.
+- **After:** "Merging #41…", then "Merged #41 into main at 10:44. It is under "Merged today"." If GitHub refuses, the row stays where it was and the page says "Failed to merge" (the owner's words, 2026-12-23), with GitHub's own sentence under it in the quieter ink: "GitHub says: "Pull Request is not mergeable"". When GitHub sends no sentence, nothing stands under it.
 - **No key merges several.** One press, one merge.
 
 ### A reply
@@ -458,7 +458,25 @@ It doesn't answer a permission prompt: it shows that a session is stopped, and s
 
 For issue #64, the fourth part of what the owner decided on 2026-12-03. Drawn at 390 wide in `look/renders/phone-night.png` and `phone-daylight.png`.
 
-**All of this is the designer's proposal** until the owner answers the issue's questions, and the decisions log marks it so. Nothing here says how the phone connects to the hub: that is the issue's first question, and the planner's and the engineers' to make safe. Until it is decided and built, the hub listens on the computer only.
+**The owner answered the issue's questions on 2026-12-23.** The phone reaches the hub over **the home network**, where the issue had recommended a private network between her devices. For this one feature the hub may listen beyond the computer ("Yes, allow it"), on three conditions:
+
+1. It is off until she turns it on.
+2. Another device on the network sees the pairing page and nothing else, without the code the computer shows.
+3. The connection is encrypted, and the feature isn't released without that.
+
+Pairing, what a paired phone may do and what it shows of a conversation are as the issue recommended. What the phone opens on, touch, the tree and the words are design.
+
+**Not settled, and drawn as room and no more:** how the connection is encrypted, one step the phone may need once to trust the hub, and the form of the address. The address in the drawing is one of those set aside for examples. Until the feature is built, the hub listens on the computer only.
+
+### Turning it on
+
+On the computer, under "View", then "Phones": "Phones on the home network", off or on. The key "Phones" stands last in that menu, after "Notices", and "Reset view" leaves it as it is.
+
+- **"On" is told first,** like an act: "Let phones on the home network reach this hub?" and "Any device on that network can then open the pairing page. It sees nothing else without a code from this screen."
+- **"Off" asks nothing** and works at once, for every phone. The hub still knows its phones, and they work again when it is on. "Forget" is what ends one.
+- **While it is on the bar says "Phones on",** so that it is never on without her seeing it. While it is off the bar says nothing of it.
+- **It is off each time the hub starts.** She agreed to "off until she turns it on", and a computer started on another network would open the pairing page there. Whether the hub can tell that the computer has changed networks while it runs isn't known; if it can, it goes off then too.
+- **If it can't be turned on** it stays off and says why: "Couldn't turn it on: this computer isn't on a network. It is still off."
 
 ### What it opens on, and why
 
@@ -482,22 +500,32 @@ It opens at full size on the first agent that needs her, in compact nodes, whate
 
 ### Pairing
 
-A phone proves it is hers with a code that the computer shows.
+A phone proves it is hers with a code that the computer shows. The panel "Phones" says it as steps: open this address on the phone; the one step that may be needed, a dashed, empty place until it is settled; type a code on it.
 
-- **On the computer,** under "View", then "Phones": "Show a code" shows six figures, on that screen only, once, for 5 minutes. Five wrong tries end the code.
+- **On the computer,** "Show a code" shows six figures, on that screen only, once, for 5 minutes. Five wrong tries end the code.
+- **The computer says what became of the code:** "Paired "A phone, in Safari" at 10:42.", or "Five wrong tries ended that code. If they weren't yours, another device on the network made them." On a home network the tries can be someone else's.
 - **On the phone,** before pairing, the page shows nothing of the hub: no name of an agent, no count, no figure. It has one field, "Code", and "Pair".
 - **A wrong code:** "That isn't the code on the computer. 4 tries left before this code stops working."
 - **A code that ran out:** "That code ran out. The computer shows a new one, under "View", then "Phones"."
 - **Paired:** "Paired for 30 days, until 2 January. The computer lists this phone and can forget it."
-- **The computer lists the phones it knows,** each by what its browser says it is, the day it was paired, when it was last here and until when it is remembered, with "Forget". Forgetting is told first, like any act: "Forget "A phone, in Safari"? It has to be paired again with a new code."
+- **The 30 days count from the pairing,** not from the last use as they do for a browser on the computer: a phone is carried about and can be lost. The six figures, the 5 minutes, the five tries and the 30 days are the designer's numbers.
+- **The computer lists the phones it knows,** each by what its browser says it is, the day it was paired, when it was last here and until when it is remembered, each with its own "Forget". Forgetting is told first, like any act: "Forget "A phone, in Safari"? It has to be paired again with a new code."
 
 ### What a paired phone may do
 
 It reads everything the computer's page shows, a conversation between agents included, since it is the same owner. It acts as the computer's page does, each act told first; until the page on the computer acts, the phone only reads. It never answers a permission prompt and never shows the text of a prompt.
 
+### Fresh, and coming back to the page
+
+The owner's word is "page fresh all the time" (2026-12-23). While it is open and in front, the page follows the hub as it does on the computer. A phone's browser is expected to stop a page that is behind another app; that is general knowledge and has not been tried on her phone. So:
+
+- **The moment it is back in front, the page reads again.** Nothing has to be pressed.
+- **Until the answer comes,** the list it had stays where it was, dimmed and without counts, and nothing in it can be pressed: a merge is never pressed on an old page. It doesn't cover a pull request that moved since the hub last read GitHub. For that, the merge names the commit that was read, and GitHub refuses if there is a newer one. The bar says "From 10:17 · reading again".
+- **With no answer after 5 seconds,** the next screen.
+
 ### When the hub can't be reached
 
-"Can't reach the hub. The computer may be off or asleep. Last heard at 10:42." and a key, "Try again". The list is taken away, not left as it was, and so is the count in the bar: a number the phone can't check isn't shown as if it were live. The page tries again by itself while it is open, and the bar says so.
+"Can't reach the hub. The computer may be off or asleep, phones may be turned off on it, or this phone isn't on the home network. Last heard at 10:42." and a key, "Try again". The list is taken away, not left as it was, and so is the count in the bar: a number the phone can't check isn't shown as if it were live. The page tries again by itself while it is open, and the bar says so.
 
 A phone the computer forgot is told: "This phone is no longer paired. Pair it again with a code from the computer."
 

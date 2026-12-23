@@ -4,6 +4,6 @@ A session stopped on the owner, and the plan's limits. Drawn for issue #62.
 
 **Finished and idle is not "stopped".** It stays "Idle" and is never amber.
 
-**The plan's limits** stand in the bar as two `Meter`s and open to a panel with when each starts again, how old the figures are and where they came from.
+**The plan's limits** stand in the bar as two `Meter`s and open to a panel with when each starts again, how old the figures are and where they came from. "Plan limits not read" stands there without the status line, and until an open session has had its first answer.
 
 The hub never shows a notice's sentence, a command, or a question's words.

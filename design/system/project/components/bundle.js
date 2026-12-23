@@ -428,7 +428,7 @@
       bar(8, Meter('5 h', 22, '14:10') + Meter('Week', 31)) + still('Far from a limit. Plain figures.') +
       bar(8, Meter('5 h', 92, '14:10') + Meter('Week', 64)) + still('Near one. Still plain: the figure says it, and nothing is wrong yet.') +
       bar(8, Meter('5 h', 100, '14:10', true) + Meter('Week', 71)) + still('At a limit. The triangle and the trouble colour: every agent is stopped until 14:10.') +
-      bar(8, '<span>Plan limits <b>not read</b></span>') + still('Without the status line. The hub can\'t know the size of the plan, so it shows no figure and guesses none.') + '</div>';
+      bar(8, '<span>Plan limits <b>not read</b></span>') + still('Without the status line, or before any open session has had its first answer. The hub can\'t know the size of the plan, so it shows no figure and guesses none.') + '</div>';
 
     var tomas = { name: 'Tomas', role: 'Coder', status: 'bad', lamp: 'work', state: 'Working · 22 min', before: 'Wants to run ', tool: 'Bash', after: '', on: [[18, 25], [26, 31], [32, 36]],
       words: [['you', 'Stopped on you · 4 min'], ['bad', '1 in trouble'], ['plain', '2 more open']], spent: 'est. $3.44 · 4.3M tokens' };
@@ -469,7 +469,7 @@
       ]) +
       SectionHeading('When the figures are old') +
       '<div>' + Meter('5 h', 62, '14:10') + ' <span class="fr-mono fr-dim">· read 25 min ago</span></div>' +
-      still('The status line runs while a session works. With every agent idle the figures age, and the bar says how old once they pass ten minutes.') +
+      still('An idle session shows the last figures it was given. Past ten minutes the bar says how old they are, counted from the last time they came with an answer.') +
       SectionHeading('At a limit') +
       '<div style="color:var(--bad-text)">' + Icon('bad') + ' The 5-hour limit is reached. Every agent is stopped until 14:10.</div>' +
       SectionHeading('The notice') +
@@ -492,7 +492,7 @@
 
   /**
    * The hub acts (issue #63): a merge key, a reply, pause and go on, and starting an agent. Four panels.
-   * Pause by a message is the owner's decision; the rest is proposed until she answers the issue's questions.
+   * The owner decided what each act does and when its key is there (L57, L84); the sheet and the words are design.
    */
   function Acts() {
     var merge = '<aside class="fr-panel static" aria-label="Recipes scale to a number of servings">' +
@@ -505,8 +505,8 @@
       Sheet('Squash and merge #41 into main. Its title cuts a minor release.', 'Merge', 'It is public and can\'t be taken back.') +
       SectionHeading('Then') +
       said('Merging #41…') + said('Merged #41 into main at 10:44. It is under "Merged today".', 'ok') +
-      said('GitHub refused: the branch is behind main and the repository asks for it to be up to date.', 'bad') +
-      still('Each stays until the next thing she does. A refusal is GitHub\'s own sentence, and the row stays where it was.') +
+      '<div class="fr-said bad">' + Icon('bad') + ' Failed to merge<div class="fr-dim" style="font-size:12px;line-height:17px">GitHub says: "Pull Request is not mergeable"</div></div>' +
+      still('Each stays until the next thing she does. After a refusal the row stays where it was. GitHub\'s own sentence stands under it, and when GitHub sends none, nothing does.') +
       SectionHeading('No key, and why') +
       Facts([['A draft', 'Can\'t be merged from here: it is a draft.'], ['Checks', 'Can\'t be merged from here: its checks failed 4 h ago.'], ['Conflict', 'Can\'t be merged from here: it has a conflict.'], ['Read', 'Can\'t be merged from here: it changed since Ines read it.'], ['Needs', 'Can\'t be merged yet: it needs #41 first.']]) +
       still('The hub has no way around these. GitHub\'s own page still has.') + '</aside>';
@@ -561,10 +561,17 @@
     return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2130px;box-sizing:border-box">' + merge + run + talk + all + '</div>';
   }
 
+  /** Room for a step that isn't settled: dashed and empty, as a place for what the hub can't do yet. */
+  function room(n) {
+    return '<div class="fr-dim" style="padding:8px 10px;border:1px dashed var(--edge);font-size:12px;line-height:17px">' + (n ? '<b>' + esc(n) + '</b> &nbsp;' : '') +
+      'Room for one step the phone may need once, to trust this hub. Not settled: it depends on how the connection is encrypted.</div>';
+  }
   /** One phone's screen: the bar in two rows, then the body. tree: true presses "Tree". bare: no bar, before pairing. */
   function PhoneFrame(caption, body, opts) {
     opts = opts || {};
     var barTop = opts.bare ? '<div><span class="fr-wordmark">Fremen</span></div>' :
+      opts.back ? '<div><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you</button>' + Key('Tree') + '</div>' +
+      '<div class="fr-readout"><span>' + Lamp('closed') + '&nbsp; From 10:17 · reading again</span></div>' :
       opts.lost ? '<div><span class="fr-wordmark">Fremen</span></div><div class="fr-readout"><span>' + Lamp('closed') + '&nbsp; Hub last heard 10:42 · trying again</span></div>' :
       '<div><span class="fr-wordmark">Fremen</span><button type="button" class="fr-needs">' + Icon('you') + 'Needs you 10</button>' + Key('Tree', { pressed: !!opts.tree }) + '</div>' +
       '<div class="fr-readout"><span>Today <b>est. $8.62</b></span><span>' + Lamp('live') + '&nbsp; Hub heard 4 s ago</span></div>';
@@ -574,8 +581,9 @@
 
   /**
    * The hub on a phone (issue #64): what it opens on, a pull request's facts, an agent's panel, the tree,
-   * pairing on the phone and on the computer, and the hub out of reach. All of it is proposed until the
-   * owner answers the issue's questions; nothing here says how the phone connects.
+   * pairing on the phone, coming back to the page, the hub out of reach, and on the computer the panel
+   * "Phones", off and on. The phone reaches the hub over the home network, by the owner's decision (L85).
+   * How the connection is encrypted isn't settled: its one possible step is a dashed, empty place.
    */
   function Phone() {
     var home = PhoneFrame('1 · What it opens on',
@@ -603,7 +611,7 @@
       ActKey('Squash and merge') + Key('Open on GitHub') +
       SectionHeading('After the press') +
       Sheet('Squash and merge #41 into main. Its title cuts a minor release.', 'Merge', 'It is public and can\'t be taken back.') +
-      still('The sheet stands at the foot of the screen, over the page. If the phone only reads (question 3), this screen ends at "Open on GitHub".'));
+      still('The sheet stands at the foot of the screen, over the page. Until the page on the computer acts, this screen ends at "Open on GitHub".'));
 
     var agent = PhoneFrame('3 · An agent\'s panel',
       '<div class="fr-between">' + Key('‹ Tree') + '</div>' +
@@ -636,9 +644,10 @@
 
     var pair = PhoneFrame('5 · Pairing, on the phone',
       '<h2 class="fr-title">Pair this phone</h2>' +
-      '<div>The hub shows a code on the computer, under "View", then "Phones". Type it here.</div>' +
+      '<div>Press "Show a code" on the computer, under "View", then "Phones". Type it here.</div>' +
       Field('Code', '', 'Six figures') + ActKey('Pair') +
-      still('Before pairing, this page shows nothing of the hub: no name, no count, no figure.') +
+      still('Any device on the home network can open this page, and this is all it sees: no name, no count, no figure.') +
+      room() +
       SectionHeading('A wrong code') +
       said('That isn\'t the code on the computer. 4 tries left before this code stops working.', 'bad') +
       SectionHeading('A code that ran out') +
@@ -647,9 +656,18 @@
       said('Paired for 30 days, until 2 January. The computer lists this phone and can forget it.', 'ok'),
       { bare: true });
 
-    var lost = PhoneFrame('6 · The hub out of reach',
+    var back = PhoneFrame('6 · Coming back to the page',
+      '<div style="display:flex;flex-direction:column;gap:13px;opacity:.5" aria-disabled="true"><div class="fr-between"><h2 class="fr-title">For you</h2></div>' +
+      SectionHeading('To merge') + '<div class="fr-sub"><span>orchard-app</span></div>' + '<div class="fr-rows">' +
+        PanelRow({ kind: 'you', chip: false, out: false, ord: '1', title: 'Recipes scale to a number of servings', facts: 'Tomas · #41 · +212 −38 in 9 files · out of draft 3 days', state: 'Can be merged · cuts a minor release' }) +
+        PanelRow({ kind: 'you', chip: false, out: false, ord: '2', depth: 1, title: 'Print a recipe', facts: 'Tomas · #42 · +96 −12 in 4 files · out of draft 2 days', state: 'After #41 · cuts a patch release', wait: true }) + '</div></div>' +
+      still('While it is open the page follows the hub, as on the computer. A phone\'s browser is expected to stop a page behind another app, so the page reads again the moment it is back in front.') +
+      still('Until the answer comes, the list it had stays, dimmed, with no counts, and nothing in it can be pressed. The bar says from when it is. With no answer after 5 seconds, the next screen.'),
+      { back: true });
+
+    var lost = PhoneFrame('7 · The hub out of reach',
       '<h2 class="fr-title">Can\'t reach the hub</h2>' +
-      '<div>The computer may be off or asleep. Last heard at 10:42.</div>' +
+      '<div>The computer may be off or asleep, phones may be turned off on it, or this phone isn\'t on the home network. Last heard at 10:42.</div>' +
       Key('Try again') +
       still('The list is taken away, not left as it was: a count the phone can\'t check isn\'t shown as if it were live, in the list or in the bar. The page tries again by itself while it is open, and the bar says so.') +
       SectionHeading('A phone the computer forgot') +
@@ -659,17 +677,46 @@
       still('That it is paired, and until when. No list, no title and no conversation stays on the phone after the page closes.'),
       { lost: true });
 
-    var computer = '<div style="display:flex;flex-direction:column;gap:10px"><div class="fr-label">7 · Pairing, on the computer</div>' +
-      '<aside class="fr-panel static" aria-label="Phones">' +
-      head('Phones', '<span class="fr-dim">Under "View"</span>') +
+    function phones(caption, body) {
+      return '<div style="display:flex;flex-direction:column;gap:10px"><div class="fr-label">' + esc(caption) + '</div>' +
+        '<aside class="fr-panel static" aria-label="Phones">' + head('Phones', '<span class="fr-dim">Under "View"</span>') + body + '</aside></div>';
+    }
+    /** A phone the hub knows, with its own "Forget" beside it. */
+    function phone(title, facts, state) {
+      return '<div style="display:flex;gap:8px;align-items:center"><div style="flex:1;min-width:0">' + PanelRow({ out: false, title: title, facts: facts, state: state }) + '</div>' + ActKey('Forget') + '</div>';
+    }
+    function turned(on) {
+      return '<div class="fr-between"><span>Phones on the home network</span><span class="fr-switch" role="group" aria-label="Phones on the home network">' +
+        Key('Off', { pressed: !on }) + Key('On', { pressed: on }) + '</span></div>';
+    }
+    var off = phones('8 · On the computer, off',
+      turned(false) + still('Off each time the hub starts, until she turns it on. Nothing outside this computer can reach the hub.') +
+      SectionHeading('After a press on "On"') +
+      Sheet('Let phones on the home network reach this hub?', 'Turn on', 'Any device on that network can then open the pairing page. It sees nothing else without a code from this screen.') +
+      SectionHeading('If it can\'t') +
+      said('Couldn\'t turn it on: this computer isn\'t on a network. It is still off.', 'bad') +
+      SectionHeading('Turned off again') +
+      said('Off since 10:42. No phone can reach the hub.') +
+      still('"Off" asks nothing and works at once, for every phone. The hub still knows its phones, and they work again when it is on. "Forget" is what ends one.') +
+      SectionHeading('In the bar, while it is on') +
+      '<div class="fr-readout" style="margin-left:0"><span>Phones <b>on</b></span><span>' + Lamp('live') + '&nbsp; Sessions live</span></div>' +
+      still('So that it is never on without her seeing it. While it is off the bar says nothing of it.'));
+
+    var on = phones('9 · On the computer, on',
+      turned(true) + still('Phones on the home network can reach this hub, each with a code.') +
       SectionHeading('Pair a phone') +
-      '<div style="display:flex;gap:8px">' + ActKey('Show a code') + '</div>' +
+      '<div><b>1</b> &nbsp;Open this address on the phone</div>' +
+      '<div class="fr-mono" style="padding:8px 10px;border:1px solid var(--edge);background:var(--glass);color:var(--ink);font-size:14px;line-height:20px">https://192.0.2.24:4270</div>' +
+      still('An example: the address\'s form isn\'t settled.') +
+      room('2') +
+      '<div class="fr-between"><span><b>3</b> &nbsp;Type a code on it</span>' + ActKey('Show a code') + '</div>' +
       '<div class="fr-code">472 916</div>' +
-      still('Shown on this screen only, once, for 5 minutes. Five wrong tries end it. Type it on the phone.') +
+      still('Shown on this screen only, once, for 5 minutes. Five wrong tries end it.') +
+      said('Paired "A phone, in Safari" at 10:42.', 'ok') +
+      said('Five wrong tries ended that code. If they weren\'t yours, another device on the network made them.', 'bad') +
       SectionHeading('Phones the hub knows', '2') + '<div class="fr-rows">' +
-        PanelRow({ out: false, title: 'A phone, in Safari', facts: 'Paired 3 December · last here 3 min ago', state: 'Until 2 January' }) +
-        PanelRow({ out: false, title: 'A tablet, in Chrome', facts: 'Paired 20 November · last here 6 days ago', state: 'Until 20 December' }) + '</div>' +
-      '<div style="display:flex;gap:8px">' + ActKey('Forget') + '</div>' +
+        phone('A phone, in Safari', 'Paired 3 December · last here 3 min ago', 'Until 2 January') +
+        phone('A tablet, in Chrome', 'Paired 20 November · last here 6 days ago', 'Until 20 December') + '</div>' +
       Sheet('Forget "A phone, in Safari"? It has to be paired again with a new code.', 'Forget') +
       still('The hub names a phone by what its browser says it is, and by the day it was paired. It can\'t know more.') +
       SectionHeading('What a paired phone may do') +
@@ -677,11 +724,11 @@
         ['Read', 'Everything this page shows, a conversation between agents included.'],
         ['Act', 'What this page does, each act told first. Until the page here acts, the phone only reads.'],
         ['Never', 'Answer a permission prompt, or show the text of a prompt.']
-      ]) +
-      SectionHeading('With no phone paired') +
-      still('The hub listens on this computer only, as before.') + '</aside></div>';
+      ]));
 
-    return '<div class="fr" style="display:flex;gap:28px;align-items:flex-start;padding:28px;background:var(--glass);width:2932px;box-sizing:border-box">' + home + facts + agent + tree + pair + lost + computer + '</div>';
+    function row(parts) { return '<div style="display:flex;gap:28px;align-items:flex-start">' + parts.join('') + '</div>'; }
+    return '<div class="fr" style="display:flex;flex-direction:column;gap:36px;padding:28px;background:var(--glass);width:2052px;box-sizing:border-box">' +
+      row([home, facts, agent, tree]) + row([pair, back, lost, off, on]) + '</div>';
   }
 
   function Panel() {
