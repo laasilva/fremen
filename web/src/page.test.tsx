@@ -804,7 +804,9 @@ describe('spending', () => {
     expect(text).toContain('No price for model-b, so no sum in money includes it.')
     // Grace's own day has all its prices.
     expect(text.match(/est\. \$[\d.]+/g)).toEqual(['est. $9.80'])
-    expect(html(node('Alan'), change)).not.toContain('$')
+    // His quiet days did cost nothing. Today has no money anywhere.
+    expect(html(node('Alan'), change).match(/\$[\d.]+/g)!.every((m) => m === '$0.00')).toBe(true)
+    expect(html(node('Alan'), change)).toContain('<div class="fr-big">1.0M</div>')
   })
 })
 
