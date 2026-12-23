@@ -100,7 +100,11 @@ export function groupParts(node: TreeNode, now = Date.now()): Part[] {
   const things = holds.issues.length - decisions
   const agents = children.filter((c) => c.type === 'agent').length
   const sessions = children.filter((c) => c.type === 'session').length
+  const mains = mainParts(holds.mains ?? [], now)
+  const red = mains[0]?.mark === 'trouble'
   return some([
+    // It stops everybody, so it comes first.
+    ...(red ? mains : []),
     agents > 0 && { text: count(agents, 'agent') },
     sessions > 0 && { text: count(sessions, 'session') },
     decisions > 0 && { text: `${count(decisions, 'decision')} for you`, forYou: true },
@@ -111,7 +115,7 @@ export function groupParts(node: TreeNode, now = Date.now()): Part[] {
     holds.unreleased?.some((u) => u.merged.length > 0) === true && {
       text: `${mergedSince(holds.unreleased)}, not released`,
     },
-    ...mainParts(holds.mains ?? [], now),
+    ...(red ? [] : mains),
   ])
 }
 

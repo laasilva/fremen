@@ -133,7 +133,8 @@ It comes from the agent's open pull requests and those merged today, the first t
 - **No highlight:** none of these. One closed without merging doesn't count.
 
 A project's node says how the checks at the newest commit of its main branch ended, such as "main: checks passed at
-17:12", and its panel says it for each of its repositories. A failed one makes the node red.
+17:12", and its panel says it for each of its repositories. A failed one makes the node red
+and comes first in its words.
 
 What waits for you is solid amber with a diamond, on a node of any colour. An amber outline with a
 clock waits on someone else. The colours were chosen to be told apart without red and green:
@@ -329,7 +330,9 @@ branch last moved, and GitHub saying there is no conflict. Any reader whose late
   main again: close and reopen the pull request, or take main into it.
 - Right after main moved, a new run can still test the old one, and no time shows it. For a pull request that
   would be here, the hub reads the line of the run's log that names what it tested, once for each run: one
-  request more, or up to three. Where there is no such line, the facts say that only the times were compared.
+  request more, or up to three. Where there is no such line, the facts say that only the two times are known.
+- Where no check is of a run for the pull request, such as a secret scanner's alone, main moving holds nothing back,
+  since such a check says the same before and after. The facts say "No check here tests it together with main."
 - In a repository with `releases` in the configuration, it also says what its title would cut.
 
 **To decide** has the issues labelled `needs: owner` with a "Decide first" section. The ones that hold up the most

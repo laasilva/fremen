@@ -21,6 +21,7 @@ import { usePanel } from './usePanel.ts'
 /** Its facts in lines: where it stands, its checks and age, and its trouble on a line of its own. */
 export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: number; whose?: string | null }) {
   const failed = pull.checks.state === 'failed'
+  const old = !pull.draft && pull.checks.state === 'passed' && pull.tested?.old ? `, before ${pull.tested.base} moved` : ''
   return (
     <>
       <span className="fr-row-facts">
@@ -28,8 +29,7 @@ export function PullText({ pull, now, whose = null }: { pull: OpenPull; now: num
         {shortName(pull)} · {standing(pull)}
       </span>
       <span className="fr-row-facts">
-        {!failed && `${checks(pull, now, roughly)} · `}
-        {!pull.draft && pull.checks.state === 'passed' && pull.tested?.old && `ran before ${pull.tested.base} moved · `}
+        {!failed && `${checks(pull, now, roughly)}${old} · `}
         opened {roughlyAgo(pull.openedAt, now)}
         {pull.conflicts === null && ' · Conflicts not known yet'}
       </span>

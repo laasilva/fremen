@@ -25,15 +25,14 @@ const merging = (checks: RawCheck[]) => checks.filter((c) => c.checkSuite?.workf
 
 /**
  * Whether the checks began before the base got its newest commit. A run's own start is when it was made:
- * a job of it that is run again starts later and still tests the old base. Where no run is for the pull
- * request, the checks' own starts are all there is. The earliest counts, since each has to have run since.
+ * a job of it that is run again starts later and still tests the old base. The earliest counts, since each
+ * has to have run since. A check that is of no such run, a secret scanner say, reads the branch alone: it says
+ * the same before and after the base moved, so its time holds nothing back.
  */
 export function testedOf(checks: RawCheck[], base: string, tip: Tip | undefined): OpenPull['tested'] {
   const runs = merging(checks)
-  const starts = runs.length > 0
-    ? runs.map((c) => c.checkSuite!.workflowRun!.createdAt)
-    : checks.flatMap((c) => c.startedAt ?? c.createdAt ?? [])
-  const startedAt = starts.toSorted((a, b) => Date.parse(a) - Date.parse(b))[0]
+  if (runs.length === 0) return checks.length > 0 ? { base, old: false, by: 'nothing' } : null
+  const startedAt = runs.map((c) => c.checkSuite!.workflowRun!.createdAt).toSorted((a, b) => Date.parse(a) - Date.parse(b))[0]
   const movedAt = tip?.committedDate
   if (!startedAt || !movedAt) return null
   return { base, startedAt, movedAt, old: Date.parse(startedAt) < Date.parse(movedAt), by: 'times' }
@@ -83,7 +82,7 @@ export class Proofs {
     const open = await Promise.all(
       pulls.open.map(async (pull) => {
         const ask = asked.get(pull.url)
-        if (!ask || !pull.tested || !canMerge(pull)) return pull
+        if (!ask || !pull.tested || pull.tested.by === 'nothing' || !canMerge(pull)) return pull
         const into = await this.#intoOf(ask)
         return into === null ? pull : { ...pull, tested: { ...pull.tested, old: into !== ask.tip, by: 'log' as const } }
       }),

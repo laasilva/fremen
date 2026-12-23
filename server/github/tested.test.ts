@@ -61,10 +61,16 @@ describe('checks from before the base branch moved', () => {
     ['one of two runs made since', [check(13), check(10)], OLD],
     ["a run made since, beside another program's check from before", [check(13), other(10)], { can: 'now' }],
     ['a run made before, and one for the push alone since', [check(10), pushed(13)], OLD],
-    ["only another program's check, from before", [other(10)], OLD],
+    ["only another program's check, from before", [other(10)], { can: 'now' }],
+    ['only a run for the push, from before', [pushed(10)], { can: 'now' }],
     ["only another program's check, since", [other(13)], { can: 'now' }],
     ['no checks at all', [], { can: 'now' }],
   ])('%s', (_, checks, expected) => expect(stands(read(answer(checks)))).toEqual(expected))
+
+  it('are told from checks that test nothing with the base, and from none', () => {
+    expect(read(answer([other(10)])).open[0]!.tested).toEqual({ base: 'main', old: false, by: 'nothing' })
+    expect(read(answer([])).open[0]!.tested).toBeNull()
+  })
 
   it("doesn't name a branch that isn't the main one", () => {
     expect(stands(read(answer([check(10)], { base: 'a-branch-of-theirs' })))).toMatchObject({ why: 'its checks ran before its base moved' })

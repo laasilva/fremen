@@ -73,9 +73,13 @@ export type OpenPull = {
   /**
    * Whether the checks ran before the base branch got its newest commit (`old`), so that nothing says the two
    * work together. `by` is how it is known: by comparing the two times, or by the run's own log, which names the
-   * commit it tested. `base` is the main branch's name, or "its base". Null with no check, or no time of one.
+   * commit it tested. With no run for the pull request it is by `nothing`: no check tests the two together, so
+   * there is nothing to be old. `base` is the main branch's name, or "its base". Null with no check, or no time.
    */
-  tested: { base: string; startedAt: string; movedAt: string; old: boolean; by: 'times' | 'log' } | null
+  tested:
+    | { base: string; startedAt: string; movedAt: string; old: boolean; by: 'times' | 'log' }
+    | { base: string; old: false; by: 'nothing' }
+    | null
   /** Null while GitHub has not worked it out, often right after a merge. */
   conflicts: boolean | null
   /**

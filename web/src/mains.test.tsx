@@ -34,6 +34,21 @@ describe("a project's main branch", () => {
     for (const state of ['passed', 'pending', 'none'] as const) expect(nodeClass(node(main('app', state)), false)).toBe('fr-node static fr-group')
   })
 
+  it('comes first of the words when it failed, and last when it did not', () => {
+    const texts = (m: MainBranch) => {
+      const project = node(m)
+      return groupParts({ ...project, children: [{ ...node(), type: 'agent', name: 'Ada' }] }, now).map((p) => p.text)
+    }
+    expect(texts(main('app', 'failed', time(5, 16, 40)))).toEqual(['main: checks failed at 16:40', '1 agent'])
+    expect(texts(main('app', 'pending'))).toEqual(['1 agent', 'main: checks running'])
+  })
+
+  it('has the way to its commits in the panel only when it failed', () => {
+    const panel = (m: MainBranch) => renderToStaticMarkup(<MainsSection mains={[m]} now={now} />)
+    expect(panel({ ...main('app', 'failed'), name: 'release/a#1' })).toContain('href="https://github.com/example-org/app/commits/release/a%231"')
+    expect(panel(main('app', 'passed'))).not.toContain('href')
+  })
+
   it('of several, names each red one, or counts them', () => {
     const [app, api, site] = [main('app', 'passed', time(5, 17, 12)), main('api', 'failed', time(5, 16, 40)), main('site', 'none')]
     expect(groupParts(node(app, api, site), now).map((p) => p.text)).toEqual(['api main: checks failed at 16:40'])

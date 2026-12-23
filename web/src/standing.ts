@@ -26,10 +26,11 @@ export function checks({ checks: { state, at, dated } }: OpenPull, now: number, 
 /** What the checks ran on, beside the base branch as it is now. */
 export function testedOn({ tested }: OpenPull, now: number): string {
   if (!tested) return ''
-  const { base, startedAt, movedAt, old, by } = tested
-  if (by === 'log') return old ? ` The run's log says they tested an older ${base === 'its base' ? 'base' : base}.` : ` The run's log says they tested ${base} as it is now.`
-  const times = ` They started ${duration(startedAt, now)} ago, and ${base} last moved ${duration(movedAt, now)} ago.`
-  return old ? times : `${times} Fremen compared the two times only.`
+  const { base, old } = tested
+  if (tested.by === 'nothing') return ` No check here tests it together with ${base}.`
+  if (tested.by === 'log') return old ? ` The run's log says they tested an older ${base === 'its base' ? 'base' : base}.` : ` The run's log says they tested ${base} as it is now.`
+  const times = ` They started ${duration(tested.startedAt, now)} ago, and ${base} last moved ${duration(tested.movedAt, now)} ago.`
+  return old ? times : `${times} Fremen knows these two times only, not what the checks tested.`
 }
 
 export const shortName = (p: { repository: string; number: number }) =>

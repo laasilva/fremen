@@ -574,9 +574,9 @@ describe('a pull request', () => {
 
   it('says that its checks ran before main moved, once it is out of draft', () => {
     const tested = { base: 'main', startedAt: at, movedAt: at, old: true, by: 'times' as const }
-    expect(text({ tested })).toContain('Checks passed 1 min ago · ran before main moved · opened')
-    expect(text({ tested: { ...tested, old: false } })).not.toContain('ran before')
-    expect(text({ tested, draft: true })).not.toContain('ran before')
+    expect(text({ tested })).toContain('Checks passed 1 min ago, before main moved · opened')
+    expect(text({ tested: { ...tested, old: false } })).not.toContain('before main')
+    expect(text({ tested, draft: true })).not.toContain('before main')
   })
 
   it('has a title of its own size, as a sentence', () => {

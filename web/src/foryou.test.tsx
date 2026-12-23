@@ -219,7 +219,8 @@ describe('the facts of one of them', () => {
     const facts = (change: object) =>
       plain(renderToStaticMarkup(<PullFacts pull={pull(1, { tested: { ...tested, ...change } })} now={now} />))
     expect(facts({})).toMatch(/At its last commit\. They started .+ ago, and main last moved .+ ago\. Read/)
-    expect(facts({ old: false })).toMatch(/main last moved .+ ago\. Fremen compared the two times only\./)
+    expect(facts({ old: false })).toMatch(/main last moved .+ ago\. Fremen knows these two times only, not what the checks tested\./)
+    expect(facts({ by: 'nothing', old: false })).toContain('At its last commit. No check here tests it together with main.')
     expect(facts({ by: 'log' })).toContain("The run's log says they tested an older main.")
     expect(facts({ by: 'log', old: false })).toContain("The run's log says they tested main as it is now.")
   })
