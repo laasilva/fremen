@@ -7,7 +7,7 @@ const WORD: Record<Status, string> = {
   idle: 'Idle',
   open: 'Open',
   closed: 'Closed',
-  elsewhere: 'Open, in another folder',
+  elsewhere: 'Open elsewhere',
   unknown: 'Not read yet',
 }
 /** The shape says it; the colour only helps. Before the first reading nobody has a lamp. */

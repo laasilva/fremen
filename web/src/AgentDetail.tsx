@@ -100,7 +100,7 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
     return (
       <section>
         <Heading>Now</Heading>
-        <p>Open its session in a folder that Fremen watches to see its work here.</p>
+        <p>Its session is open in a folder that Fremen doesn't watch. Open it in a watched folder to see its work here.</p>
       </section>
     )
   const turn = detail?.turns[0]
