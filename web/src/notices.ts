@@ -3,6 +3,7 @@ import type { Need, Source } from '../../server/events.ts'
 import type { Options } from './options.ts'
 import { titleOf, waiting } from './ReaderFacts.tsx'
 import { shortName } from './standing.ts'
+import { noticeOf } from './stops.ts'
 
 /** What is newly the owner's, each thing once for as long as the page is open. */
 export class News {
@@ -48,7 +49,7 @@ function thing(need: Need): string {
 export function wordsOf(fresh: Need[]): { title: string; body: string } {
   const [first] = fresh
   if (first?.kind === 'stopped' && fresh.length === 1)
-    return { title: `Fremen: ${first.agent} is stopped on you`, body: first.stopped.on === 'plan' ? 'A plan to approve' : 'A question' }
+    return { title: `Fremen: ${first.agent} is stopped on you`, body: noticeOf(first.stopped) }
   const counts = [...new Set(fresh.map((n) => KIND[n.kind][1]))].map(
     (name) => `${fresh.filter((n) => KIND[n.kind][1] === name).length} ${name}`,
   )

@@ -1,6 +1,6 @@
 import { mkdir, open, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { add, addUsage, dayOf, emptyDigest, lastOf, weekTo, type Digest, type LineAt, type MessageAt } from './digest.ts'
+import { addOpen, add, addUsage, dayOf, emptyDigest, lastOf, weekTo, type Digest, type LineAt, type MessageAt } from './digest.ts'
 import { factsOf, isTurn, messageText, ownWords, parse, usageOf } from './line.ts'
 
 const CHUNK = 4 * 1024 * 1024
@@ -38,7 +38,9 @@ export async function readOn(
         const line = data.subarray(from, to)
         if (isTurn(line)) {
           const turn = parse(line)
-          if (!helper) add(next, factsOf(turn), next.offset, line.length)
+          // Each line of a helper's own record is marked as aside.
+          if (helper) addOpen(next, factsOf(turn && { ...turn, isSidechain: false }))
+          else add(next, factsOf(turn), next.offset, line.length)
           const usage = usageOf(turn)
           if (usage && !helper && !usage.aside)
             next.context = usage.tokens.slice(0, 4).reduce((a, b) => a + b, 0)
@@ -150,6 +152,12 @@ export class Transcripts {
     this.#forget(known, weekTo(now)[0]!)
     if (now.getTime() - this.#savedAt >= SAVE_EVERY_MS) await this.save(now)
     return read
+  }
+
+  /** The sessions with a helper whose record ends in the middle of a call, one that was cut off included. */
+  helped(): Set<string> {
+    const at = (h: Digest) => Object.keys(h.pending).length > 0
+    return new Set(Object.entries(this.#known?.sessions ?? {}).flatMap(([id, { helpers }]) => (Object.values(helpers).some(at) ? id : [])))
   }
 
   /** Keeps when the hub last saw the sessions that are open no more. */

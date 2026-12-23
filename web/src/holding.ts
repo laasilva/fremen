@@ -1,6 +1,7 @@
 import type { MainBranch, Need, Summary, TreeNode, Unreleased } from '../../server/events.ts'
 import { stoppedId } from '../../server/needs.ts'
 import { dateOf, roughly, timeOf } from './ago.ts'
+import { blockOf } from './stops.ts'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -127,7 +128,7 @@ export function partsOf(node: TreeNode, needs: number, now = Date.now()): Part[]
   const { stopped } = holds
   return some([
     // An agent does nothing until she answers, so it comes first.
-    !!stopped && { text: `Stopped on you · ${roughly(stopped.since, now)}`, forYou: true },
+    !!stopped && { text: blockOf(stopped, now), forYou: true },
     ...summaryParts(summary, needs - (drafts > 0 ? 1 : 0) - (stopped ? 1 : 0), holds.issues.length),
     drafts > 0 && { text: `${drafts} ${drafts === 1 ? 'draft waits' : 'drafts wait'} for a read here`, forYou: true },
   ])

@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Activity, AgentDetail, HubState, Known, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Summary, TreeNode, Turn } from '../../server/events.ts'
+import type { Activity, AgentDetail, HubState, Known, Need, OpenIssue, Spendings, OpenPull, OwnerIssue, Stopped, Summary, TreeNode, Turn } from '../../server/events.ts'
 import { issueOfBranch, turnLine } from './AgentDetail.tsx'
 import { DemoStrip, olderIssues, projectOf, TopBar } from './App.tsx'
 import { NodeText } from './Canvas.tsx'
@@ -516,11 +516,23 @@ describe('more about an agent', () => {
 
   it('says the call a stop is on has no answer, and any other open call runs', () => {
     const asks = turn({ calls: [call('q', 'AskUserQuestion', 22, { end: null }), call('b', 'Bash', 21, { end: null })] })
-    const stopped = { on: 'question' as const, tool: 'AskUserQuestion', since: clockAt(19, 22) }
+    const stopped = { on: 'question' as const, tool: 'AskUserQuestion', since: clockAt(19, 22), call: clockAt(19, 22) }
     const text = plain(html(detail({ turns: [asks] }), { activity: { ...activity, stopped } }))
     expect(text).toMatch(/AskUserQuestion\s*no answer for \d+ min/)
     expect(text).toMatch(/Bash\s*running \d+ min/)
     expect(plain(html(detail({ turns: [asks] })))).toMatch(/AskUserQuestion\s*running \d+ min/)
+  })
+
+  it('says what a permission is for, with the agent\'s own line about the one call that waits', () => {
+    const runs = turn({ calls: [call('b', 'Bash', 21, { end: null, words: 'Run the tests' }), call('r', 'Read', 20, { words: 'Another line' })] })
+    const on = (change: Partial<Stopped>) => {
+      const stopped: Stopped = { on: 'permission', tool: 'Bash', since: clockAt(19, 23), call: clockAt(19, 21), ...change }
+      return plain(html(detail({ turns: [runs] }), { activity: { ...activity, stopped } })).split('This turn')[0]!
+    }
+    expect(on({})).toMatch(/Stopped on you · \d+ min Wants to run Bash , asked at 19:23\. Fremen shows the tool.*s name and the agent.*s own line about it, never the command itself\. Tomas says of the command Run the tests Answer in its session\./)
+    expect(on({ call: null })).not.toContain('says of the command')
+    expect(on({ call: null })).toMatch(/Fremen shows a tool.*s name and never what it was given\./)
+    expect(on({ on: 'unknown', tool: null, since: null, call: null })).toMatch(/Stopped on you Answer in its session/)
   })
 
   it('shows what it knows before the hub has answered', () => {
@@ -857,7 +869,7 @@ describe('time on a row', () => {
   const bar = renderToStaticMarkup(<TopBar hub={null} merged={[merged]} connected={false} now={now} />)
   // The call a stop is on says "no answer for" in place of "running".
   const asked = renderToStaticMarkup(
-    <Panel {...holding({})} detail={detail} activity={{ ...activity, stopped: { on: 'question', tool: 'Bash', since: at } }} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
+    <Panel {...holding({})} detail={detail} activity={{ ...activity, stopped: { on: 'question', tool: 'Bash', since: at, call: at } }} spending={null} node={grace} needs={[]} now={now} inside={null} open={() => {}} back={() => {}} />,
   )
   const reader = renderToStaticMarkup(
     <ReaderFacts reader={{ name: 'Alan', since: at, of: ['Grace'], drafts: [{ name: 'example-org/example-app#7', title: 'Scale a recipe', url: 'u7', since: at }] }} now={now} />,

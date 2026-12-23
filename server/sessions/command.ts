@@ -7,6 +7,8 @@ export type ListedSession = {
   name: string | null
   cwd: string
   status: string | null
+  /** What a `waiting` one is blocked on, in Claude Code's own words. */
+  waitingFor: string | null
   startedAt: number | null
 }
 
@@ -41,6 +43,7 @@ export function parseSessions(json: string): ListedSession[] {
         cwd: s.cwd,
         name: typeof s.name === 'string' ? s.name : null,
         status: typeof s.status === 'string' ? s.status : null,
+        waitingFor: typeof s.waitingFor === 'string' ? s.waitingFor : null,
         startedAt: typeof s.startedAt === 'number' ? s.startedAt : null,
       },
     ]

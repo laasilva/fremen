@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { OpenSession } from '../sessions/read.ts'
-import { activities, conversation } from './activity.ts'
+import { Stops, activities, conversation } from './activity.ts'
 import { spendings } from '../spending.ts'
 import { Transcripts } from './follow.ts'
 
@@ -70,13 +70,14 @@ const session = (id: string, name: string | null, change: Partial<OpenSession> =
   name,
   folder: '/work/example',
   status: 'busy',
+  waitingFor: null,
   statusSince: null,
   startedAt: null,
   desktopId: null,
   ...change,
 })
 const names = new Set(['Ada', 'Grace', 'Alan'])
-const see = async (sessions: OpenSession[], follower = new Transcripts(home, record)) => {
+const see = async (sessions: OpenSession[], follower = new Transcripts(home, record), stops = new Stops()) => {
   const digests = await follower.read(
     sessions.map((s) => ({ id: s.id, owner: s.name })),
     now,
@@ -84,7 +85,7 @@ const see = async (sessions: OpenSession[], follower = new Transcripts(home, rec
   await follower.save(now)
   const text = follower.text.bind(follower)
   return {
-    shown: await activities(names, sessions, digests, text, now),
+    shown: await activities(names, sessions, digests, text, now, stops, follower.helped()),
     talk: (a: string, b: string) => conversation(names, sessions, digests, text, a, b),
   }
 }
@@ -190,13 +191,13 @@ describe('a session stopped on the owner', () => {
   it('is a record that ends with a question and nothing after it, with the tool and when, and never its words', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + ask(4))
     const { shown } = await see([session('a', 'Ada', { status: 'idle' })])
-    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
     expect(JSON.stringify(shown)).not.toContain('SECRET')
   })
   it('is a plan to approve', async () => {
     writeFileSync(path('a'), typed(1) + call('p1', 'ExitPlanMode', 4, { plan: 'SECRET plan' }))
     const { shown } = await see([session('a', 'Ada')])
-    expect(shown.Ada!.stopped).toEqual({ on: 'plan', tool: 'ExitPlanMode', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'plan', tool: 'ExitPlanMode', since: at(4), call: at(4) })
     expect(JSON.stringify(shown)).not.toContain('SECRET')
   })
   it.each([
@@ -216,7 +217,7 @@ describe('a session stopped on the owner', () => {
     const queue = line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(7) })
     writeFileSync(path('a'), typed(1) + ask(4) + waits + queue)
     const { shown } = await see([session('a', 'Ada')])
-    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
   })
   it('is never an idle session that finished, nor any other tool left running', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4))
@@ -229,6 +230,105 @@ describe('a session stopped on the owner', () => {
     writeFileSync(path('b'), typed(1) + call('q2', 'AskUserQuestion', 5))
     const { shown } = await see([session('a', 'Ada'), session('b', 'Ada', { pid: 2 })])
     expect(shown.Ada!.stopped?.since).toBe(at(5))
+  })
+})
+
+describe('a session that Claude Code says is waiting', () => {
+  const waits = (waitingFor: string | null, change: Partial<OpenSession> = {}) =>
+    session('a', 'Ada', { status: 'waiting', waitingFor, statusSince: Date.parse(at(5)), ...change })
+  const stopOf = async (own: OpenSession) => {
+    const { shown } = await see([own])
+    expect(JSON.stringify(shown)).not.toContain('SECRET')
+    return shown.Ada!.stopped
+  }
+  const wants = (...tools: string[]) =>
+    typed(1) + tools.map((name, i) => call(`w${i}`, name, 4, { command: 'SECRET command', description: 'SECRET line' })).join('')
+
+  it('waits on a permission for the one tool with no end, since the status changed, and never says the command', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4, { command: 'SECRET command' }))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool: 'Bash', since: at(5), call: at(4) })
+    expect(await stopOf(waits('permission prompt', { statusSince: null }))).toEqual({ on: 'permission', tool: 'Bash', since: at(4), call: at(4) })
+  })
+  it.each([
+    ['two tools are open', ['Bash', 'Edit'], null, null],
+    ['two calls of one tool are open', ['Bash', 'Bash'], 'Bash', null],
+    ['a helper may be the one that asks', ['Agent'], null, null],
+    ['none is', [], null, null],
+  ])('names a tool only when it is sure: %s', async (_, tools, tool, at4) => {
+    writeFileSync(path('a'), wants(...tools))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool, since: at(5), call: at4 })
+  })
+  it('leaves out a call that an earlier turn was cut off in', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + typed(3) + call('t2', 'Bash', 4))
+    expect((await stopOf(waits('permission prompt')))?.tool).toBe('Bash')
+  })
+  it.each([
+    ['input needed', 'question'],
+    ['dialog open', 'screen'],
+    ['sandbox request', 'permission'],
+    ['worker request', 'unknown'],
+    ['SECRET word of a later version', 'unknown'],
+    [null, 'unknown'],
+  ])('says what it knows of "%s"', async (waitingFor, on) => {
+    writeFileSync(path('a'), wants('Bash'))
+    expect(await stopOf(waits(waitingFor))).toEqual({ on, tool: null, since: at(5), call: null })
+  })
+  it.each(['input needed', 'permission prompt'])('is one question when the record has it too, and Claude Code says "%s"', async (waitingFor) => {
+    writeFileSync(path('a'), typed(1) + call('q1', 'AskUserQuestion', 4, { questions: ['SECRET'] }))
+    const fromRecord = (await see([session('a', 'Ada')])).shown.Ada!.stopped
+    expect(await stopOf(waits(waitingFor))).toEqual(fromRecord)
+    expect(fromRecord).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
+  })
+  it('names no tool while a background helper is in the middle of a call, since the prompt can be its own', async () => {
+    const helpers = join(home, 'projects', 'example', 'a', 'subagents')
+    mkdirSync(helpers, { recursive: true })
+    writeFileSync(path('a'), typed(1) + call('h1', 'Agent', 2) + result('h1', 3) + call('t1', 'Bash', 4))
+    const aside = (text: string) => text.replaceAll('"type"', '"isSidechain":true,"type"')
+    writeFileSync(join(helpers, 'h.jsonl'), aside(call('t2', 'Edit', 4)))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool: null, since: at(5), call: null })
+    writeFileSync(join(helpers, 'h.jsonl'), aside(call('t2', 'Edit', 4) + result('t2', 4)))
+    expect((await stopOf(waits('permission prompt')))?.tool).toBe('Bash')
+  })
+  describe('at the next look', () => {
+    const asks = (id: string, minute: number) => call(id, 'AskUserQuestion', minute)
+    const looks = () => {
+      const stops = new Stops()
+      const follower = new Transcripts(home, record)
+      return async (text: string, own: OpenSession) => {
+        writeFileSync(path('a'), text)
+        return (await see([own], follower, stops)).shown.Ada!.stopped?.since
+      }
+    }
+    it.each(['input needed', 'permission prompt'])('is the same stop when it was answered and the status, "%s", is one reading old', async (waitingFor) => {
+      const look = looks()
+      const asked = typed(1) + asks('q1', 4)
+      expect(await look(asked, waits(waitingFor))).toBe(at(4))
+      expect(await look(asked + result('q1', 6), waits(waitingFor))).toBe(at(4))
+      expect(await look(asked + result('q1', 6), session('a', 'Ada'))).toBeUndefined()
+    })
+    it.each(['input needed', 'permission prompt'])('is the same stop when the status, "%s", was read before the record had the question', async (waitingFor) => {
+      const look = looks()
+      expect(await look(typed(1), waits(waitingFor))).toBe(at(5))
+      expect(await look(typed(1) + asks('q1', 4), waits(waitingFor))).toBe(at(5))
+    })
+    it('is another stop with another call, another wait, or after work', async () => {
+      const look = looks()
+      const first = typed(1) + asks('q1', 4)
+      const second = first + result('q1', 6) + asks('q2', 7)
+      expect(await look(first, waits('input needed'))).toBe(at(4))
+      expect(await look(second, waits('input needed'))).toBe(at(7))
+      const after = second + result('q2', 8)
+      expect(await look(after, waits('input needed', { statusSince: Date.parse(at(9)) }))).toBe(at(9))
+      expect(await look(after, session('a', 'Ada'))).toBeUndefined()
+      expect(await look(after, waits('input needed', { statusSince: null }))).toBeNull()
+    })
+  })
+  it('clears when the status changes, though its tool runs on', async () => {
+    writeFileSync(path('a'), wants('Bash'))
+    expect(await stopOf(session('a', 'Ada'))).toBeNull()
+  })
+  it('can wait before it has a record, and with no time', async () => {
+    expect(await stopOf(waits('dialog open', { statusSince: null }))).toEqual({ on: 'screen', tool: null, since: null, call: null })
   })
 })
 

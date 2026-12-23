@@ -1,6 +1,6 @@
 import type { Agent, Repository } from './config.ts'
-import type { ClosedReader, Holds, MainBranch, MergedPull, OpenPull, OwnerIssue, SessionInfo, Status, Stopped, TreeNode, Unreleased } from './events.ts'
-import { shownFolder, type OpenSession } from './sessions/read.ts'
+import type { ClosedReader, Holds, MainBranch, MergedPull, OpenPull, OwnerIssue, SessionInfo, Stopped, TreeNode, Unreleased } from './events.ts'
+import { busiest, shownFolder, statusOf, type OpenSession } from './sessions/read.ts'
 import { summarise } from './summary.ts'
 
 export type FromGitHub = {
@@ -21,10 +21,6 @@ const NOTHING: FromGitHub = { open: [], merged: [], issues: [] }
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString())
 
-/** Only what is known to be recorded gets a word of its own; any other status is just "open". */
-const statusOf = (s: OpenSession): Status =>
-  s.status === 'busy' || s.status === 'idle' ? s.status : 'open'
-
 /**
  * Claude Code can make a session's name from the first thing typed, so no name is sent: an agent's
  * is the roster's, and a session the roster doesn't know shows its folder, from the workspace folder down.
@@ -37,10 +33,6 @@ const sessionInfo = (s: OpenSession, folder: string | null): SessionInfo => ({
   desktopId: s.desktopId,
   folder,
 })
-
-/** Names repeat, so an agent can have several sessions. The busiest one speaks for it. */
-const RANK: Status[] = ['busy', 'open', 'idle']
-const rank = (s: OpenSession) => RANK.indexOf(statusOf(s))
 
 const branch = (
   type: 'project' | 'group',
@@ -98,7 +90,7 @@ export function buildTree(
   const agentNode = (agent: Agent): TreeNode => {
     const own = (sessions ?? [])
       .filter((s) => s.name === agent.name)
-      .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
+      .toSorted(busiest)
       .map((s) => sessionInfo(s, null))
     const pulls = github.open.filter((p) => p.agent === agent.name)
     const merged = github.merged.filter((p) => p.agent === agent.name)

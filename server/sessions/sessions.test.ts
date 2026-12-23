@@ -73,11 +73,21 @@ describe('the open sessions', () => {
         name: 'Ada',
         folder: '/work/example',
         status: 'busy',
+        waitingFor: null,
         statusSince: 2_000,
         startedAt: 1_000,
         desktopId: 'desktop-1',
       },
     ])
+  })
+
+  it('keeps what a waiting one is blocked on, and nothing that is not a word', async () => {
+    const found = await read([
+      { ...listed(1, 'Ada', '/work/example', 'waiting'), waitingFor: 'permission prompt' },
+      { ...listed(2, 'Ada', '/work/example', 'waiting'), waitingFor: { a: 1 } },
+      listed(3, 'Ada', '/work/example', 'waiting'),
+    ])
+    expect(found.map((s) => [s.status, s.waitingFor])).toEqual([['waiting', 'permission prompt'], ['waiting', null], ['waiting', null]])
   })
 
   it('works without the undocumented file, or with one left by another session', async () => {

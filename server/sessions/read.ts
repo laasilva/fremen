@@ -1,5 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { basename, isAbsolute, relative } from 'node:path'
+import type { Status } from '../events.ts'
 import { parseSessions } from './command.ts'
 import type { ProcessCheck } from './process.ts'
 import type { Recorded } from './registry.ts'
@@ -10,6 +11,7 @@ export type OpenSession = {
   name: string | null
   folder: string
   status: string | null
+  waitingFor: string | null
   statusSince: number | null
   startedAt: number | null
   desktopId: string | null
@@ -20,6 +22,15 @@ export type Readers = {
   recorded: (pid: number) => Promise<Recorded | null>
   check: (pid: number, recordedStart: string | null) => Promise<ProcessCheck>
 }
+
+/** Only what is known to be recorded gets a word of its own; any other status is just "open". */
+export const statusOf = ({ status }: OpenSession): Status =>
+  status === 'busy' || status === 'waiting' || status === 'idle' ? status : 'open'
+
+/** Names repeat, so an agent can have several sessions. The busiest one speaks for it. */
+const RANK: Status[] = ['busy', 'waiting', 'open', 'idle']
+export const busiest = (a: OpenSession, b: OpenSession) =>
+  RANK.indexOf(statusOf(a)) - RANK.indexOf(statusOf(b)) || a.id.localeCompare(b.id)
 
 /** A folder as configured, and as the system names it once links are followed. */
 export function bothNames(folder: string): string[] {
@@ -60,6 +71,7 @@ export async function readSessions(folders: string[], readers: Readers): Promise
           name: s.name,
           folder: s.cwd,
           status: s.status,
+          waitingFor: s.waitingFor,
           statusSince: own?.statusSince ?? null,
           startedAt: s.startedAt,
           desktopId: own?.desktopId ?? null,

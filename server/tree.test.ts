@@ -23,6 +23,7 @@ const open = (id: string, name: string | null, status = 'idle'): OpenSession => 
   name,
   folder: '/work/example/app',
   status,
+  waitingFor: null,
   statusSince: 2_000,
   startedAt: 1_000,
   desktopId: null,
@@ -167,6 +168,14 @@ describe('the tree', () => {
     const grace = tree.children[0]!.children[0]!
     expect(grace.status).toBe('busy')
     expect(grace.holds.sessions.map((s) => s.id)).toEqual(['2', '1'])
+  })
+
+  it('takes a session that works before one that waits, and one that waits before an idle one', () => {
+    const status = (...of: string[]) =>
+      buildTree(config.roster, of.map((s, i) => open(`${i}`, 'Grace', s))).children[0]!.children[0]!.status
+    expect(status('waiting', 'busy')).toBe('busy')
+    expect(status('idle', 'waiting')).toBe('waiting')
+    expect(status('later', 'waiting')).toBe('waiting')
   })
 
   it('gives an issue for the owner to the agent its first line names, once, and else to its project', () => {

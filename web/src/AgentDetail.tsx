@@ -8,7 +8,7 @@ import { keyOf } from './kinds.ts'
 import { Part, type Rows } from './PendingKinds.tsx'
 import { shortName } from './standing.ts'
 import { stateWords } from './State.tsx'
-import { StopBlock } from './StoppedFacts.tsx'
+import { StopBlock, StopSays } from './StoppedFacts.tsx'
 
 /**
  * What the panel asks for when it opens, and again when the agent did something or a minute has passed.
@@ -91,10 +91,13 @@ export function turnLine(t: Turn, now: number): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-type NowProps = { status: Status; detail: AgentDetail | null; activity: Activity | undefined; now: number }
+/** The one call that a stop is on. */
+const isStop = (stopped: Stopped, c: Turn['calls'][number]) => c.name === stopped.tool && c.at === stopped.call
+
+type NowProps = { name: string; status: Status; detail: AgentDetail | null; activity: Activity | undefined; now: number }
 
 /** What it is doing this minute. A closed agent has none. */
-export function NowSection({ status, detail, activity, now }: NowProps) {
+export function NowSection({ name, status, detail, activity, now }: NowProps) {
   if (status === 'closed' || status === 'unknown') return null
   const turn = detail?.turns[0]
   // What runs is from all of its sessions, and the words from the busiest. They go together only for one call.
@@ -103,6 +106,7 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
   const idle = wrote(status, activity, now)
   const does = idle || activity?.stopped ? null : doing(activity, now)
   const stopped = activity?.stopped
+  const wanted = stopped?.on === 'permission' ? turn?.calls.find((c) => isStop(stopped, c)) : undefined
   if (!detail?.reply && !idle && !does && !turn && !stopped) return null
   return (
     <section>
@@ -110,10 +114,13 @@ export function NowSection({ status, detail, activity, now }: NowProps) {
       {stopped && (
         <>
           <StopBlock stopped={stopped} now={now} />
-          <p>
-            Asked with <span className="fr-mono">{stopped.tool}</span> at {clock(stopped.since, now)}. What it asked
-            stays in its session.
-          </p>
+          <StopSays stopped={stopped} own={!!wanted?.words} now={now} />
+          {wanted?.words && (
+            <div className="fr-own">
+              <span className="fr-label">{name} says of the command</span>
+              <q>{wanted.words}</q>
+            </div>
+          )}
           <p>Answer in its session.</p>
         </>
       )}
@@ -199,7 +206,7 @@ const OPEN_CALLS = 4
 export function Turns({ turns: [latest, before], rows, stopped = null }: { turns: Turn[]; rows: Rows; stopped?: Stopped | null }) {
   if (!latest) return null
   const { now } = rows
-  const waits = (c: Turn['calls'][number]) => !!stopped && c.name === stopped.tool && c.at === stopped.since
+  const waits = (c: Turn['calls'][number]) => !!stopped && isStop(stopped, c)
   const list = (some: Turn['calls'], name: string) => (
     <ul className="fr-rows calls" aria-label={`Tool calls, ${name}`}>
       {some.map((c) => (

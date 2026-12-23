@@ -142,6 +142,13 @@ function addToTurn(digest: Digest, f: Fact, line: LineAt): void {
   }
 }
 
+/** Of a helper, only which of its calls have no end yet. */
+export function addOpen(digest: Digest, facts: Fact[]): void {
+  for (const f of facts)
+    if (f.kind === 'call') digest.pending[f.id] = { name: f.name, at: f.at }
+    else if (f.kind === 'end') delete digest.pending[f.id]
+}
+
 /** Adds one line's facts. `position` and `length` say where the line is, for its messages. */
 export function add(digest: Digest, facts: Fact[], position: number, length: number): void {
   for (const f of facts) {
