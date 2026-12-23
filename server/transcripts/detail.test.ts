@@ -44,7 +44,7 @@ const sent = (minute: number, id: string, ok = true) => ({
 })
 
 const session = (id: string, change: Partial<OpenSession> = {}): OpenSession => ({
-  id, pid: 1, name: 'Ada', folder: WORK, status: 'busy', statusSince: null, startedAt: Date.parse(at(0)), desktopId: null, ...change,
+  id, pid: 1, name: 'Ada', folder: WORK, status: 'busy', waitingFor: null, statusSince: null, startedAt: Date.parse(at(0)), desktopId: null, ...change,
 })
 const names = new Set(['Ada', 'Grace', 'Alan'])
 async function see(sessions = [session('a')], time = now) {

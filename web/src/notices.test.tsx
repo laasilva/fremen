@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Need, Source } from '../../server/events.ts'
+import type { Need, Source, Stopped } from '../../server/events.ts'
 import { needsOf } from '../../server/needs.ts'
 import { ask, News, permission, readOnce, standing, tabTitle, tell, wordsOf } from './notices.ts'
 import { FIRST } from './options.ts'
@@ -68,7 +68,7 @@ describe('the words of a notice', () => {
   ])('are the kind and the title of one thing: %#', (need, body) => expect(wordsOf([need])).toEqual({ title: 'Fremen: 1 new for you', body }))
   it('tell a second question of the same agent as new, after the first was answered', () => {
     const asked = (minute: number) =>
-      needsOf([], [], [], [{ agent: 'Odile', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion', since: `2030-01-02T10:${minute}:00.000Z` } }])
+      needsOf([], [], [], [{ agent: 'Odile', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion', since: `2030-01-02T10:${minute}:00.000Z`, call: null } }])
     const news = new News()
     news.take([], true)
     expect(news.take(asked(10), true)).toHaveLength(1)
@@ -77,10 +77,15 @@ describe('the words of a notice', () => {
     expect(news.take(asked(20), true)).toHaveLength(1)
   })
   it('say who is stopped on her, and on what, for one', () => {
-    const stop = (on: 'question' | 'plan') =>
-      ({ kind: 'stopped', item: `stopped:Odile@${on}`, agent: 'Odile', project: 'Orchard', stopped: { on, tool: 'AskUserQuestion', since: 'then' } }) as Need
+    const stop = (on: Stopped['on'], tool: string | null = 'AskUserQuestion') =>
+      ({ kind: 'stopped', item: `stopped:Odile@${on}`, agent: 'Odile', project: 'Orchard', stopped: { on, tool, since: 'then', call: null } }) as Need
     expect(wordsOf([stop('question')])).toEqual({ title: 'Fremen: Odile is stopped on you', body: 'A question' })
     expect(wordsOf([stop('plan')])).toEqual({ title: 'Fremen: Odile is stopped on you', body: 'A plan to approve' })
+    const said = (on: Stopped['on'], tool: string | null) => wordsOf([stop(on, tool)]).body
+    expect(said('permission', 'Bash')).toBe('A permission, to run Bash')
+    expect(said('permission', null)).toBe('A permission')
+    expect(said('screen', null)).toBe('Something on its screen')
+    expect(said('unknown', null)).toBe('Answer in its session')
     expect(wordsOf([stop('question'), merge(1)])).toEqual({ title: 'Fremen: 2 new for you', body: '1 stopped on you · 1 to merge' })
   })
   it('are the counts of several', () => {

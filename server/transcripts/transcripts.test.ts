@@ -70,6 +70,7 @@ const session = (id: string, name: string | null, change: Partial<OpenSession> =
   name,
   folder: '/work/example',
   status: 'busy',
+  waitingFor: null,
   statusSince: null,
   startedAt: null,
   desktopId: null,
@@ -190,13 +191,13 @@ describe('a session stopped on the owner', () => {
   it('is a record that ends with a question and nothing after it, with the tool and when, and never its words', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + ask(4))
     const { shown } = await see([session('a', 'Ada', { status: 'idle' })])
-    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
     expect(JSON.stringify(shown)).not.toContain('SECRET')
   })
   it('is a plan to approve', async () => {
     writeFileSync(path('a'), typed(1) + call('p1', 'ExitPlanMode', 4, { plan: 'SECRET plan' }))
     const { shown } = await see([session('a', 'Ada')])
-    expect(shown.Ada!.stopped).toEqual({ on: 'plan', tool: 'ExitPlanMode', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'plan', tool: 'ExitPlanMode', since: at(4), call: at(4) })
     expect(JSON.stringify(shown)).not.toContain('SECRET')
   })
   it.each([
@@ -216,7 +217,7 @@ describe('a session stopped on the owner', () => {
     const queue = line({ type: 'queue-operation', operation: 'enqueue', timestamp: at(7) })
     writeFileSync(path('a'), typed(1) + ask(4) + waits + queue)
     const { shown } = await see([session('a', 'Ada')])
-    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4) })
+    expect(shown.Ada!.stopped).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
   })
   it('is never an idle session that finished, nor any other tool left running', async () => {
     writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4))
@@ -229,6 +230,61 @@ describe('a session stopped on the owner', () => {
     writeFileSync(path('b'), typed(1) + call('q2', 'AskUserQuestion', 5))
     const { shown } = await see([session('a', 'Ada'), session('b', 'Ada', { pid: 2 })])
     expect(shown.Ada!.stopped?.since).toBe(at(5))
+  })
+})
+
+describe('a session that Claude Code says is waiting', () => {
+  const waits = (waitingFor: string | null, change: Partial<OpenSession> = {}) =>
+    session('a', 'Ada', { status: 'waiting', waitingFor, statusSince: Date.parse(at(5)), ...change })
+  const stopOf = async (own: OpenSession) => {
+    const { shown } = await see([own])
+    expect(JSON.stringify(shown)).not.toContain('SECRET')
+    return shown.Ada!.stopped
+  }
+  const wants = (...tools: string[]) =>
+    typed(1) + tools.map((name, i) => call(`w${i}`, name, 4, { command: 'SECRET command', description: 'SECRET line' })).join('')
+
+  it('waits on a permission for the one tool with no end, since the status changed, and never says the command', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + result('t1', 3) + call('t2', 'Bash', 4, { command: 'SECRET command' }))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool: 'Bash', since: at(5), call: at(4) })
+    expect(await stopOf(waits('permission prompt', { statusSince: null }))).toEqual({ on: 'permission', tool: 'Bash', since: at(4), call: at(4) })
+  })
+  it.each([
+    ['two tools are open', ['Bash', 'Edit'], null, null],
+    ['two calls of one tool are open', ['Bash', 'Bash'], 'Bash', null],
+    ['a helper may be the one that asks', ['Agent'], null, null],
+    ['none is', [], null, null],
+  ])('names a tool only when it is sure: %s', async (_, tools, tool, at4) => {
+    writeFileSync(path('a'), wants(...tools))
+    expect(await stopOf(waits('permission prompt'))).toEqual({ on: 'permission', tool, since: at(5), call: at4 })
+  })
+  it('leaves out a call that an earlier turn was cut off in', async () => {
+    writeFileSync(path('a'), typed(1) + call('t1', 'Read', 2) + typed(3) + call('t2', 'Bash', 4))
+    expect((await stopOf(waits('permission prompt')))?.tool).toBe('Bash')
+  })
+  it.each([
+    ['input needed', 'question'],
+    ['dialog open', 'screen'],
+    ['sandbox request', 'permission'],
+    ['worker request', 'unknown'],
+    ['SECRET word of a later version', 'unknown'],
+    [null, 'unknown'],
+  ])('says what it knows of "%s"', async (waitingFor, on) => {
+    writeFileSync(path('a'), wants('Bash'))
+    expect(await stopOf(waits(waitingFor))).toEqual({ on, tool: null, since: at(5), call: null })
+  })
+  it.each(['input needed', 'permission prompt'])('is one question when the record has it too, and Claude Code says "%s"', async (waitingFor) => {
+    writeFileSync(path('a'), typed(1) + call('q1', 'AskUserQuestion', 4, { questions: ['SECRET'] }))
+    const fromRecord = (await see([session('a', 'Ada')])).shown.Ada!.stopped
+    expect(await stopOf(waits(waitingFor))).toEqual(fromRecord)
+    expect(fromRecord).toEqual({ on: 'question', tool: 'AskUserQuestion', since: at(4), call: at(4) })
+  })
+  it('clears when the status changes, though its tool runs on', async () => {
+    writeFileSync(path('a'), wants('Bash'))
+    expect(await stopOf(session('a', 'Ada'))).toBeNull()
+  })
+  it('can wait before it has a record, and with no time', async () => {
+    expect(await stopOf(waits('dialog open', { statusSince: null }))).toEqual({ on: 'screen', tool: null, since: null, call: null })
   })
 })
 

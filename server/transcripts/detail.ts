@@ -1,5 +1,5 @@
-import type { AgentDetail, Known, Reason, Status, Turn } from '../events.ts'
-import { shownFolder, type OpenSession } from '../sessions/read.ts'
+import type { AgentDetail, Known, Reason, Turn } from '../events.ts'
+import { busiest, shownFolder, statusOf, type OpenSession } from '../sessions/read.ts'
 import { between, cameBack, firstLineOf, recorded, type TextOf } from './activity.ts'
 import { unanswered, type Digest, type LineAt, type TurnAt } from './digest.ts'
 import { oneLine } from './line.ts'
@@ -18,9 +18,6 @@ export type DetailSources = {
 }
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString())
-const RANK: Status[] = ['busy', 'open', 'idle']
-const statusOf = (s: OpenSession): Status =>
-  s.status === 'busy' || s.status === 'idle' ? s.status : 'open'
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** The rules read a message's first sentence only: what it opens with is what it is about. */
@@ -97,7 +94,7 @@ export async function agentDetail(name: string, from: DetailSources): Promise<Ag
   if (!names.has(name)) return null
   const own = sessions
     .filter((s) => s.name === name)
-    .toSorted((a, b) => RANK.indexOf(statusOf(a)) - RANK.indexOf(statusOf(b)) || a.id.localeCompare(b.id))
+    .toSorted(busiest)
   const first = own[0]
   const digest = first && digests.get(first.id)
   const idle = first?.status === 'idle'

@@ -501,7 +501,7 @@ describe('the hub', () => {
   it('asks for a closed reader until a session of theirs opens, without another look at GitHub', async () => {
     const roster = [...config.roster, { name: 'Kei', role: 'Coder', project: null, plans: false }]
     const hub = new Hub({ ...config, roster: roster.map((a) => (a.name === 'Grace' ? { ...a, readers: ['Kei'] } : a)) })
-    const session = { id: '1', pid: 1, name: 'Kei', folder: '/work/example', status: 'idle', statusSince: null, startedAt: null, desktopId: null }
+    const session = { id: '1', pid: 1, name: 'Kei', folder: '/work/example', status: 'idle', waitingFor: null, statusSince: null, startedAt: null, desktopId: null }
     const sent: string[] = []
     hub.subscribe((event, data) => void (event === 'needs' && sent.push(JSON.stringify(data))))
     const toRead = () => JSON.stringify(hub.tree()).includes('toRead')

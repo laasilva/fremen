@@ -146,7 +146,7 @@ export function needsOf(
   ]
   return [
     // An agent does nothing until she answers, so these come first, the longest wait first.
-    ...byTime(stopped, (s) => s.stopped.since).map((s): Need => ({ kind: 'stopped', item: stoppedId(s.agent, s.stopped), ...s })),
+    ...byTime(stopped, (s) => s.stopped.since ?? '9999').map((s): Need => ({ kind: 'stopped', item: stoppedId(s.agent, s.stopped), ...s })),
     ...repositoriesOf(hers, stack)
       .flatMap((r) => inOrder(hers.filter((p) => p.repository === r), stack))
       .map(({ pull, depth }): Need => ({ kind: 'merge', item: pullId(pull), pull, depth })),

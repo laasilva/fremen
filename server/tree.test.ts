@@ -23,6 +23,7 @@ const open = (id: string, name: string | null, status = 'idle'): OpenSession => 
   name,
   folder: '/work/example/app',
   status,
+  waitingFor: null,
   statusSince: 2_000,
   startedAt: 1_000,
   desktopId: null,

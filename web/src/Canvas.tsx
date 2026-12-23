@@ -23,6 +23,7 @@ import type {
   TreeNode,
 } from '../../server/events.ts'
 import { doing, quietSince, Strip, wrote } from './Activity.tsx'
+import { stopLine } from './stops.ts'
 import { partsOf, shortFolder, type Part } from './holding.ts'
 import { GRID, layout, NODE, PORTS, traceOf, type TraceEdge, type TreeFlowNode } from './layout.ts'
 import { still } from './light.ts'
@@ -77,7 +78,7 @@ export function NodeText({ node, needs, activity, spent, now, shows = 'full' }: 
   const sessions = node.holds.sessions.length > 1 ? `${node.holds.sessions.length} sessions` : ''
   const last = wrote(node.status, activity, now)
   const { stopped } = node.holds
-  const [before, tool, after] = stopped ? ['Asked with ', stopped.tool, ''] : (doing(activity, now) ?? ['', '', ''])
+  const [before, tool, after] = stopped ? stopLine(stopped) : (doing(activity, now) ?? ['', '', ''])
   const line = [sessions, before].filter(Boolean).join(' · ')
   const parts = partsOf(node, needs, now)
   return (

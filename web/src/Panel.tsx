@@ -165,7 +165,7 @@ export function Panel(props: Props) {
       )}
       {detail && <About detail={detail} issues={props.issues} now={now} />}
       {node.type === 'agent' && node.status && (
-        <NowSection status={node.status} detail={detail} activity={activity} now={now} />
+        <NowSection name={node.name} status={node.status} detail={detail} activity={activity} now={now} />
       )}
       {detail && <WorthKnowing known={detail.known} rows={rows} talk={talkTo} />}
       {node.type === 'agent' && pulls.length + merged.length === 0 && (

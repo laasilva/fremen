@@ -4,6 +4,7 @@ import { roughly } from './ago.ts'
 
 const WORD: Record<Status, string> = {
   busy: 'Working',
+  waiting: 'Waiting',
   idle: 'Idle',
   open: 'Open',
   closed: 'Closed',
@@ -12,6 +13,7 @@ const WORD: Record<Status, string> = {
 /** The shape says it; the colour only helps. Before the first reading nobody has a lamp. */
 const LAMP: Record<Status, string | null> = {
   busy: 'work',
+  waiting: 'idle',
   idle: 'idle',
   open: 'idle',
   closed: 'closed',

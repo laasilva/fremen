@@ -154,9 +154,18 @@ export type Need =
 
 /**
  * A session waits for the owner: its record ends with a call to a tool whose only job is to ask her, and
- * nothing after it. `tool` is that tool's name. What it asked never leaves the server.
+ * nothing after it, or Claude Code says that it waits. What it asked never leaves the server.
  */
-export type Stopped = { on: 'question' | 'plan'; tool: string; since: string }
+export type Stopped = {
+  /** `screen` is something open in the session, and `unknown` a wait that the hub has no word for. */
+  on: 'question' | 'plan' | 'permission' | 'screen' | 'unknown'
+  /** The tool that asks, or the one that a permission is for. Null when the record doesn't say which. */
+  tool: string | null
+  /** Null when no source has a time for it. */
+  since: string | null
+  /** When the call that waits was made, to know it among the turn's calls. Null when that isn't one call. */
+  call: string | null
+}
 
 /** A draft with no reader's line about its last commit. `name` is `owner/name#N`. */
 export type Unread = { name: string; title: string; url: string; since: string }
@@ -193,10 +202,11 @@ export type Unreleased = {
 }
 
 /**
- * `open` is a session whose recorded status is neither busy nor idle. `closed` is an agent with no
+ * `waiting` is a session that Claude Code says is blocked on something of the owner's. `open` is one whose
+ * recorded status is none of these. `closed` is an agent with no
  * open session. `unknown` is an agent whose sessions haven't been read yet.
  */
-export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
+export type Status = 'busy' | 'waiting' | 'idle' | 'open' | 'closed' | 'unknown'
 
 export type SessionInfo = {
   id: string

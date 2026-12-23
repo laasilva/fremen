@@ -429,6 +429,24 @@ try {
     await wait(250)
     return wrong
   })())
+  check('Bram waits for a yes to Bash: in the list, in his panel with his own line, and never the command', await (async () => {
+    const wrong = []
+    const rows = await page(`document.querySelector('.fr-panel [aria-label="Stopped on you"]').textContent`)
+    if (!/Bram wants to run Bash/.test(rows)) wrong.push(rows.slice(0, 120))
+    const node = await page(`[...document.querySelectorAll('[data-node]')].find((e) => e.textContent.startsWith('Bram'))?.textContent ?? 'no node'`)
+    if (!/Waiting · \d+ min.*Wants to run Bash.*Stopped on you · \d+ min/.test(node)) wrong.push(node.slice(0, 160))
+    await page(`[...document.querySelectorAll('[data-node]')].find((e) => e.textContent.startsWith('Bram')).click()`)
+    await wait(500)
+    const text = await page(`document.querySelector('.fr-panel').textContent`)
+    if (!/Bram says of the command.*Build the site to try it without a network/.test(text)) wrong.push(text.slice(0, 300))
+    if (!/no answer for \d+ min/.test(text)) wrong.push('its call has no "no answer for"')
+    if (/never-shown|invented-command/.test(await page(`document.documentElement.outerHTML`))) wrong.push('the command is on the page')
+    await press('Escape')
+    await wait(250)
+    await click(...Object.values(await middle('[data-needs]')))
+    await wait(400)
+    return wrong
+  })())
   check('Ines\'s node says "Stopped on you"', await page(`(() => {
     const n = [...document.querySelectorAll('[data-node]')].find((e) => e.textContent.startsWith('Ines'))
     return !n ? 'no node for Ines' : !n.textContent.includes('Stopped on you') && n.textContent.slice(0, 80)

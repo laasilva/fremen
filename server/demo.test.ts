@@ -128,7 +128,7 @@ it('has every state the drawings show', async () => {
   expect(new Set(agents.map((a) => a.summary!.state))).toEqual(
     new Set(['trouble', 'pending', 'merged', 'none']),
   )
-  expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'idle', 'closed']))
+  expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'waiting', 'idle', 'closed']))
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
   const needs = events.needs as Need[]
@@ -136,8 +136,11 @@ it('has every state the drawings show', async () => {
   // An agent that asked the owner a question is first, and what it asked is in nothing that is sent.
   expect(needs[0]).toMatchObject({ kind: 'stopped', agent: 'Ines', project: 'Orchard', stopped: { on: 'question', tool: 'AskUserQuestion' } })
   expect(nodes.find((n) => n.name === 'Ines')!.holds.stopped).toEqual((needs[0] as Extract<Need, { kind: 'stopped' }>).stopped)
-  expect(raw).not.toMatch(/Invented question|Invented choice/)
-  expect(JSON.stringify(details)).not.toMatch(/Invented question|Invented choice/)
+  // Then one that waits for a yes to a tool, by what Claude Code says of the session.
+  expect(needs[1]).toMatchObject({ kind: 'stopped', agent: 'Bram', project: 'Lantern', stopped: { on: 'permission', tool: 'Bash' } })
+  expect(needs.filter((n) => n.kind === 'stopped')).toHaveLength(2)
+  expect(raw).not.toMatch(/Invented question|Invented choice|never-shown/)
+  expect(JSON.stringify(details)).not.toMatch(/Invented question|Invented choice|never-shown/)
   // A stack of three, one that waits for a draft, a release where titles choose it, and none elsewhere.
   const merges = needs.flatMap((n) => (n.kind === 'merge' ? n : []))
   expect(merges.some((n, i) => [0, 1, 2].every((d) => merges[i + d]?.depth === d && merges[i + d]?.pull.stands.can === (d === 0 ? 'now' : 'after')))).toBe(true)

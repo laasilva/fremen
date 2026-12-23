@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands, TreeNode } from '../../server/events.ts'
+import type { Need, NeedsFirst, OpenPull, OwnerIssue, Stands, Stopped, TreeNode } from '../../server/events.ts'
 import { ForYou, NeedsKey } from './ForYou.tsx'
 import { PullFacts } from './PullFacts.tsx'
 import { waits } from './ReaderFacts.tsx'
@@ -65,7 +65,7 @@ describe('an agent stopped on the owner', () => {
     item: `stopped:Odile@${at(10)}`,
     agent: 'Odile',
     project: 'Orchard',
-    stopped: { on: 'question', tool: 'AskUserQuestion', since: new Date(now - 12 * 60_000).toISOString() },
+    stopped: { on: 'question', tool: 'AskUserQuestion', since: new Date(now - 12 * 60_000).toISOString(), call: null },
   }
   it('is first, in a kind of its own, with where, what and how long, and nothing to open on GitHub', () => {
     const html = show(null, [stopped, ...needs])
@@ -89,6 +89,26 @@ describe('an agent stopped on the owner', () => {
   it('has a plan to approve', () => {
     const plan = { ...stopped, stopped: { ...(stopped as Extract<Need, { kind: 'stopped' }>).stopped, on: 'plan' as const, tool: 'ExitPlanMode' } }
     expect(plain(show(null, [plan]))).toContain('Odile has a plan to approve Orchard · a plan to approve · 12 min')
+  })
+  const on = (change: Partial<Stopped>): Need => ({ ...stopped, stopped: { ...(stopped as Extract<Need, { kind: 'stopped' }>).stopped, ...change } }) as Need
+  it('wants to run a tool, and says so in the row and in its facts', () => {
+    const wants = on({ on: 'permission', tool: 'Bash' })
+    expect(plain(show(null, [wants]))).toContain("Odile wants to run Bash Orchard · a permission · 12 min Answer in Odile's session")
+    const facts = plain(show(wants.item, [wants]))
+    expect(facts).toContain('Stopped on you for 12 min Claude Code says that its session waits for a permission.')
+    expect(facts).toContain("To run Bash Fremen shows a tool's name and never what it was given.")
+    expect(facts).not.toContain('With Bash')
+  })
+  it.each([
+    [{ on: 'permission', tool: null }, 'Odile wants a permission Orchard · a permission · 12 min'],
+    [{ on: 'question', tool: null }, 'Odile asked a question Orchard · a question · 12 min'],
+    [{ on: 'screen', tool: null }, 'Odile has something on its screen Orchard · something on its screen · 12 min'],
+    [{ on: 'unknown', tool: null }, 'Odile is stopped on you Orchard · 12 min'],
+    [{ on: 'unknown', tool: null, since: null }, "Odile is stopped on you Orchard Answer in Odile's session"],
+  ] as [Partial<Stopped>, string][])('says no more than it knows: %o', (change, words) => {
+    const need = on(change)
+    expect(plain(show(null, [need]))).toContain(words)
+    expect(plain(show(need.item, [need]))).not.toMatch(/null|undefined|Invalid|With /)
   })
 })
 

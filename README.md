@@ -288,21 +288,31 @@ bar, from a pull request or a conversation to its row, and from the panel to its
 "Needs you" in the bar opens "For you", the list of what waits for you, in the order to do it. A row opens its
 facts, the canvas moves to the agent or the project that holds it, and "‹" and "›" go through the list.
 
-**Stopped on you** comes first: an agent that asked you something in its session and has no answer does
-nothing until you answer. Its session's record ends with a call to `AskUserQuestion`, or to `ExitPlanMode` for a
-plan to approve, and nothing after it. The row says "Ines asked a question", where and for how long, and
-"Answer in Ines's session". It has no arrow: there is nothing on GitHub. The longest wait comes first.
+**Stopped on you** comes first: an agent that waits for you in its session does nothing until you answer. The row
+says "Ines asked a question" or "Bram wants to run Bash", where and for how long, and "Answer in Ines's session".
+It has no arrow: there is nothing on GitHub. The longest wait comes first. Two sources say it, and one stop is
+counted once:
 
-- The agent's node says "Stopped on you · 12 min" first in its words, and "Asked with AskUserQuestion" on its
-  line. Its panel says it under "Now".
+- **The session's record** ends with a call to `AskUserQuestion`, or to `ExitPlanMode` for a plan to approve, and
+  nothing after it. It comes first when both say something.
+- **`claude agents --json`** says `waiting`, with what for: a permission, a question, or something open on its
+  screen. For any other word of its, or none, the row says "Bram is stopped on you" and nothing more. A
+  permission has its tool's name when one tool alone waits in the session's record; when it can be a helper's,
+  or one of several, the row says "Bram wants a permission".
+
+- The agent's node says "Stopped on you · 12 min" first in its words, and "Asked with AskUserQuestion" or "Wants
+  to run Bash" on its line. Its panel says it under "Now", with the agent's own one-line description of the
+  command, when it gave one.
 - It goes when the conversation moves again: an answer, or a new message from you. A message from another
-  agent that waits in the session's queue doesn't take it away. A session that closes stops counting.
+  agent that waits in the session's queue doesn't take it away. A permission goes with the next look after your
+  yes or no. A session that closes stops counting.
 - An agent that finished and is idle is never stopped on you.
-- What was asked, its choices and a plan's text stay in the session's record. Only the tool's name and the time
+- What was asked, its choices, a plan's text and a command stay in the session's record. Only the tool's name and the time
   leave the server.
 - A notice, when notices are on, comes with the next look at the sessions, every few seconds: "Fremen: Ines is
   stopped on you", "A question". Each stop is new once.
-- Without a hook, a session waiting for your yes to a tool is not known, and looks like a tool that runs.
+- No hook and no setting is needed. A version of Claude Code that doesn't say `waiting` for a permission shows
+  such a session as it did before: a tool that runs.
 
 **To merge** has the pull requests that are out of draft, with a reader's `Read: can leave draft.` on the last
 commit (named on the line, or else newer than it), no check failed or pending, and GitHub saying there is no

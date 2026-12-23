@@ -420,22 +420,27 @@ function transcripts(start: number): Record<string, string> {
       call('o1', 'Read', 8) +
       end('o1', 8) +
       answered(8, "Both drawings are up. I wait for Mara's word on the print view."),
-    'demo-bram': call('b1', 'mcp__example-browser__read_console_messages', 4) + end('b1', 4),
+    'demo-bram':
+      asked(6, 'lantern-site', '20-offline') +
+      call('b1', 'mcp__example-browser__read_console_messages', 4) +
+      end('b1', 4) +
+      // It waits for a yes to this. Only the tool's name and the agent's own line about it leave the server.
+      call('b2', 'Bash', 3, { command: 'invented-command --never-shown', description: 'Build the site to try it without a network' }),
   }
   // Their time is now, and a transcript is in order, so they come last.
   const scales = { mara: 1, tomas: 4, ines: 2, odile: 1, bram: 2 }
-  for (const [who, scale] of Object.entries(scales)) work[`demo-${who}`] += used(who, scale, who === 'ines' ? 13 * MINUTE : 0)
+  for (const [who, scale] of Object.entries(scales)) work[`demo-${who}`] += used(who, scale, who === 'ines' ? 13 * MINUTE : who === 'bram' ? 5 * MINUTE : 0)
   return work
 }
 
-type Open = [pid: number, id: string, name: string, status: string, minutes: number, folder?: string]
+type Open = [pid: number, id: string, name: string, status: string, minutes: number, folder?: string, waitingFor?: string]
 const OPEN: Open[] = [
   [1, 'demo-mara', 'Mara', 'idle', 4],
   [2, 'demo-odile', 'Odile', 'idle', 8],
   [3, 'demo-tomas', 'Tomas', 'busy', 22],
   [4, 'demo-tomas-2', 'Tomas', 'idle', 90],
   [5, 'demo-ines', 'Ines', 'busy', 25],
-  [6, 'demo-bram', 'Bram', 'idle', 4],
+  [6, 'demo-bram', 'Bram', 'waiting', 3, FOLDER, 'permission prompt'],
   [7, 'demo-other', 'Words somebody typed first', 'idle', 30, `${FOLDER}/apps/tools`],
 ]
 
@@ -465,11 +470,12 @@ export async function demo(port: number, now = Date.now()): Promise<Sources> {
     sessions: {
       list: async () =>
         JSON.stringify(
-          OPEN.map(([pid, sessionId, name, status, , folder]) => ({
+          OPEN.map(([pid, sessionId, name, status, , folder, waitingFor]) => ({
             pid,
             sessionId,
             name,
             status,
+            waitingFor,
             cwd: folder ?? FOLDER,
             startedAt: now - DAY / 4,
           })),

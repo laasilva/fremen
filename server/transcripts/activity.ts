@@ -109,8 +109,44 @@ export function stoppedIn(digest: Digest): Stopped | null {
   // The latest turn's last line of work; an older record without turns has only its last line.
   const worked = digest.turns?.at(-1)?.lastAt ?? digest.last ?? call?.at ?? ''
   if (!call || !on || call.end !== null || worked > call.at) return null
-  return { on, tool: call.name, since: call.at }
+  return { on, tool: call.name, since: call.at, call: call.at }
 }
+
+/** What Claude Code says a `waiting` session is blocked on. Any other word of its, or none, is `unknown`. */
+const WAITING_FOR: Record<string, Stopped['on']> = {
+  'permission prompt': 'permission',
+  'sandbox request': 'permission',
+  'input needed': 'question',
+  'dialog open': 'screen',
+}
+
+/** A helper of the session can be the one that asks, and its tool is in no record that the hub reads. */
+const HELPERS = new Set(['Agent', 'Task'])
+
+/**
+ * What a session is stopped on, once, from its record or from its status. The record comes first: it has
+ * the tool that asks, and Claude Code can put a question to the owner as a permission.
+ */
+export function stopOf(session: OpenSession, digest: Digest | undefined): Stopped | null {
+  const asked = digest ? stoppedIn(digest) : null
+  if (asked || session.status !== 'waiting') return asked
+  const on = WAITING_FOR[session.waitingFor ?? ''] ?? 'unknown'
+  const since = session.statusSince === null ? null : new Date(session.statusSince).toISOString()
+  if (session.waitingFor !== 'permission prompt') return { on, tool: null, since, call: null }
+  // An older turn that was cut off left its calls with no end.
+  const turn = digest?.turns?.at(-1)?.startedAt ?? ''
+  const open = (digest?.calls ?? []).filter((c) => c.end === null && c.at >= turn)
+  const names = new Set(open.map((c) => c.name))
+  const tool = names.size === 1 && !HELPERS.has(open[0]!.name) ? open[0]!.name : null
+  const call = tool && open.length === 1 ? open[0]!.at : null
+  return { on, tool, since: since ?? call, call }
+}
+
+/** After every time there is. */
+const LAST = '9999'
+
+/** The longest wait first, and one with no time last. */
+const byWait = (a: Stopped, b: Stopped) => (a.since ?? LAST).localeCompare(b.since ?? LAST)
 
 /** What the page may see of each agent of the roster. */
 export async function activities(
@@ -125,7 +161,9 @@ export async function activities(
   for (const name of names) {
     const own = sessions.filter((s) => s.name === name)
     const mine = own.flatMap((s) => digests.get(s.id) ?? [])
-    if (mine.length === 0) continue
+    const stopped = own.flatMap((s) => stopOf(s, digests.get(s.id)) ?? []).toSorted(byWait)[0] ?? null
+    // A session can wait before it has a record, on its first screen.
+    if (mine.length === 0 && !stopped) continue
     const idle = new Set(own.filter((s) => s.status === 'idle').map((s) => s.id))
     const calls = own.flatMap((s) =>
       // A call with no end in an idle session was cut off, so it isn't running.
@@ -162,7 +200,7 @@ export async function activities(
       exchanges: exchanges.toSorted((a, b) => b.at.localeCompare(a.at)),
       lastWrote: lastWrote(all, name),
       others: all.filter((r) => r.owner === name && r.other === null).length,
-      stopped: mine.flatMap((d) => stoppedIn(d) ?? []).toSorted((a, b) => a.since.localeCompare(b.since))[0] ?? null,
+      stopped,
     } satisfies Activity
   }
   return result
