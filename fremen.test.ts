@@ -39,8 +39,9 @@ const fakeNpm = () =>
   program('npm', `echo "$1" >> "${root}/npm"; mkdir -p node_modules web/dist; echo page > web/dist/index.html`)
 const npmCalls = () => (existsSync(join(root, 'npm')) ? readFileSync(join(root, 'npm'), 'utf8') : '')
 const env = () => ({ PATH: bin, HOME: home })
-const run = (...args: string[]) =>
-  spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: env(), encoding: 'utf8', timeout: 20_000 })
+const run = (...args: string[]) => runWith({}, ...args)
+const runWith = (more: Record<string, string>, ...args: string[]) =>
+  spawnSync(join(bin, 'bash'), ['fremen.sh', ...args], { cwd: copy, env: { ...env(), ...more }, encoding: 'utf8', timeout: 20_000 })
 
 const configure = (port: number) => {
   const example = JSON.parse(readFileSync(join(copy, 'fremen.config.example.json'), 'utf8'))
@@ -111,6 +112,43 @@ it('leaves alone the program that holds the port, and names the port', async () 
   expect(npmCalls()).toBe('')
   expect(other.listening).toBe(true)
   await new Promise((resolve) => other.close(resolve))
+})
+
+describe('a start that is refused ends, says why, and leaves the port free', () => {
+  const refused = async (state: string, why: RegExp) => {
+    realNode()
+    fakeNpm()
+    const port = await freePort()
+    configure(port)
+    const { status, signal, stderr } = runWith({ XDG_STATE_HOME: state }, '--no-open')
+    expect({ status, signal }).toEqual({ status: 1, signal: null })
+    expect(stderr).toMatch(why)
+    expect(stderr.trim().split('\n')).toHaveLength(1)
+    expect(existsSync(join(copy, 'local/hub.pid'))).toBe(false)
+    await new Promise<void>((resolve, reject) => {
+      const server = createServer().once('error', reject)
+      server.listen(port, '127.0.0.1', () => server.close(() => resolve()))
+    })
+  }
+
+  it('when the path of its state folder is too long for a socket', () =>
+    refused(join(root, 'long'.repeat(30)), /hub\.sock is too long for a socket \(\d+ bytes, at most 103\): set XDG_STATE_HOME/))
+  it('when others can read its state folder', () => {
+    mkdirSync(join(root, 's/fremen'), { recursive: true })
+    chmodSync(join(root, 's/fremen'), 0o755)
+    return refused(join(root, 's'), /can be read by other users \(mode 755\)/)
+  })
+  it('when its state folder can\'t be used', () => {
+    writeFileSync(join(root, 's'), '')
+    return refused(join(root, 's'), /can't use it .*set XDG_STATE_HOME to a folder you can write in/)
+  })
+  it('when another process holds the sign-in, which is known only after the port is taken', async () => {
+    mkdirSync(join(root, 's/fremen'), { recursive: true, mode: 0o700 })
+    const holder = createServer()
+    await new Promise<void>((resolve) => holder.listen(join(root, 's/fremen/hub.sock'), resolve))
+    await refused(join(root, 's'), /holds the sign-in now: stop it first/)
+    await new Promise((resolve) => holder.close(resolve))
+  })
 })
 
 describe('a hub it started', () => {

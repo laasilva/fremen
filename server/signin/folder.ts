@@ -37,10 +37,27 @@ export function wrongWith(path: string, kind: 'folder' | 'file' | 'socket'): str
   return null
 }
 
+/** Does it, or says that the folder can't be used, and why. */
+function reach<T>(folder: string, act: () => T): T {
+  try {
+    return act()
+  } catch (error) {
+    throw new SignInError(
+      `Fremen keeps its sign-in in ${folder} and can't use it (${(error as Error).message}): set XDG_STATE_HOME to a folder you can write in.`,
+    )
+  }
+}
+
 /** Makes the folder if it is missing, with mode 0700, and refuses one that others can reach. */
 export function ensureFolder(folder: string): void {
-  mkdirSync(folder, { recursive: true, mode: 0o700 })
-  const wrong = wrongWith(folder, 'folder')
+  checkFolder(folder)
+  reach(folder, () => mkdirSync(folder, { recursive: true, mode: 0o700 }))
+  checkFolder(folder)
+}
+
+/** Refuses a folder that is there and that others can reach. It only looks. */
+export function checkFolder(folder: string): void {
+  const wrong = reach(folder, () => wrongWith(folder, 'folder'))
   if (wrong)
     throw new SignInError(
       `${wrong} Fremen keeps its sign-in there, so it must be yours alone: chmod 700 it, or set XDG_STATE_HOME to a folder on this system's own disk.`,
