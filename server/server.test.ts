@@ -243,6 +243,53 @@ describe('the sign-in', () => {
     expect(wrong).toEqual([])
   })
 
+  /** An open page's stream: how many events it got, and whether it was cut. */
+  const listen = async (as: string) => {
+    const page = { heard: 0, cut: false }
+    await new Promise<void>((resolve, reject) => {
+      get({ host: '127.0.0.1', port: running.port, path: '/events', headers: { Authorization: `Bearer ${as}` } }, (res) => {
+        res.on('data', () => (page.heard++, resolve()))
+        res.on('error', () => {})
+        res.on('close', () => (page.cut = true))
+      }).on('error', reject)
+    })
+    return page
+  }
+  const fast = async (now: () => number = Date.now) => {
+    await running.close()
+    ;({ signIn, token } = signedIn(now))
+    running = await start({ port: 0, hub: new Hub(config), page, signIn, everyMs: 10 })
+  }
+
+  it('cuts what a forgotten browser has open, at once, and no other browser', async () => {
+    await fast()
+    const other = signIn.sessions!.make()
+    const [first, second, stays] = [await listen(other), await listen(other), await listen(token)]
+    signIn.sessions!.forget(2)
+    await vi.waitFor(() => expect([first.cut, second.cut]).toEqual([true, true]))
+    const [had, went] = [first.heard + second.heard, stays.heard]
+    await vi.waitFor(() => expect(stays.heard).toBeGreaterThan(went + 3))
+    expect(first.heard + second.heard).toBe(had)
+    expect(stays.cut).toBe(false)
+    expect(await ask({ path: '/events', as: other })).toEqual({ status: 401, body: UNSIGNED })
+  })
+
+  it('cuts what a browser has open when its sign-in runs out, and no other browser', async () => {
+    let now = Date.parse('2030-01-01T10:00:00Z')
+    await fast(() => now)
+    const left = await listen(token)
+    now += 20 * 24 * 3600_000
+    const later = await listen(signIn.sessions!.make())
+    expect(left.cut).toBe(false)
+    now += 10 * 24 * 3600_000
+    await vi.waitFor(() => expect(left.cut).toBe(true))
+    const [had, went] = [left.heard, later.heard]
+    await vi.waitFor(() => expect(later.heard).toBeGreaterThan(went + 3))
+    expect(left.heard).toBe(had)
+    expect(later.cut).toBe(false)
+    expect(signIn.sessions!.list()).toHaveLength(1)
+  })
+
   it('answers 503, not 401, while it is still reading its sign-in, so a page that reconnects keeps its token', async () => {
     const sessions = signIn.sessions
     signIn.sessions = null

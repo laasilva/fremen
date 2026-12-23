@@ -82,6 +82,22 @@ describe('the browsers that signed in', () => {
     expect(sessions.check(b)).toBe(false)
   })
 
+  it('ends what a browser has open once, when it is forgotten, and not what was over before', () => {
+    const sessions = Sessions.load(folder())
+    const [ada, grace] = [sessions.make(), sessions.make()]
+    const ended: string[] = []
+    const hold = (token: string, name: string) => sessions.hold(token, () => ended.push(name))!
+    hold(ada, 'ada 1')
+    hold(ada, 'ada 2')()
+    hold(ada, 'ada 3')
+    hold(grace, 'grace')
+    expect(sessions.hold('not-a-token', () => {})).toBeNull()
+    sessions.forget(1)
+    expect(ended).toEqual(['ada 1', 'ada 3'])
+    sessions.forget('all')
+    expect(ended).toEqual(['ada 1', 'ada 3', 'grace'])
+  })
+
   it('forgets a browser unused for 30 days, and writes "last used" at most once an hour', () => {
     let now = Date.parse('2030-01-01T10:00:00Z')
     const f = folder()

@@ -76,7 +76,7 @@ code works once, for a minute, and is never printed.
   `forget`, or in a browser or profile that never signed in.
 - `./fremen.sh forget` lists the browsers signed in, with when each signed in and was last used.
   `./fremen.sh forget 2` forgets the second, and `./fremen.sh forget all` every one. A forgotten
-  browser's page says so at its next request.
+  browser is cut off at once: a page it has open gets nothing more and says that it is signed out.
 - A browser not used for 30 days is forgotten by itself.
 - `./fremen.sh demo open` and `./fremen.sh demo forget` do the same for the demo, which keeps its own
   sign-in.
