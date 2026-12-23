@@ -523,6 +523,13 @@ describe('more about an agent', () => {
     expect(plain(html(detail({ turns: [asks] })))).toMatch(/AskUserQuestion\s*running \d+ min/)
   })
 
+  it('says that an agent is open in another folder, what to do, and never that it is closed', () => {
+    const text = plain(html(detail({ sessions: [], turns: [] }), { activity: undefined, node: node('Tomas', { status: 'elsewhere', since: null }) }))
+    expect(text).toContain('Open elsewhere')
+    expect(text).toMatch(/Its session is open in a folder that Fremen doesn.*t watch\. Open it in a watched folder to see its work here\./)
+    expect(text).not.toContain('Closed')
+  })
+
   it('shows what it knows before the hub has answered', () => {
     const text = plain(html(null))
     expect(text).toContain('Running Bash for 2 min.')

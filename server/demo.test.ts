@@ -128,7 +128,7 @@ it('has every state the drawings show', async () => {
   expect(new Set(agents.map((a) => a.summary!.state))).toEqual(
     new Set(['trouble', 'pending', 'merged', 'none']),
   )
-  expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'idle', 'closed']))
+  expect(new Set(agents.map((a) => a.status))).toEqual(new Set(['busy', 'idle', 'closed', 'elsewhere']))
   expect(agents.some((a) => a.holds.sessions.length > 1)).toBe(true)
   expect(nodes.map((n) => n.type)).toContain('session')
   const needs = events.needs as Need[]
@@ -149,6 +149,11 @@ it('has every state the drawings show', async () => {
   const held = needs.flatMap((n) => (n.kind === 'decide' ? n.issue.holdsUp.length : []))
   expect(held[0]).toBeGreaterThan(1)
   expect(held.at(-1)).toBe(0)
+  // One is open where the hub doesn't watch, and nothing else of that session is sent, nor of a stranger's beside it.
+  const juno = agents.find((a) => a.name === 'Juno')!
+  expect(juno).toMatchObject({ status: 'elsewhere', since: null, holds: { sessions: [] } })
+  expect(events.activity!.Juno).toBeUndefined()
+  expect(raw + JSON.stringify(details)).not.toMatch(/not-watched|demo-juno|demo-stranger|session elsewhere/)
   // One closed agent folds to a line, and another keeps its node.
   const closed = agents.filter((a) => a.status === 'closed')
   expect(closed.map((a) => a.summary!.state === 'none').toSorted()).toEqual([false, true])

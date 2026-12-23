@@ -179,7 +179,7 @@ describe('the stream', () => {
     let now = new Date('2030-01-01T10:00:00Z')
     const hub = new Hub(config, false, () => now)
     expect(hub.readAt('sessions')).toBeNull()
-    await hub.refreshSessions(async () => [])
+    await hub.refreshSessions(async () => ({ sessions: [], elsewhere: [] }))
     now = new Date('2030-01-01T11:00:00Z')
     await hub.refreshSessions(() => Promise.reject(new Error('It is gone.')))
     expect(hub.readAt('sessions')).toEqual(new Date('2030-01-01T10:00:00Z'))
@@ -189,10 +189,10 @@ describe('the stream', () => {
     const hub = new Hub(config)
     const session = { pid: 1, status: 'busy', statusSince: null, startedAt: null, desktopId: null }
     const typed = 'Please fix the sign-up page before Friday'
-    await hub.refreshSessions(async () => [
+    await hub.refreshSessions(async () => ({ elsewhere: [], sessions: [
       { ...session, id: '1', name: typed, folder: '/work/example/app' },
       { ...session, id: '2', name: 'Ada', folder: '/work/example' },
-    ])
+    ] }))
     const own = await start({ port: 0, hub, page, everyMs: 20, signIn })
     const sent = await new Promise<string>((resolve, reject) => {
       get({ host: '127.0.0.1', port: own.port, path: '/events', headers: signed() }, (res) => {

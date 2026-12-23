@@ -88,6 +88,8 @@ export function buildTree(
   lastOpen: Map<string, string> = new Map(),
   /** The workspace folders, under every name they have. */
   folders: string[] = [],
+  /** The agents whose only session is in none of those folders. */
+  elsewhere: Set<string> = new Set(),
 ): TreeNode {
   const planner = roster.find((a) => a.plans)
   if (!planner) throw new Error('The roster has no planner.')
@@ -99,6 +101,7 @@ export function buildTree(
       .filter((s) => s.name === agent.name)
       .toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
       .map((s) => sessionInfo(s, null))
+    const away = own.length === 0 && elsewhere.has(agent.name)
     const pulls = github.open.filter((p) => p.agent === agent.name)
     const merged = github.merged.filter((p) => p.agent === agent.name)
     const toRead = github.readers?.find((r) => r.name === agent.name)?.drafts
@@ -108,9 +111,9 @@ export function buildTree(
       type: 'agent',
       name: agent.name,
       role: agent.role,
-      status: own[0]?.status ?? (sessions ? 'closed' : 'unknown'),
+      status: own[0]?.status ?? (away ? 'elsewhere' : sessions ? 'closed' : 'unknown'),
       // A closed one's is when it was last known to be open, if anything recorded that.
-      since: own[0] ? own[0].since : sessions ? (lastOpen.get(agent.name) ?? null) : null,
+      since: own[0] ? own[0].since : sessions && !away ? (lastOpen.get(agent.name) ?? null) : null,
       summary: summarise(pulls, merged),
       holds: {
         sessions: own,

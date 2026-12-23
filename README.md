@@ -151,6 +151,9 @@ what you typed, a command, a file, what a tool returned, or more of the model's 
 - A closed agent says for how long, such as "Closed · 2 days". It counts from the latest of the last line
   its sessions recorded, their last change of status, and when the hub last saw one open. With none of
   them known it says "Closed".
+- An agent whose only session is in a folder outside `workspaceFolders` says "Open elsewhere", and its
+  panel says to open it in a watched one. That it is open is all the hub keeps of that session: no folder, no
+  time and no work. A session there with a name the roster doesn't have isn't mentioned at all.
 - An idle agent's node says who it last wrote to, and "Nothing back since." when no later message from
   that agent is recorded.
 - The panel starts with where the agent works and on what model, and "Now": the first line of its last

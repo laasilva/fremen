@@ -96,6 +96,13 @@ type NowProps = { status: Status; detail: AgentDetail | null; activity: Activity
 /** What it is doing this minute. A closed agent has none. */
 export function NowSection({ status, detail, activity, now }: NowProps) {
   if (status === 'closed' || status === 'unknown') return null
+  if (status === 'elsewhere')
+    return (
+      <section>
+        <Heading>Now</Heading>
+        <p>Its session is open in a folder that Fremen doesn't watch. Open it in a watched folder to see its work here.</p>
+      </section>
+    )
   const turn = detail?.turns[0]
   // What runs is from all of its sessions, and the words from the busiest. They go together only for one call.
   const runs = activity?.calls.find((c) => c.end === null)
