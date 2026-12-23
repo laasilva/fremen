@@ -25,6 +25,8 @@ export class Sessions {
   #browsers: Browser[]
   #wrote: number
   #changed = false
+  /** What each browser has open now, as the way to end it. */
+  readonly #open = new Map<Browser, Set<() => void>>()
   readonly folder: string
   readonly now: () => number
 
@@ -71,16 +73,35 @@ export class Sessions {
 
   /** Whether a token is a browser's that is signed in. It marks it used, in memory. */
   check(token: string | null): boolean {
-    if (!token) return false
+    return this.#find(token) !== null
+  }
+
+  /**
+   * `check`, for a request whose answer can outlast it. `end` is called once if the browser is forgotten or
+   * runs out before the answer is over. Gives what to call when it is over, or null when the token is no browser's.
+   */
+  hold(token: string | null, end: () => void): (() => void) | null {
+    const browser = this.#find(token)
+    if (!browser) return null
+    const open = this.#open.get(browser) ?? new Set()
+    this.#open.set(browser, open.add(end))
+    return () => {
+      open.delete(end)
+      if (open.size === 0 && this.#open.get(browser) === open) this.#open.delete(browser)
+    }
+  }
+
+  #find(token: string | null): Browser | null {
+    if (!token) return null
     const hash = hashOf(token)
     // Every hash is compared, in the same time, so the answer's time says nothing.
     let found: Browser | null = null
     for (const b of this.#browsers) if (timingSafeEqual(b.hash, hash)) found = b
-    if (!found) return false
-    if (this.now() - UNUSED_MS > Date.parse(found.used)) return false
+    if (!found) return null
+    if (this.now() - UNUSED_MS > Date.parse(found.used)) return null
     found.used = new Date(this.now()).toISOString()
     this.#changed = true
-    return true
+    return found
   }
 
   /** The browsers, numbered from 1, with times only. */
@@ -90,19 +111,26 @@ export class Sessions {
 
   /** Forgets one browser by its number in `list`, or all. Says whether anything went. */
   forget(which: number | 'all'): boolean {
-    const before = this.#browsers.length
-    this.#browsers = which === 'all' ? [] : this.#browsers.filter((_, i) => i + 1 !== which)
-    if (this.#browsers.length === before) return false
-    this.save()
-    return true
+    return this.#keep(which === 'all' ? [] : this.#browsers.filter((_, i) => i + 1 !== which))
   }
 
-  /** Forgets the browsers not used for 30 days. */
+  /** Forgets the browsers not used for 30 days. A page left open is no use of it: only a request is. */
   expire(): void {
-    const kept = this.#browsers.filter((b) => this.now() - Date.parse(b.used) < UNUSED_MS)
-    if (kept.length === this.#browsers.length) return
+    this.#keep(this.#browsers.filter((b) => this.now() - Date.parse(b.used) < UNUSED_MS))
+  }
+
+  /** Lets the others go, and ends what they have open before the file is written, which can fail. */
+  #keep(kept: Browser[]): boolean {
+    const gone = this.#browsers.filter((b) => !kept.includes(b))
+    if (gone.length === 0) return false
     this.#browsers = kept
+    for (const b of gone) {
+      const open = this.#open.get(b) ?? []
+      this.#open.delete(b)
+      for (const end of open) end()
+    }
     this.save()
+    return true
   }
 
   /** Writes "last used" when it changed and an hour has gone by since the last write, or always with `now`. */
