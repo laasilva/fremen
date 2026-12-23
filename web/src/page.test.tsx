@@ -16,7 +16,7 @@ import { IssuesSection } from './PendingKinds.tsx'
 import { PullFacts } from './PullFacts.tsx'
 import { ReaderFacts } from './ReaderFacts.tsx'
 import { UnreleasedSection } from './Unreleased.tsx'
-import { figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
+import { everyone, figure, SpendingSection, spentOn, today, total } from './Spending.tsx'
 
 const at = '2030-01-01T10:00:00.000Z'
 const later = (s: number) => Date.parse(at) + s * 1000
@@ -792,6 +792,19 @@ describe('spending', () => {
     expect(total([day(1, 1, 2), day(1, 1, null)]).cost).toBeNull()
     expect(html(project, { unpriced: ['model-b'] })).toContain('No price for model-b')
     expect(html(project, { pricesFrom: null })).toContain('has no prices')
+  })
+
+  it('gives a day with a model that has no price no sum in money, for everyone too, and names the model', () => {
+    const agents = { ...spending.agents, Alan: { week: [...quiet, day(0, 0, 0), day(1e6, 0, null)], context: null } }
+    const change = { agents, unpriced: ['model-b'] }
+    expect(figure(everyone({ ...spending, ...change }))).toBe('4.1M tokens')
+    const text = html(project, change)
+    expect(text).toContain('<p class="fr-mono">4.1M tokens</p>')
+    expect(text).toContain('The last seven days: 5.1M tokens.')
+    expect(text).toContain('No price for model-b, so no sum in money includes it.')
+    // Grace's own day has all its prices.
+    expect(text.match(/est\. \$[\d.]+/g)).toEqual(['est. $9.80'])
+    expect(html(node('Alan'), change)).not.toContain('$')
   })
 })
 

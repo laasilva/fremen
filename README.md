@@ -192,7 +192,7 @@ agents.
 - **Tokens** are the fact: what the API counted for each answer, each answer once, helpers included.
   "In" counts the cache.
 - **Money is an estimate,** and every figure says so. It is those tokens at the prices in `prices`,
-  in US dollars for a million tokens. The example has the list prices of 2026-12-02, from
+  in US dollars for a million tokens. The example has the list prices of 2026-12-23, from
   <https://platform.claude.com/docs/en/about-claude/pricing>. Change them, and their `date`, when the
   list changes. Without `prices` the page shows tokens only. With a model that has no price, the sum
   in money is left out, and the panel names the model.

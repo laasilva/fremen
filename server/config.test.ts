@@ -47,6 +47,11 @@ describe('the configuration', () => {
     expect(() => parseConfig(changed({ repositories }))).toThrow('has "releases", where a merge is the release, and "byHand"')
   })
 
+  it('has in the example a price for each current model', () => {
+    const { models } = parseConfig(example).prices!
+    for (const model of ['fable-5-2', 'opus-5-6', 'opus-5-5', 'sonnet-5-6', 'sonnet-5-5', 'haiku-5-5']) expect(models).toHaveProperty(`claude-${model}`)
+  })
+
   it('takes who reads an agent\'s work, and nobody when it is left out', () => {
     expect(parseConfig(example).roster.map((a) => a.readers)).toEqual([[], ['Edsger'], []])
   })
