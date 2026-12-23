@@ -114,7 +114,7 @@ export function NowSection({ name, status, detail, activity, now }: NowProps) {
       {stopped && (
         <>
           <StopBlock stopped={stopped} now={now} />
-          <StopSays stopped={stopped} now={now} />
+          <StopSays stopped={stopped} own={!!wanted?.words} now={now} />
           {wanted?.words && (
             <div className="fr-own">
               <span className="fr-label">{name} says of the command</span>

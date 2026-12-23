@@ -100,9 +100,9 @@ describe('an agent stopped on the owner', () => {
     expect(facts).not.toContain('With Bash')
   })
   it.each([
-    [{ on: 'permission', tool: null }, 'Odile wants a permission Orchard · a permission · 12 min'],
+    [{ on: 'permission', tool: null }, 'Odile needs a permission Orchard · a permission · 12 min'],
     [{ on: 'question', tool: null }, 'Odile asked a question Orchard · a question · 12 min'],
-    [{ on: 'screen', tool: null }, 'Odile has something on its screen Orchard · something on its screen · 12 min'],
+    [{ on: 'screen', tool: null }, 'Odile has something open on its screen Orchard · something open on its screen · 12 min'],
     [{ on: 'unknown', tool: null }, 'Odile is stopped on you Orchard · 12 min'],
     [{ on: 'unknown', tool: null, since: null }, "Odile is stopped on you Orchard Answer in Odile's session"],
   ] as [Partial<Stopped>, string][])('says no more than it knows: %o', (change, words) => {

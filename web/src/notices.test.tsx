@@ -84,7 +84,7 @@ describe('the words of a notice', () => {
     const said = (on: Stopped['on'], tool: string | null) => wordsOf([stop(on, tool)]).body
     expect(said('permission', 'Bash')).toBe('A permission, to run Bash')
     expect(said('permission', null)).toBe('A permission')
-    expect(said('screen', null)).toBe('Something on its screen')
+    expect(said('screen', null)).toBe('Something open on its screen')
     expect(said('unknown', null)).toBe('Answer in its session')
     expect(wordsOf([stop('question'), merge(1)])).toEqual({ title: 'Fremen: 2 new for you', body: '1 stopped on you · 1 to merge' })
   })

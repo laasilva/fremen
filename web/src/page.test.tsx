@@ -529,8 +529,9 @@ describe('more about an agent', () => {
       const stopped: Stopped = { on: 'permission', tool: 'Bash', since: clockAt(19, 23), call: clockAt(19, 21), ...change }
       return plain(html(detail({ turns: [runs] }), { activity: { ...activity, stopped } })).split('This turn')[0]!
     }
-    expect(on({})).toMatch(/Stopped on you · \d+ min Wants to run Bash , asked at 19:23\. Fremen shows a tool.*s name and never what it was given\. Tomas says of the command Run the tests Answer in its session\./)
+    expect(on({})).toMatch(/Stopped on you · \d+ min Wants to run Bash , asked at 19:23\. Fremen shows the tool.*s name and the agent.*s own line about it, never the command itself\. Tomas says of the command Run the tests Answer in its session\./)
     expect(on({ call: null })).not.toContain('says of the command')
+    expect(on({ call: null })).toMatch(/Fremen shows a tool.*s name and never what it was given\./)
     expect(on({ on: 'unknown', tool: null, since: null, call: null })).toMatch(/Stopped on you Answer in its session/)
   })
 

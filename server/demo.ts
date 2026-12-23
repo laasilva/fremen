@@ -439,7 +439,7 @@ const OPEN: Open[] = [
   [2, 'demo-odile', 'Odile', 'idle', 8],
   [3, 'demo-tomas', 'Tomas', 'busy', 22],
   [4, 'demo-tomas-2', 'Tomas', 'idle', 90],
-  [5, 'demo-ines', 'Ines', 'busy', 25],
+  [5, 'demo-ines', 'Ines', 'waiting', 12, undefined, 'input needed'],
   [6, 'demo-bram', 'Bram', 'waiting', 3, FOLDER, 'permission prompt'],
   [7, 'demo-other', 'Words somebody typed first', 'idle', 30, `${FOLDER}/apps/tools`],
 ]

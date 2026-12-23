@@ -12,9 +12,10 @@ export const StopBlock = ({ stopped, now }: { stopped: Stopped; now: number }) =
 )
 
 const KEPT = "Fremen shows a tool's name and never what it was given."
+const KEPT_BUT = "Fremen shows the tool's name and the agent's own line about it, never the command itself."
 
-/** What the hub says of it below the block, in the panel. Never what was asked. */
-export function StopSays({ stopped, now }: { stopped: Stopped; now: number }) {
+/** What the hub says of it below the block, in the panel. Never what was asked. `own`: the agent's line follows. */
+export function StopSays({ stopped, own, now }: { stopped: Stopped; own: boolean; now: number }) {
   const [before, tool] = stopLine(stopped)
   const at = stopped.since && ` at ${clock(stopped.since, now)}`
   const asks = stopped.on === 'question' || stopped.on === 'plan'
@@ -24,7 +25,7 @@ export function StopSays({ stopped, now }: { stopped: Stopped; now: number }) {
         {before}
         {tool && <span className="fr-mono">{tool}</span>}
         {at && (stopped.on === 'permission' ? `, asked${at}` : at)}. {asks && 'What it asked stays in its session.'}
-        {stopped.on === 'permission' && KEPT}
+        {stopped.on === 'permission' && (own ? KEPT_BUT : KEPT)}
       </p>
     )
   )

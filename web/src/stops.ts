@@ -11,7 +11,7 @@ export const WHAT: Record<Stopped['on'], string | null> = {
   question: 'a question',
   plan: 'a plan to approve',
   permission: 'a permission',
-  screen: 'something on its screen',
+  screen: 'something open on its screen',
   unknown: null,
 }
 
@@ -19,8 +19,8 @@ export const WHAT: Record<Stopped['on'], string | null> = {
 export function titleOfStop(agent: string, { on, tool }: Stopped): string {
   if (on === 'question') return `${agent} asked a question`
   if (on === 'plan') return `${agent} has a plan to approve`
-  if (on === 'permission') return tool ? `${agent} wants to run ${tool}` : `${agent} wants a permission`
-  return on === 'screen' ? `${agent} has something on its screen` : `${agent} is stopped on you`
+  if (on === 'permission') return tool ? `${agent} wants to run ${tool}` : `${agent} needs a permission`
+  return on === 'screen' ? `${agent} has something open on its screen` : `${agent} is stopped on you`
 }
 
 /** The notice's second line: "A permission, to run Bash". */
@@ -32,8 +32,8 @@ export function noticeOf({ on, tool }: Stopped): string {
 
 /** The node's line, with the tool apart: "Asked with AskUserQuestion", "Wants to run Bash". */
 export function stopLine({ on, tool }: Stopped): [before: string, tool: string] {
-  if (on === 'permission') return tool ? ['Wants to run ', tool] : ['Wants a permission', '']
-  if (on === 'screen') return ['Something is on its screen', '']
+  if (on === 'permission') return tool ? ['Wants to run ', tool] : ['Needs a permission', '']
+  if (on === 'screen') return ['Something is open on its screen', '']
   if (on === 'unknown') return ['', '']
   return tool ? ['Asked with ', tool] : ['Asked a question', '']
 }

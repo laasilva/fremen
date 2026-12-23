@@ -298,7 +298,7 @@ counted once:
 - **`claude agents --json`** says `waiting`, with what for: a permission, a question, or something open on its
   screen. For any other word of its, or none, the row says "Bram is stopped on you" and nothing more. A
   permission has its tool's name when one tool alone waits in the session's record; when it can be a helper's,
-  or one of several, the row says "Bram wants a permission".
+  or one of several, the row says "Bram needs a permission".
 
 - The agent's node says "Stopped on you · 12 min" first in its words, and "Asked with AskUserQuestion" or "Wants
   to run Bash" on its line. Its panel says it under "Now", with the agent's own one-line description of the
