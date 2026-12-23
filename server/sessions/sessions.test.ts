@@ -35,13 +35,15 @@ const record = (pid: number, change: object = {}) =>
       ...change,
     }),
   )
-const read = (sessions: object[], change: Partial<Readers> = {}) =>
-  readSessions(['/work/example'], {
+const all = (sessions: object[], change: Partial<Readers> = {}) =>
+  readSessions(['/work/example'], new Set(['Ada', 'Grace']), {
     list: async () => JSON.stringify(sessions),
     recorded: (pid) => readRecorded(claude, pid),
     check: async () => 'same',
     ...change,
   })
+
+const read = async (...given: Parameters<typeof all>) => (await all(...given)).sessions
 
 describe('the open sessions', () => {
   it('leaves out every session outside the workspace folders, and never opens its file', async () => {
@@ -62,6 +64,26 @@ describe('the open sessions', () => {
     )
     expect(found.map((s) => s.name)).toEqual(['Ada'])
     expect(opened).toEqual([1])
+  })
+
+  it('keeps of a session outside only that an agent of the roster is open, and nothing of one the roster lacks', async () => {
+    const opened: number[] = []
+    const found = await all(
+      [
+        listed(1, 'Ada', '/work/secret-folder', 'busy'),
+        listed(2, 'Ada', '/work/secret-folder'),
+        listed(3, 'Typed by somebody', '/work/secret-folder'),
+      ],
+      { recorded: async (pid) => (opened.push(pid), null) },
+    )
+    expect(found).toEqual({ sessions: [], elsewhere: ['Ada'] })
+    expect(opened).toEqual([])
+  })
+
+  it('shows the session inside of an agent that has one outside too', async () => {
+    const found = await all([listed(1, 'Ada', '/work/other', 'busy'), listed(2, 'Ada', '/work/example')])
+    expect(found.sessions.map((s) => s.id)).toEqual(['id-2'])
+    expect(found.elsewhere).toEqual([])
   })
 
   it('adds when the status changed and the desktop id from the session file', async () => {

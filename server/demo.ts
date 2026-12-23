@@ -37,6 +37,7 @@ const config = (port: number) =>
         { name: 'Mara', role: 'Planner', plans: true },
         { name: 'Odile', role: 'Designer' },
         { name: 'Noor', role: 'Designer' },
+        { name: 'Juno', role: 'Writer' },
         { name: 'Tomas', role: 'Coder', project: 'Orchard', readers: ['Ines', 'Kei'] },
         { name: 'Ines', role: 'Coder', project: 'Orchard' },
         { name: 'Bram', role: 'Coder', project: 'Lantern', readers: ['Kei'] },
@@ -437,6 +438,9 @@ const OPEN: Open[] = [
   [5, 'demo-ines', 'Ines', 'busy', 25],
   [6, 'demo-bram', 'Bram', 'idle', 4],
   [7, 'demo-other', 'Words somebody typed first', 'idle', 30, `${FOLDER}/apps/tools`],
+  // The hub watches neither folder. It says of Juno that she is open, and of the other nothing.
+  [8, 'demo-juno', 'Juno', 'busy', 10, '/demo/not-watched'],
+  [9, 'demo-stranger', 'Words of a session elsewhere', 'busy', 10, '/demo/not-watched'],
 ]
 
 export async function demo(port: number, now = Date.now()): Promise<Sources> {

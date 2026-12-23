@@ -52,7 +52,7 @@ describe('on the page', () => {
     const json = answer(repository({ latestRelease: release }), { ...repository({ latestRelease: null }), nameWithOwner: 'example-org/lantern-site' })
     const names = config.repositories.map((r) => r.name)
     const h = new Hub(config, false, () => new Date(day(10)))
-    await h.refreshSessions(async () => [])
+    await h.refreshSessions(async () => ({ sessions: [], elsewhere: [] }))
     await h.refreshPulls(async () => ({ ...parsePulls(json, names, new Date(day(10))), ...parseUnreleased(json, config.repositories) }))
     return h
   }

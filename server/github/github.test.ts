@@ -508,10 +508,13 @@ describe('the hub', () => {
 
     await hub.refreshPulls(async () => parse(answer([raw()])))
     expect(hub.needs()).toEqual([])
-    await hub.refreshSessions(async () => [])
+    await hub.refreshSessions(async () => ({ sessions: [], elsewhere: [] }))
     expect(hub.needs()).toMatchObject([{ kind: 'open', item: 'reader:Kei', reader: { of: ['Grace'], drafts: [{ name: `${APP}#7` }] } }])
     expect(toRead()).toBe(true)
-    await hub.refreshSessions(async () => [session])
+    // Open in a folder the hub doesn't watch is not closed: there is nothing for the owner to open.
+    await hub.refreshSessions(async () => ({ sessions: [], elsewhere: ['Kei'] }))
+    expect(hub.needs()).toEqual([])
+    await hub.refreshSessions(async () => ({ sessions: [session], elsewhere: [] }))
     expect(hub.needs()).toEqual([])
     expect(toRead()).toBe(false)
     expect(sent).toHaveLength(2)

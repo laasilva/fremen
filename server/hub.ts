@@ -14,7 +14,7 @@ import type {
 } from './events.ts'
 import type { Issues, ReadIssue } from './github/issues.ts'
 import type { Pulls } from './github/pulls.ts'
-import { bothNames, type OpenSession } from './sessions/read.ts'
+import { bothNames, type OpenSession, type ReadSessions } from './sessions/read.ts'
 import { needsOf, withStanding } from './needs.ts'
 import { pendingOf } from './pending.ts'
 import { closedReaders } from './readers.ts'
@@ -40,6 +40,8 @@ export class Hub {
   #activity: Activities = {}
   #spending: Spendings = { agents: {}, pricesFrom: null, unpriced: [] }
   #sessions: OpenSession[] | null = null
+  /** The roster's agents whose only session is in a folder the hub doesn't watch. */
+  #elsewhere = new Set<string>()
   #lastOpen = new Map<string, string>()
   #pulls: Omit<Pulls, 'open'> & { open: OpenPull[] } = { open: [], merged: [], issues: [], problem: null }
 
@@ -157,9 +159,11 @@ export class Hub {
     })
   }
 
-  async refreshSessions(read: () => Promise<OpenSession[]>): Promise<void> {
+  async refreshSessions(read: () => Promise<ReadSessions>): Promise<void> {
     await this.#refresh('sessions', async () => {
-      this.#sessions = await read()
+      const { sessions, elsewhere } = await read()
+      this.#sessions = sessions
+      this.#elsewhere = new Set(elsewhere)
       return null
     })
   }
@@ -196,7 +200,7 @@ export class Hub {
       source.problem = await read()
       source.lastReadAt = this.#now().toISOString()
       const { roster } = this.#config
-      const named = this.#sessions && new Set(this.#sessions.flatMap((s) => s.name ?? []))
+      const named = this.#sessions && new Set([...this.#sessions.flatMap((s) => s.name ?? []), ...this.#elsewhere])
       const readers = closedReaders(roster, named, this.#pulls.open, this.#lastOpen)
       const stopped = roster.flatMap((a) => {
         const s = this.#activity[a.name]?.stopped
@@ -214,6 +218,7 @@ export class Hub {
         this.#config.repositories,
         this.#lastOpen,
         this.#folders,
+        this.#elsewhere,
       )
       if (JSON.stringify(tree) !== JSON.stringify(this.#tree)) {
         this.#tree = tree

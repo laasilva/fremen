@@ -84,7 +84,7 @@ try {
   console.log(`Fremen is at http://127.0.0.1:${running.port} (Ctrl+C stops it). ./fremen.sh open opens it in a browser.`)
 
   const polls = [
-    poll(() => hub.refreshSessions(() => readSessions(folders, readers)), SESSIONS_EVERY_MS),
+    poll(() => hub.refreshSessions(() => readSessions(folders, names, readers)), SESSIONS_EVERY_MS),
     poll(
       () =>
         hub.refreshActivity(async () => {

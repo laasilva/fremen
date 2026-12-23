@@ -194,9 +194,10 @@ export type Unreleased = {
 
 /**
  * `open` is a session whose recorded status is neither busy nor idle. `closed` is an agent with no
- * open session. `unknown` is an agent whose sessions haven't been read yet.
+ * open session. `elsewhere` is an agent whose only session is in a folder the hub doesn't watch: that it is
+ * open is all that is known of it. `unknown` is an agent whose sessions haven't been read yet.
  */
-export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'unknown'
+export type Status = 'busy' | 'idle' | 'open' | 'closed' | 'elsewhere' | 'unknown'
 
 export type SessionInfo = {
   id: string

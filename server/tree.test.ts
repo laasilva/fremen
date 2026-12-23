@@ -205,8 +205,8 @@ describe('the hub', () => {
     hub.subscribe((event) => sent.push(event))
     const source = () => hub.state().sources.find((s) => s.id === 'sessions')!
 
-    await hub.refreshSessions(async () => [open('1', 'Ada')])
-    await hub.refreshSessions(async () => [open('1', 'Ada')])
+    await hub.refreshSessions(async () => ({ sessions: [open('1', 'Ada')], elsewhere: [] }))
+    await hub.refreshSessions(async () => ({ sessions: [open('1', 'Ada')], elsewhere: [] }))
     expect(sent).toEqual(['tree'])
     const lastRead = source().lastReadAt
     expect(lastRead).not.toBeNull()
@@ -215,7 +215,7 @@ describe('the hub', () => {
     expect(source()).toMatchObject({ problem: 'The claude command was not found.', lastReadAt: lastRead })
     expect(hub.tree().status).toBe('idle')
 
-    await hub.refreshSessions(async () => [])
+    await hub.refreshSessions(async () => ({ sessions: [], elsewhere: [] }))
     expect(source().problem).toBeNull()
     expect(hub.tree().status).toBe('closed')
     expect(sent).toEqual(['tree', 'hub', 'tree', 'hub'])

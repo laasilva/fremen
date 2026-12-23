@@ -42,11 +42,22 @@ export function shownFolder(path: string, folders: string[]): string | null {
   return relative(inside, path) || basename(inside)
 }
 
-/** The open sessions whose folder is inside a workspace folder. The rest are dropped here, first. */
-export async function readSessions(folders: string[], readers: Readers): Promise<OpenSession[]> {
-  const shown = parseSessions(await readers.list()).filter((s) =>
-    folders.some((f) => isInside(f, s.cwd)),
-  )
+export type ReadSessions = {
+  /** Those whose folder is inside a workspace folder. */
+  sessions: OpenSession[]
+  /** The roster's names with a session outside of the folders and none inside. Nothing else of it is kept. */
+  elsewhere: string[]
+}
+
+/**
+ * The open sessions. One outside of the workspace folders can be another person's, so it is dropped here,
+ * first: its file and its record are never opened, and a name the roster doesn't have goes no further.
+ */
+export async function readSessions(folders: string[], names: Set<string>, readers: Readers): Promise<ReadSessions> {
+  const listed = parseSessions(await readers.list())
+  const shown = listed.filter((s) => folders.some((f) => isInside(f, s.cwd)))
+  const inside = new Set(shown.map((s) => s.name))
+  const outside = listed.flatMap((s) => (s.name !== null && names.has(s.name) && !inside.has(s.name) ? s.name : []))
   const read = await Promise.all(
     shown.map(async (s): Promise<OpenSession[]> => {
       const file = await readers.recorded(s.pid)
@@ -67,5 +78,5 @@ export async function readSessions(folders: string[], readers: Readers): Promise
       ]
     }),
   )
-  return read.flat()
+  return { sessions: read.flat(), elsewhere: [...new Set(outside)] }
 }
